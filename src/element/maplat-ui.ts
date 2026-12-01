@@ -498,6 +498,13 @@ const OUT_OF_MAP_TOAST_MS = 3000;
 const OUT_OF_MAP_TOAST_BOTTOM_PX = 30;
 const OUT_OF_MAP_TOAST_SIDE_PX = 8;
 
+/** スプラッシュの待つ時間・最短の表示時間・フェード・画像待ちの上限。 */
+const SPLASH_IMAGE_MIN_MS = 1000;
+const SPLASH_NO_IMAGE_DELAY_MS = 300;
+const SPLASH_NO_IMAGE_MIN_MS = 600;
+const SPLASH_FADE_MS = 150;
+const SPLASH_IMAGE_TIMEOUT_MS = 3000;
+
 /**
  * タイルキャッシュの統計の読み直し（地図情報を開いている間）。
  * Weiwudi は 1.1.x のキャッシュを、SW が要求を受けるたびに 1 バッチずつ新しい DB へ移す。地図は旧設定の
@@ -653,8 +660,12 @@ const TEMPLATE = `
     <div class="splash-inner">
       <p class="splash-title" part="splash-title"></p>
       <p class="splash-loading" part="splash-loading"></p>
-      <p class="splash-image" part="splash-image" hidden><img class="splash-img" part="splash-img" alt=""></p>
+      <p class="splash-image" part="splash-image" hidden><img class="splash-img" part="splash-img" alt="" fetchpriority="high"></p>
     </div>
+  </div>
+  <div class="splash-live sr-only" role="status" aria-live="polite"></div>
+  <div class="load-error" part="load-error" role="alert" hidden>
+    <p class="load-error-message" part="load-error-message"></p>
   </div>
   <div class="toast" part="toast" role="status" aria-live="polite"></div>
 </div>`;
@@ -718,6 +729,9 @@ interface Parts {
   splashLoading: HTMLElement;
   splashImage: HTMLElement;
   splashImg: HTMLImageElement;
+  splashLive: HTMLElement;
+  loadError: HTMLElement;
+  loadErrorMessage: HTMLElement;
   toast: HTMLElement;
 }
 
@@ -808,6 +822,7 @@ export class MaplatUiElement extends BaseElement {
   // 読み込んだ言語ファイルの辞書（内蔵の辞書 + 旧 UI の言語ファイル。null は内蔵の辞書だけ）。
   // 読み込みは非同期なので、ready と言語の切り替えのときに読み終えてから描く（#reloadLang）。
   #strings: Record<string, string> | null = null;
+  #stringsLang: string | null = null;
   // 言語の読み込みの世代（読み込み中に言語を切り替えたら、古い読み込みの結果で描かない）
   #localeGeneration = 0;
   // 起動時だけ効く層 B のキーの起動時の値（最初の #setup で取る。以後の変更は警告して無視）
@@ -859,11 +874,20 @@ export class MaplatUiElement extends BaseElement {
   // 外へ移された子からは自分が付けた inert を外す）
   #inertObserver: MutationObserver | null = null;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // スプラッシュ（旧 initSplash）: 起動時に 1 回だけ出し、fade の後に隠す
+  // スプラッシュ: 起動時に 1 回だけ出し、最短の表示時間と準備完了の両方を満たした後にフェードで隠す
   #splashShown = false;
-  #splashTimer: ReturnType<typeof setTimeout> | undefined;
-  // スプラッシュの時間（200/1000 ms）は来たが、地図の準備がまだ（旧 ui_init.ts:501 は準備の後に隠す）
-  #splashDue = false;
+  #splashCompleted = false;
+  #splashMinMet = false;
+  #splashImagePending = false;
+  #splashHiding = false;
+  #splashShownAt = 0;
+  #loadingAnnounced = false;
+  #splashDelayTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashMinTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashImageTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashFadeTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashImgCleanup: (() => void) | null = null;
+  #splashDone: Deferred = deferred();
   // 操作ボタンの自動非表示（旧 setMapOnOff。層 A から層 B へ移した tap-duration / tap-ui-vanish）
   #fadeTimer: ReturnType<typeof setTimeout> | undefined;
   // app-envelope（開発用）: 起動時に 1 回だけ範囲の包囲矩形を console に出す
@@ -941,6 +965,9 @@ export class MaplatUiElement extends BaseElement {
       splashLoading: q(".splash .splash-loading"),
       splashImage: q(".splash .splash-image"),
       splashImg: q<HTMLImageElement>(".splash .splash-img"),
+      splashLive: q(".splash-live"),
+      loadError: q(".load-error"),
+      loadErrorMessage: q(".load-error-message"),
       toast: q(".toast")
     };
     // タッチ端末はズームのボタンを隠す（旧 "ontouchstart" in window → .ol-touch .ol-zoom）
@@ -990,7 +1017,9 @@ export class MaplatUiElement extends BaseElement {
   ) {
     if (oldValue === newValue || this.#reflecting) return;
     if (name === "lang") {
-      // 言語ファイルの読み込みは非同期なので、読み終えてから描く（#reloadLang）
+      // まず今の言語でスプラッシュ・読み込み失敗を描き直し、言語ファイルを読み終えてから全体を描き直す
+      this.#renderSplashTexts();
+      this.#renderLoadErrorText();
       void this.#reloadLang();
       return;
     }
@@ -1091,6 +1120,14 @@ export class MaplatUiElement extends BaseElement {
     return this.#ready.promise;
   }
 
+  /**
+   * 互換層 `MaplatUi.splashPromise` 用: スプラッシュが消えたとき（出さないときは準備完了のとき）に解決する。
+   * @internal
+   */
+  waitSplashHidden(): Promise<void> {
+    return this.#splashDone.promise;
+  }
+
   /** 使っている子（層 A の公開面だけを持つ要素）。子を見つける・作る前は null。 */
   get app(): MaplatAppElement | null {
     return this.#app;
@@ -1122,11 +1159,14 @@ export class MaplatUiElement extends BaseElement {
 
   /** UI の文言（旧 MaplatUi.t。言語ファイルを読み終えるまでは内蔵の辞書を使う）。 */
   t(key: string, option?: object): string {
+    const lang = this.currentLang;
+    const strings =
+      this.#stringsLang === lang ? (this.#strings ?? undefined) : undefined;
     return translateKey(
-      this.currentLang,
+      lang,
       key,
       option as Record<string, unknown> | undefined,
-      this.#strings ?? undefined
+      strings
     );
   }
 
@@ -1519,54 +1559,258 @@ export class MaplatUiElement extends BaseElement {
   }
 
   /**
-   * スプラッシュ（旧 initSplash）。旧と同じく、起動時に復元する地図（initialRestore.mapID。
-   * 状態 URL・restore・map-id で決まったものを含む）が無いときだけ出す。題名は appName、
-   * 設定ファイルの splash があれば img/ の下の画像を出す（無ければ読み込み中の文言だけ）。
-   * 表示は旧と同じく、画像ありは 1000 ms・無しは 200 ms で隠す。
+   * スプラッシュ。起動時に 1 回だけ（initialRestore.mapID・状態 URL・restore・map-id が無いとき）、
+   * 設定ファイルが届いた時点で始める。
+   *   - 画像あり: 先に題名・文言を出して画像を読み込み、load で箱を出してから 1000 ms 以上出す
+   *     （error なら箱を隠して画像なし扱い、準備完了から 3 秒経ったら諦めて隠す）
+   *   - 画像なし: 300 ms 以内に準備が終われば出さず、超えたら 600 ms 以上出す
    */
   #showSplash() {
-    if (this.#splashShown) return;
-    this.#splashShown = true;
+    if (this.#splashCompleted || this.#splashShown) return;
     const app = this.#app;
+    if (this.#urlRestore?.mapID) return;
     if (app) {
       try {
         if (app.initialRestore?.mapID) return;
       } catch {
-        // 読めない実装では出さない判断はせず、そのまま出す（旧と同じ既定）
+        // 読めない実装では出さない判断はせず、そのまま出す
       }
     }
+    this.#splashShown = true;
+    this.#clearSplashTimers();
+    this.#splashMinMet = false;
+    this.#splashImagePending = false;
+    this.#splashHiding = false;
+
     const data = this.#readAppData();
-    const el = this.#el;
-    el.splashTitle.textContent =
-      this.translateText(data?.appName as Localized | undefined) || "";
     const splash = typeof data?.splash === "string" ? data.splash : "";
     const src =
       splash !== ""
         ? safeImageUrl(resolveRelativeLink(splash, "img"))
         : undefined;
-    if (src !== undefined) {
-      el.splashImg.src = src;
-      el.splashImage.hidden = false;
-    } else {
-      el.splashImg.removeAttribute("src");
-      el.splashImage.hidden = true;
+    if (src === undefined) {
+      this.#el.splashImg.removeAttribute("src");
+      this.#el.splashImage.hidden = true;
+      if (this.#appReady) return;
+      this.#splashDelayTimer = setTimeout(() => {
+        this.#splashDelayTimer = undefined;
+        if (this.#appReady || this.#splashCompleted) return;
+        this.#presentSplash(undefined);
+      }, SPLASH_NO_IMAGE_DELAY_MS);
+      return;
     }
+    this.#presentSplash(src);
+  }
+
+  #presentSplash(src: string | undefined) {
+    const el = this.#el;
+    el.loadError.hidden = true;
+    this.#renderSplashTexts();
+    el.splash.classList.remove("fade-out");
     el.splash.hidden = false;
-    this.#splashDue = false;
-    if (this.#splashTimer) clearTimeout(this.#splashTimer);
-    this.#splashTimer = setTimeout(
-      () => {
-        this.#splashTimer = undefined;
-        // 旧と同じく、地図の準備ができてから隠す（旧 ui_init.ts:501 の splashPromise.then は
-        // initSwipers の中＝準備の後）。時間だけ先に来たら印を立てて #onAppReady で隠す
-        if (!this.#appReady) {
-          this.#splashDue = true;
-          return;
-        }
-        el.splash.hidden = true;
-      },
-      src !== undefined ? 1000 : 200
+    this.#splashShownAt = Date.now();
+    this.#splashMinMet = false;
+    this.#splashHiding = false;
+    this.#setBackgroundInert();
+    this.#announceLoading();
+
+    if (src === undefined) {
+      el.splashImage.hidden = true;
+      el.splashImg.removeAttribute("src");
+      this.#splashImagePending = false;
+      this.#splashMinTimer = setTimeout(() => {
+        this.#splashMinTimer = undefined;
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_NO_IMAGE_MIN_MS);
+      return;
+    }
+
+    el.splashImage.hidden = true;
+    this.#splashImagePending = true;
+    const img = el.splashImg;
+    const onLoad = () => {
+      if (!this.#splashImagePending) return;
+      this.#cleanupSplashImgListeners();
+      this.#clearSplashImageTimer();
+      this.#splashImagePending = false;
+      el.splashImage.hidden = false;
+      this.#splashMinMet = false;
+      if (this.#splashMinTimer) clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = setTimeout(() => {
+        this.#splashMinTimer = undefined;
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_IMAGE_MIN_MS);
+    };
+    const onError = () => {
+      if (!this.#splashImagePending) return;
+      this.#cleanupSplashImgListeners();
+      this.#clearSplashImageTimer();
+      this.#splashImagePending = false;
+      el.splashImage.hidden = true;
+      img.removeAttribute("src");
+      this.#scheduleNoImageRemaining();
+    };
+    img.addEventListener("load", onLoad);
+    img.addEventListener("error", onError);
+    this.#splashImgCleanup = () => {
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", onError);
+    };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) onLoad();
+  }
+
+  #scheduleNoImageRemaining() {
+    const remaining = Math.max(
+      0,
+      SPLASH_NO_IMAGE_MIN_MS - (Date.now() - this.#splashShownAt)
     );
+    if (this.#splashMinTimer) {
+      clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = undefined;
+    }
+    if (remaining === 0) {
+      this.#splashMinMet = true;
+      this.#tryFinishSplash();
+      return;
+    }
+    this.#splashMinTimer = setTimeout(() => {
+      this.#splashMinTimer = undefined;
+      this.#splashMinMet = true;
+      this.#tryFinishSplash();
+    }, remaining);
+  }
+
+  #announceLoading() {
+    if (this.#loadingAnnounced) return;
+    this.#loadingAnnounced = true;
+    this.#el.splashLive.textContent = this.t("html.app_loading_body");
+  }
+
+  #renderSplashTexts() {
+    const el = this.#el;
+    const data = this.#readAppData();
+    const rawTitle = this.translateText(data?.appName as Localized | undefined);
+    const title = rawTitle?.trim() ? rawTitle : "";
+    el.splashTitle.textContent = title;
+    el.splashTitle.hidden = title === "";
+    el.splashLoading.textContent = this.t("html.app_loading_body");
+  }
+
+  #renderLoadErrorText() {
+    if (this.#el.loadError.hidden) return;
+    this.#el.loadErrorMessage.textContent = this.t("html.app_load_failed");
+  }
+
+  #afterAppReadySplash() {
+    if (this.#el.splash.hidden) {
+      this.#resolveSplashDone();
+      return;
+    }
+    if (this.#splashImagePending && !this.#splashImageTimer) {
+      this.#splashImageTimer = setTimeout(() => {
+        this.#splashImageTimer = undefined;
+        if (!this.#splashImagePending) return;
+        this.#cleanupSplashImgListeners();
+        this.#splashImagePending = false;
+        this.#el.splashImage.hidden = true;
+        this.#el.splashImg.removeAttribute("src");
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_IMAGE_TIMEOUT_MS);
+    }
+    this.#tryFinishSplash();
+  }
+
+  #tryFinishSplash() {
+    if (!this.#appReady) return;
+    if (this.#el.splash.hidden) {
+      this.#resolveSplashDone();
+      return;
+    }
+    if (this.#splashImagePending || !this.#splashMinMet || this.#splashHiding)
+      return;
+    this.#hideSplashWithFade();
+  }
+
+  #prefersReducedMotion(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  #hideSplashWithFade() {
+    if (this.#el.splash.hidden || this.#splashHiding) return;
+    if (this.#prefersReducedMotion()) {
+      this.#finishHideSplash();
+      return;
+    }
+    this.#splashHiding = true;
+    this.#el.splash.classList.add("fade-out");
+    this.#splashFadeTimer = setTimeout(() => {
+      this.#splashFadeTimer = undefined;
+      this.#finishHideSplash();
+    }, SPLASH_FADE_MS);
+  }
+
+  #finishHideSplash() {
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.#setBackgroundInert();
+    this.#resolveSplashDone();
+  }
+
+  #onAppFailed() {
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#splashMinMet = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.removeAttribute("aria-busy");
+    this.#el.loadErrorMessage.textContent = this.t("html.app_load_failed");
+    this.#el.loadError.hidden = false;
+    this.#setBackgroundInert();
+    this.#resolveSplashDone();
+  }
+
+  #resolveSplashDone() {
+    if (!this.#splashDone.settled) this.#splashDone.resolve();
+  }
+
+  #cleanupSplashImgListeners() {
+    this.#splashImgCleanup?.();
+    this.#splashImgCleanup = null;
+  }
+
+  #clearSplashImageTimer() {
+    if (!this.#splashImageTimer) return;
+    clearTimeout(this.#splashImageTimer);
+    this.#splashImageTimer = undefined;
+  }
+
+  #clearSplashTimers() {
+    this.#cleanupSplashImgListeners();
+    if (this.#splashDelayTimer) {
+      clearTimeout(this.#splashDelayTimer);
+      this.#splashDelayTimer = undefined;
+    }
+    if (this.#splashMinTimer) {
+      clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = undefined;
+    }
+    this.#clearSplashImageTimer();
+    if (this.#splashFadeTimer) {
+      clearTimeout(this.#splashFadeTimer);
+      this.#splashFadeTimer = undefined;
+    }
   }
 
   /**
@@ -1613,7 +1857,7 @@ export class MaplatUiElement extends BaseElement {
   }
 
   #bind(app: MaplatAppElement) {
-    this.#detach();
+    this.#detach(true);
     const generation = ++this.#generation;
     this.#app = app;
     // 層 B が流したキーは子ごとに覚える（繋ぎ直したときに、前に流したキーを「子が自分で持つキー」と取り違えない）
@@ -1657,7 +1901,10 @@ export class MaplatUiElement extends BaseElement {
         this.#urlOverrides.set("transparency", this.#urlRestore.transparency);
     }
     if (this.#ready.settled) this.#ready = deferred();
+    if (this.#splashDone.settled) this.#splashDone = deferred();
     const ready = this.#ready;
+    this.#el.loadError.hidden = true;
+    this.setAttribute("aria-busy", "true");
     this.#flowAll();
     // 地図の準備を待つ間に言語ファイルを読み始める（読み終えるまでは内蔵の辞書で描く）
     void this.#reloadLang();
@@ -1774,9 +2021,11 @@ export class MaplatUiElement extends BaseElement {
             detail: {}
           })
         );
+        this.#afterAppReadySplash();
       },
       (err: unknown) => {
         if (generation !== this.#generation) return;
+        this.#onAppFailed();
         ready.reject(err);
       }
     );
@@ -1799,7 +2048,7 @@ export class MaplatUiElement extends BaseElement {
     return generation === this.#generation;
   }
 
-  #detach() {
+  #detach(rebind = false) {
     document.removeEventListener("keydown", this.#onDocumentKeyDown, true);
     document.removeEventListener(
       "pointerdown",
@@ -1824,6 +2073,18 @@ export class MaplatUiElement extends BaseElement {
       cancelAnimationFrame(this.#cacheFrame);
       this.#cacheFrame = 0;
     }
+    this.removeAttribute("aria-busy");
+    this.#clearFadeTimer();
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#splashMinMet = false;
+    this.#splashShown = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.#el.loadError.hidden = true;
+    this.#el.splashLive.textContent = "";
+    this.#loadingAnnounced = false;
     this.#closeMenu();
     this.#closeMarkerList();
     this.#closeMapInfo();
@@ -1831,17 +2092,11 @@ export class MaplatUiElement extends BaseElement {
     this.#closeShare();
     this.#closeHelp();
     this.#closeGpsModal();
-    // 上でモーダルをすべて閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
+    this.#setBackgroundInert();
+    // 上でモーダルとスプラッシュを閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
     this.#stopInertObserver();
     this.#lastGpsError = undefined;
-    this.#clearFadeTimer();
-    if (this.#splashTimer) {
-      clearTimeout(this.#splashTimer);
-      this.#splashTimer = undefined;
-    }
-    this.#splashDue = false;
-    this.#el.splash.hidden = true;
-    this.#splashShown = false;
+    if (!rebind) this.#resolveSplashDone();
   }
 
   // ---- 層 A のキーの流し方----
@@ -1962,7 +2217,9 @@ export class MaplatUiElement extends BaseElement {
     switch (type) {
       case "lifecycle:appdata-ready":
         this.#showSplash();
-        // 設定ファイルの lang が決まった時点で読み直す（読み終えてから描く）
+        // 設定ファイルの lang が決まった時点で描き直し、言語ファイルを読み直す（読み終えてから全体を描く）
+        this.#renderSplashTexts();
+        this.#renderLoadErrorText();
         void this.#reloadLang();
         this.#applyDocumentTitle();
         break;
@@ -2134,10 +2391,11 @@ export class MaplatUiElement extends BaseElement {
     this.#applyLang();
     this.#applyDocumentTitle();
     this.#applyStartupState(app);
-    // スプラッシュの時間が先に来ていたら、準備ができたここで隠す（旧と同じ順序）
-    if (this.#splashDue) {
-      this.#splashDue = false;
-      this.#el.splash.hidden = true;
+    this.#splashCompleted = true;
+    this.removeAttribute("aria-busy");
+    if (this.#splashDelayTimer) {
+      clearTimeout(this.#splashDelayTimer);
+      this.#splashDelayTimer = undefined;
     }
   }
 
@@ -2343,8 +2601,16 @@ export class MaplatUiElement extends BaseElement {
    * 入れ子があり得るので、最後のモーダルを閉じたときに外す。開く前から inert だった要素
    * （ページ側が付けたもの）は覚えておかず、閉じても外さない。
    */
+  #needsBackgroundInert(): boolean {
+    return (
+      this.#modalInvokers.size > 0 ||
+      !this.#el.splash.hidden ||
+      !this.#el.loadError.hidden
+    );
+  }
+
   #setBackgroundInert() {
-    if (this.#modalInvokers.size === 0) {
+    if (!this.#needsBackgroundInert()) {
       this.#stopInertObserver();
       for (const el of this.#inertByModal) el.removeAttribute("inert");
       this.#inertByModal.clear();
@@ -2355,9 +2621,16 @@ export class MaplatUiElement extends BaseElement {
     for (const el of this.children) this.#makeBackgroundInert(el);
   }
 
-  /** 背景の 1 要素に inert を付けて覚える（モーダル・トースト・前から inert の要素は除く）。 */
+  /** 背景の 1 要素に inert を付けて覚える（モーダル・スプラッシュ・読み込み失敗・読み上げ・トースト・前から inert の要素は除く）。 */
   #makeBackgroundInert(el: Element) {
-    if (el.classList.contains("modal") || el === this.#el.toast) return;
+    if (
+      el.classList.contains("modal") ||
+      el === this.#el.toast ||
+      el === this.#el.splash ||
+      el === this.#el.loadError ||
+      el === this.#el.splashLive
+    )
+      return;
     if (el.hasAttribute("inert")) return;
     el.setAttribute("inert", "");
     this.#inertByModal.add(el);
@@ -2415,7 +2688,7 @@ export class MaplatUiElement extends BaseElement {
           .some(r => r.type === "attributes" && r.target === node);
         if (!touchedByPage) node.removeAttribute("inert");
       }
-      if (this.#modalInvokers.size === 0) return;
+      if (!this.#needsBackgroundInert()) return;
       for (const node of record.addedNodes)
         if (node instanceof Element && node.parentNode === this)
           this.#makeBackgroundInert(node);
@@ -2639,7 +2912,8 @@ export class MaplatUiElement extends BaseElement {
     el.helpClose.title = this.t("html.close");
     el.gpsClose.querySelector(".sr-only")!.textContent = this.t("html.close");
     el.gpsClose.title = this.t("html.close");
-    el.splashLoading.textContent = this.t("html.app_loading_body");
+    this.#renderSplashTexts();
+    this.#renderLoadErrorText();
     for (const small of Array.from(
       this.#root.querySelectorAll(".share-copy-label")
     ))
@@ -2659,10 +2933,12 @@ export class MaplatUiElement extends BaseElement {
    * 読み込み中に言語が変わっていたら、古い読み込みの結果では描かない（最後の言語が勝つ）。
    */
   #reloadLang(): Promise<void> {
+    const lang = this.currentLang;
     const generation = ++this.#localeGeneration;
-    const task = loadLanguage(this.currentLang).then(strings => {
+    const task = loadLanguage(lang).then(strings => {
       if (generation !== this.#localeGeneration) return;
       this.#strings = strings;
+      this.#stringsLang = lang;
       this.#applyLang();
     });
     return task;

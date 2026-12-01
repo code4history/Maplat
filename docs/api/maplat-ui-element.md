@@ -257,7 +257,7 @@ parentheses); the main parts are in the
 | POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). Selects the marker on the map |
 | POI menu (`poi-menu`, `poi-menu-item`) | on `clickMarkers` with several POIs | Choose one of the overlapping POIs |
 | GPS error dialog (`gps-modal`) | on GPS errors (denied, unavailable, timed out) | Title and message |
-| Splash (`splash`) | at startup, only when no map is restored (`initialRestore.mapID` is empty) | `appName` and the `splash` image; hidden after 200 ms (1000 ms with an image) once the map is ready |
+| Splash (`splash`), load error (`load-error`) | once at startup (`lifecycle:appdata-ready`); skipped when restoring (`state-url`, `restore`, 2nd `restore-session`, post-ready reattach) or when `map-id` is set | Covers `<maplat-ui>` in translucent white (`rgba(255, 255, 255, .92)`) with `appName`, loading text, and optional `splash` image; shows `load-error` in the same position if startup fails (see [Splash screen](#splash-screen)) |
 | Toast (`toast`) | `showToast()` and after copying a share URL | 1.5 s, at the bottom centre of the window (or next to the copied control) |
 | Out-of-map toast (`toast`) | on `outOfMap` (unless `presentation-mode`), on a `gps_out` result, and when the GPS button is pressed outside the map with `always-gps-on` (unless `presentation-mode`) | 3 s, at the bottom centre of `<maplat-ui>`. Does not close open screens or move focus. The message says what happens: back to the default position, GPS turned off, or just out of map |
 | Cannot-open-link toast (`toast`) | when a POI's `directgo` is not an `http`, `https` or relative URL (`javascript:`, `data:`, `blob:`, `file:`, etc.; also with `blank`) | The same toast as the out-of-map toast (3 s, at the bottom centre of `<maplat-ui>`). The message is `app.cannot_open_link` ("This link cannot be opened"). No navigation, no new tab and no balloon. Shown even with `presentation-mode` |
@@ -295,6 +295,18 @@ in the `@maplat/core` documentation (`docs/api/maplat-app.md`, POI templates).
 The template is also applied when the POI is opened, so the same body appears
 whether it is opened from the marker, `openMarker()`, the marker list, or the
 state URL (`@maplat/core` 1.3 or later).
+
+### Splash screen
+
+- **When it appears**: Shown once at startup when the settings JSON arrives (`lifecycle:appdata-ready`; while waiting for that file, the splash stays hidden). It is skipped when restoring a previous state (`state-url`, `restore`, the second and subsequent runs of `restore-session`, or reattaching the element after `ready`) and when `<maplat-ui>` carries a `map-id` attribute (so embedded single-map views do not flash the app splash on every load). If the element is detached and reattached before `ready` settles, it is shown again once.
+- **When and how it hides**: Hides with a 150 ms opacity fade once both the minimum display time and `ready` have completed (`prefers-reduced-motion: reduce` hides immediately without fading; tile loading is not awaited).
+  - **With a `splash` image**: Fetches the image with `fetchpriority="high"`, reveals the image box only after `load` (preventing title/text jumps), and keeps the splash open for at least **1000 ms** after `load`, waiting at most **3 s** after `ready` for an unready image before hiding the image box and continuing. On `error` (e.g. 404), hides the image box and falls back to the no-image minimum time.
+  - **Without an image**: If preparation finishes within **300 ms**, the splash is skipped completely; otherwise it appears at 300 ms and stays visible for at least **600 ms**.
+- **Content and layout**: Stacks `appName` (18 px bold; row hidden when empty; wrapped up to 3 lines even without word breaks; `textContent`), the loading text (fixed 14 px), and the `splash` image (`alt=""`). The image scales inside `<maplat-ui>` with `object-fit: contain` without upscaling small images. Both title and loading text are always rendered in the same resolved `currentLang` and redrawn together on `lang` changes and `lifecycle:appdata-ready`.
+- **Translucency and colors**: The default `rgba(255, 255, 255, .92)` background intentionally lets the preparing map show faintly underneath to indicate progress. Text colors are fixed dark (`#222` / `#555`) so pages with white text on a dark theme stay readable.
+- **Interaction and accessibility**: While visible, sets `aria-busy="true"` on `<maplat-ui>`, announces loading once via a persistent live region, and marks background UI controls and the child `<maplat-app>` as `inert` to block pointer, wheel, and keyboard input.
+- **Startup failure**: If `ready` rejects (including when fetching the settings file fails before the splash appears), the splash is hidden and `load-error` (`load-error-message`, `role="alert"`) appears in the same position while keeping background controls `inert`.
+- **`splash` value**: In addition to relative filenames under `img/`, the `splash` setting accepts `../` paths outside `img/` and `https://…` absolute URLs as author-configured values. Point to a bundled image when supporting offline use.
 
 ### HTML written by the map author
 
@@ -487,6 +499,11 @@ the same value is used on touch devices). The child map is styled as
 maplat-ui { width: 100%; height: 100vh; --maplat-poi-media-theme-color: #a00; }
 maplat-ui::part(zoom), maplat-ui::part(home), maplat-ui::part(gps) { background: rgba(0, 0, 0, 0.75); }
 maplat-ui::part(map-slide-selected) { outline: 2px solid #a00; }
+
+/* Dark background example for the splash screen */
+maplat-ui::part(splash) { background: rgba(17, 17, 17, 0.92); }
+maplat-ui::part(splash-title) { color: #f5f5f5; }
+maplat-ui::part(splash-loading) { color: #ccc; }
 ```
 
 ## Languages

@@ -40,6 +40,7 @@ The UI of `@maplat/ui` is now a single `<maplat-ui>` element (**Shadow DOM open*
 | `.swiper-slide` | `::part(map-slide)` | Not Swiper's DOM (each card is a button) |
 | `.ol-ctx-menu-container` (context menu) | `::part(poi-menu)` | Items are `::part(poi-menu-item)`. The chooser for overlapping POIs is the same component |
 | `.modalBase` such as `.modal_poi` | `::part(poi-modal)`, `::part(share-modal)`, `::part(help-modal)`, `::part(map-info-modal)`, `::part(marker-list-modal)`, `::part(gps-modal)`, `::part(splash)` | The legacy UI switched classes on a single modal. `::part(gps-modal)` is the GPS error screen; the out-of-map-range notice is now a toast (`::part(toast)`) |
+| Splash children / startup load error | `::part(splash-title)`, `::part(splash-loading)`, `::part(splash-image)`, `::part(splash-img)`, `::part(load-error)`, `::part(load-error-message)` | The splash opens on `rgba(255, 255, 255, .92)` with fixed dark text (`#222` / `#555`); on startup failure, `load-error` replaces it in the same position |
 | `.modal_poi .title` | `::part(poi-title)` | Also `share-title`, `help-title`, `map-info-title`, `marker-list-title`, `gps-title` |
 | `.modal_poi .body` | `::part(poi-body)` | |
 | POI media (Quyuan's slider `qy-swiper`, built on Chuci) | `::part(poi-media)` / `::part(poi-swiper)` | |
@@ -84,10 +85,22 @@ maplat-ui {
 maplat-ui::part(map-slide-selected) {
   outline: 2px solid #a00;
 }
+
+/* Dark background example for the splash screen */
+maplat-ui::part(splash) {
+  background: rgba(17, 17, 17, 0.92);
+}
+maplat-ui::part(splash-title) {
+  color: #f5f5f5;
+}
+maplat-ui::part(splash-loading) {
+  color: #ccc;
+}
 ```
 
 ## If you keep using the legacy API (`MaplatUi`)
 
+- `ui.splashPromise` is always defined (previously only when the splash was shown) and resolves **when the splash finishes hiding (or immediately when it is skipped)**.
 - `new MaplatUi(option)`, `MaplatUi.createObject(option)`, `waitReady`, `ui.core` (Core's
   `MaplatApp`) and the 7 phases of `uiHooks` are unchanged. As before, decide the map size with
   page CSS. The `<maplat-ui>` host is `position: absolute; top/left/right/bottom: 0`, like the

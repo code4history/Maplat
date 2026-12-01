@@ -739,14 +739,80 @@ export const MAPLAT_UI_CSS = `
   align-items: center;
   justify-content: center;
   background: rgba(255, 255, 255, .92);
+  color: #222;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 150ms ease-out;
+}
+.splash.fade-out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .splash { transition: none; }
+}
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 90%;
+  height: 90%;
+  overflow: hidden;
+}
+/* 旧は h4.modal-title 内の .modal_load_title（18px） */
+.splash-title {
+  flex-shrink: 0;
+  margin: 0 0 .6em;
+  font-size: 18px;
+  font-weight: bold;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.splash-loading { flex-shrink: 0; margin: 0; font-size: 14px; color: #555; }
+.splash-image {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: .8em 0 0;
+}
+.splash-image img {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* ---- 読み込み失敗（準備の reject 時、スプラッシュと同じ位置に出す） ---- */
+.load-error {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5%;
+  background: rgba(255, 255, 255, .92);
+  color: #222;
   text-align: center;
 }
-.splash-inner { max-width: 90%; max-height: 90%; overflow: hidden; }
-/* 旧は h4.modal-title 内の .modal_load_title（18px） */
-.splash-title { margin: 0 0 .6em; font-size: 18px; font-weight: bold; }
-.splash-loading { margin: 0; color: #555; }
-.splash-image { margin: .8em 0 0; }
-.splash-image img { max-width: 100%; max-height: 60vh; }
+.load-error-message {
+  margin: 0;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 `;
