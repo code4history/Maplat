@@ -38,7 +38,8 @@ async function tabTo(page: Page, target: Locator) {
   }
   throw new Error(`Tab で到達できません: ${target}`);
 }
-async function keyboardPoi(page: Page) {
+/** 一覧の中のテンプレートの POI の行（キーボードで一覧と層を開いてから返す）。 */
+async function keyboardListPoi(page: Page) {
   await tabTo(page, button(page, "marker-list"));
   await page.keyboard.press("Enter");
   const layer = ui(page).locator(
@@ -46,11 +47,19 @@ async function keyboardPoi(page: Page) {
   );
   await tabTo(page, layer.locator('[part="marker-list-layer-label"]'));
   await page.keyboard.press("Enter");
-  await tabTo(
-    page,
-    layer.locator(`[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`)
+  const item = layer.locator(
+    `[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`
   );
-  await page.keyboard.press("Enter");
+  await tabTo(page, item);
+  return { layer, item };
+}
+/**
+ * キーボードの操作に続けて POI の吹き出しを開く。マーカー一覧の POI は一覧の中に本文を開く（吹き出しは
+ * 開かない）ので、キーボードで操作ボタンへ移ってから openMarker() で開く。
+ */
+async function keyboardPoi(page: Page) {
+  await tabTo(page, button(page, "zoom-in"));
+  await openPoi(page);
 }
 async function ring(target: Locator) {
   return target.evaluate(el => {
@@ -136,7 +145,27 @@ test("地図 canvas を押しただけの後も囲いを出さない", async ({ 
   await shot(page, "canvas");
   await expectRing(close(page));
 });
-test("Tab と Enter で一覧から開くと共通の囲いを出す", async ({ page }) => {
+test("Tab と Enter で一覧の POI を押すと、一覧の中に本文が開く（吹き出しは開かない）", async ({
+  page
+}) => {
+  await openPage(page);
+  const { layer, item } = await keyboardListPoi(page);
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    layer.locator('[part="marker-list-poi-content"]:not([hidden])')
+  ).toHaveCount(1);
+  await expect(ui(page).locator('[part="marker-list-modal"]')).toBeVisible();
+  await expect(ui(page).locator('[part="poi-modal"]')).toBeHidden();
+  // フォーカスは押した行に残る。もう一度 Enter で閉じる
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    layer.locator('[part="marker-list-poi-content"]:not([hidden])')
+  ).toHaveCount(0);
+});
+test("キーボードの操作に続けて開くと共通の囲いを出す", async ({ page }) => {
   await openPage(page);
   await keyboardPoi(page);
   await shot(page, "keyboard");

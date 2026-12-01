@@ -29,7 +29,7 @@
 | 地図情報のボタン | `::part(info)` | |
 | `.border`（枠線のボタン） | `::part(border)` | 地図の上の範囲の線の色は地図ごとに要素が決める（CSS 変数では変えられない） |
 | `.hide_marker` | `::part(hide-marker)` | |
-| マーカー一覧のボタン / 画面 | `::part(marker-list)` / `::part(marker-list-modal)` | 一覧の行は `::part(marker-list-layer)`・`::part(marker-list-poi)` |
+| マーカー一覧のボタン / 画面 | `::part(marker-list)` / `::part(marker-list-modal)` | 一覧の行は `::part(marker-list-layer)`・`::part(marker-list-poi)`。POI の行の下に開く本文（旧 `.list_poicontent_div`）は `::part(marker-list-poi-content)` |
 | 共有のボタン / 画面 | `::part(share)` / `::part(share-modal)` | `::part(share-button)` は画面の中の SNS・コピーのボタン。QR は `::part(share-qr-app)`・`::part(share-qr-view)`（QR の SVG 自体は `::part(qr-code)`） |
 | `.ol-slidernew input`（透過度） | `::part(slider)` | `<input type="range">` |
 | `.base-swiper` / `.overlay-swiper` | `::part(map-slider)` | カードは `::part(map-slide)`（選択中は `map-slide map-slide-selected`）。前後のボタンは `::part(map-slider-prev)` / `::part(map-slider-next)` |

@@ -220,12 +220,12 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | GPS（`gps`） | 常時 | `handleGPS()`（切り替え。`always-gps-on` なら常に開始）。GPS が切れている間は薄く出す |
 | 透過度のスライダー（`slider`） | `ready` の後、子の `overlay` が `false` のとき以外。背景の地図の表示中は使えない | `setTransparency()`（スライダーの値 100 が不透明） |
 | 地図情報（`info`）＋画面（`map-info-modal`） | ボタンは `ready` の後 | メタデータ（`map-meta`）・ライセンス・表示中の地図の帰属表記（`map-meta-attributions`。[表示中の地図の帰属表記](#表示中の地図の帰属表記)）・IIIF の書誌の表（`map-meta-iiif`。[IIIF の書誌](#iiif-の書誌)）と、3 つがそろったときのタイルキャッシュの欄（`map-cache`）: 子が `supports("tile-cache")`・子の `enable-cache` が真・今の地図で `getMapCacheEnable()` が真（IIIF Image API のサービスから画像を配信する地図では偽なので、欄は出ない） |
-| 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色） |
+| 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色）。塗るのは、重ねる地図のスライダーの正面（中央）に来ている地図の範囲だけ（背景の地図を見ているときも、古地図を見ているときも同じ。地図を切り替えると正面は今の地図に合い、スライダーを送ると塗りも正面の地図へ移る） |
 | マーカー非表示（`hide-marker`） | `ready` の後、`enable-hide-marker` | `setHideMarker()` |
-| マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`、POI の行は吹き出しを開く |
+| マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
 | ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧の行は、対応する `enable-*` のときに出す |
-| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()`、一覧 | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。地図のマーカーを選ぶ |
+| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。地図のマーカーを選ぶ |
 | POI のメニュー（`poi-menu`・`poi-menu-item`） | POI が複数の `clickMarkers` | 重なった POI から 1 つ選ぶ |
 | GPS のエラーの画面（`gps-modal`） | GPS のエラー（拒否・未取得・タイムアウト） | 題名と本文 |
 | スプラッシュ（`splash`） | 起動時、地図を復元しないとき（`initialRestore.mapID` が空）だけ | `appName` と `splash` の画像。地図の準備ができたら 200 ms（画像ありは 1000 ms）で隠す |

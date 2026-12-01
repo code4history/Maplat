@@ -33,7 +33,7 @@ The UI of `@maplat/ui` is now a single `<maplat-ui>` element (**Shadow DOM open*
 | Map information button | `::part(info)` | |
 | `.border` (map boundary button) | `::part(border)` | The color of the boundary lines drawn on the map is chosen per map by the element (CSS variables cannot change it) |
 | `.hide_marker` | `::part(hide-marker)` | |
-| Marker list button / screen | `::part(marker-list)` / `::part(marker-list-modal)` | List rows are `::part(marker-list-layer)` and `::part(marker-list-poi)` |
+| Marker list button / screen | `::part(marker-list)` / `::part(marker-list-modal)` | List rows are `::part(marker-list-layer)` and `::part(marker-list-poi)`. The content that opens below a POI row (legacy `.list_poicontent_div`) is `::part(marker-list-poi-content)` |
 | Share button / screen | `::part(share)` / `::part(share-modal)` | `::part(share-button)` is the SNS / copy buttons inside the screen. QR codes are `::part(share-qr-app)` and `::part(share-qr-view)` (the QR SVG itself is `::part(qr-code)`) |
 | `.ol-slidernew input` (transparency) | `::part(slider)` | `<input type="range">` |
 | `.base-swiper` / `.overlay-swiper` | `::part(map-slider)` | Cards are `::part(map-slide)` (the selected one is `map-slide map-slide-selected`). The previous / next buttons are `::part(map-slider-prev)` / `::part(map-slider-next)` |

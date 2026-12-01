@@ -1979,7 +1979,8 @@ export class MaplatUiElement extends BaseElement {
         if (this.#poiMenuList.length > 0) this.#closeMenu();
         if (this.#appReady) this.#countPois();
         if (!this.#el.markerList.hidden) this.#renderMarkerList();
-        // 枠線の塗りは現在の地図の範囲だけ（旧 updateEnvelope の isActive）。地図情報も今の地図で描き直す
+        // 枠線の塗りは、重ねる地図のスライダーの中央の地図の範囲だけ（旧 updateEnvelope の isActive。
+        // 切り替えた時点では #syncSliders が中央を今の地図に合わせている）。地図情報も今の地図で描き直す
         this.#updateEnvelope();
         if (!this.#el.info.hidden) this.#renderMapInfo();
         this.#updateUrl();
@@ -2966,19 +2967,22 @@ export class MaplatUiElement extends BaseElement {
   }
 
   /**
-   * 範囲を塗る地図: 今の地図が古地図ならその地図、ベースマップの上なら重ねる地図のスライダーの
-   * 中央のカード（旧の isActive。drag 中は preview に追従する）。
+   * 範囲を塗る地図: 重ねる地図のスライダーの中央のカード（旧 updateEnvelope の isActive。旧は
+   * overlaySwiper の activeIndex のスライドだけを塗る。背景の地図を見ているときも、古地図を見ているときも同じ）。
+   * 地図を切り替えた時点では中央は今の地図に合い（#syncSliders）、その後にスライダーを送れば中央へ追従する
+   * （drag 中は preview に追従する）。中央が取れないときだけ、今の古地図・最後に選んだ古地図に落とす。
    */
   #envelopeFillMapId(): string | null {
+    if (this.#activeOverlayMapId) return this.#activeOverlayMapId;
     const current = this.#maps.find(m => m.mapID === this.#currentMapId);
     if (current?.isOldMap) return this.#currentMapId;
-    return this.#activeOverlayMapId ?? this.#lastOldMapId;
+    return this.#lastOldMapId;
   }
 
   /**
    * 枠線を描き直す（旧 updateEnvelope）。層 A の setEnvelopes に、範囲を持つ地図（listMaps の hasEnvelope）の
-   * 一覧を渡し、色は地図ごとの割り当て（ENVELOPE_COLORS）を使う。塗るのは今の古地図の範囲で、
-   * ベースマップの上では最後に選んだ古地図の範囲（旧は重ね地図のスワイパーの選択中スライドを塗っていた）。
+   * 一覧を渡し、色は地図ごとの割り当て（ENVELOPE_COLORS）を使う。塗るのは、重ねる地図のスライダーの
+   * 中央のカードの地図の範囲だけ（旧は重ね地図のスワイパーの選択中スライドを塗っていた。#envelopeFillMapId）。
    * 非表示のときは空の配列で消す。supports("envelopes") が偽の層 A では何もしない。
    */
   #updateEnvelope() {
@@ -4273,8 +4277,54 @@ export class MaplatUiElement extends BaseElement {
     this.#focusDialogClose(this.#el.markerListClose);
   }
 
+  /**
+   * 一覧を閉じる。開いていた一覧を閉じるときは、旧 ui_init.ts の resetPanels（hidden.bs.modal）と同じく、
+   * 層のパネルも POI の本文もすべて閉じて中身を空にし、マーカーの選択を外す。
+   */
   #closeMarkerList() {
+    const wasOpen = !this.#el.markerList.hidden;
     this.#closeModal(this.#el.markerList);
+    if (!wasOpen) return;
+    const ul = this.#el.markerLayers;
+    for (const li of Array.from(
+      ul.querySelectorAll<HTMLElement>("li.layer.open")
+    ))
+      this.#setListLayerOpen(li, false);
+    this.#closeListPoiContents(ul);
+    this.#unselect();
+  }
+
+  /** 一覧の層のパネル（POI の一覧）を開閉する（見た目だけ。中の本文は #closeListPoiContents で閉じる）。 */
+  #setListLayerOpen(li: HTMLElement, open: boolean) {
+    li.classList.toggle("open", open);
+    li.querySelector("ul.pois")!.toggleAttribute("hidden", !open);
+    li.querySelector(".layer-label")!.setAttribute(
+      "aria-expanded",
+      open ? "true" : "false"
+    );
+  }
+
+  /** scope の中の POI の本文を閉じて中身を空にする（except は残す。旧 .list_poicontent_div の open を外す処理）。 */
+  #closeListPoiContents(scope: HTMLElement, except?: HTMLElement) {
+    for (const content of Array.from(
+      scope.querySelectorAll<HTMLElement>(".poi-content")
+    )) {
+      if (content === except) continue;
+      content.hidden = true;
+      content.replaceChildren();
+      content.previousElementSibling?.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  /** 一覧の POI の本文に描くデータ（層 A の getMarker。引けなければ一覧の POI）。 */
+  #listPoiDatum(poi: MaplatPoi): MaplatPoi {
+    const id = poiKey(poi);
+    if (id === undefined) return poi;
+    try {
+      return this.#app?.getMarker(id) ?? poi;
+    } catch {
+      return poi;
+    }
   }
 
   /** 一覧を作り直す（開くたび・地図の切り替え・言語の変更で。層の表示状態は listPoiLayers の hide から）。 */
@@ -4282,6 +4332,11 @@ export class MaplatUiElement extends BaseElement {
     const ul = this.#el.markerLayers;
     const opened =
       ul.querySelector<HTMLElement>("li.layer.open")?.dataset.layerKey;
+    // 開いたまま作り直すとき（地図の切り替え・言語の変更）は、開いていた POI の本文も描き直す
+    const openedPoi = ul.querySelector<HTMLElement>(
+      'li.layer.open button.poi[aria-expanded="true"]'
+    )?.dataset.poiId;
+    let restoredPoi = false;
     ul.replaceChildren();
     for (const layer of this.#poiLayers()) {
       const name = this.translateText(layer.name) || "";
@@ -4348,52 +4403,85 @@ export class MaplatUiElement extends BaseElement {
         label.className = "name";
         label.textContent = this.translateText(poi.name) || "";
         button.append(pin, label);
-        button.addEventListener("click", () => this.#openPoiFromList(poi));
-        item.appendChild(button);
+        // 2 段目: POI を押すと、その下に本文を開く（旧 .list_poicontent_div）
+        button.setAttribute("aria-expanded", "false");
+        const content = document.createElement("div");
+        content.className = "poi-content";
+        content.setAttribute("part", "marker-list-poi-content");
+        content.hidden = true;
+        button.addEventListener("click", () =>
+          this.#toggleListPoi(pois, button, content, poi)
+        );
+        if (
+          opened === layer.namespaceID &&
+          openedPoi !== undefined &&
+          id === openedPoi &&
+          !restoredPoi
+        ) {
+          // 選択はそのまま（selectMarker は呼び直さない）。本文だけ今の言語・今のデータで描き直す
+          restoredPoi = true;
+          content.hidden = false;
+          button.setAttribute("aria-expanded", "true");
+          this.#renderPoiContent(content, this.#listPoiDatum(poi));
+        }
+        item.append(button, content);
         pois.appendChild(item);
       }
 
-      // 層の名前を押すと POI の一覧を開閉する（ほかの層は閉じる。旧と同じアコーディオン）
+      // 層の名前を押すと POI の一覧を開閉する（ほかの層は閉じる。旧と同じアコーディオン）。
+      // 閉じる層の中の POI の本文も閉じて空にする（旧 ui_init.ts の layer_label の click）
       toggle.addEventListener("click", () => {
         const open = !li.classList.contains("open");
         for (const other of Array.from(
           ul.querySelectorAll<HTMLElement>("li.layer.open")
         )) {
           if (other === li) continue;
-          other.classList.remove("open");
-          other.querySelector("ul.pois")!.toggleAttribute("hidden", true);
-          other
-            .querySelector(".layer-label")!
-            .setAttribute("aria-expanded", "false");
+          this.#setListLayerOpen(other, false);
+          this.#closeListPoiContents(other);
         }
-        li.classList.toggle("open", open);
-        pois.hidden = !open;
-        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        this.#setListLayerOpen(li, open);
+        if (!open) {
+          // 旧と同じく、開いていた層を閉じたときはマーカーの選択も外す
+          this.#closeListPoiContents(li);
+          this.#unselect();
+        }
       });
-      if (opened === layer.namespaceID) {
-        li.classList.add("open");
-        pois.hidden = false;
-        toggle.setAttribute("aria-expanded", "true");
-      }
-
       li.append(row, pois);
+      if (opened === layer.namespaceID) this.#setListLayerOpen(li, true);
+
       ul.appendChild(li);
     }
+    // 開いていた POI が作り直した一覧に無ければ（地図の切り替え等）、本文は閉じたので選択も外す
+    if (openedPoi !== undefined && !restoredPoi) this.#unselect();
   }
 
-  /** 一覧の POI を選ぶ: 一覧を閉じ、その POI の吹き出しを開く（selectMarker がその POI へ視点を移す）。 */
-  #openPoiFromList(poi: MaplatPoi) {
-    const id = poiKey(poi);
-    let datum: MaplatPoi | undefined;
-    if (id !== undefined) {
-      try {
-        datum = this.#app?.getMarker(id);
-      } catch {
-        datum = undefined;
-      }
+  /**
+   * 一覧の POI を押した（旧 ui_init.ts の poiLi の click。2 段目のアコーディオン）: 一覧の中で、その POI の
+   * 下に本文を開く。本文は POI の吹き出しと同じ #renderPoiContent で描き（共有のボタンは出さない。旧
+   * poiWebControl の showShare = false）、selectMarker でその POI を選ぶ（視点が移る）。もう一度押すと閉じて
+   * 中身を空にし、選択を外す。同じ層のほかの POI の本文は閉じる。吹き出し（poi-modal）は開かない。
+   */
+  #toggleListPoi(
+    pois: HTMLElement,
+    button: HTMLElement,
+    content: HTMLElement,
+    poi: MaplatPoi
+  ) {
+    const wasOpen = !content.hidden;
+    this.#closeListPoiContents(pois, content);
+    if (wasOpen) {
+      content.hidden = true;
+      content.replaceChildren();
+      button.setAttribute("aria-expanded", "false");
+      this.#unselect();
+      return;
     }
-    this.#closeMarkerList();
-    this.#openPoi(datum ?? poi);
+    content.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    this.#renderPoiContent(content, this.#listPoiDatum(poi));
+    const id = poiKey(poi);
+    if (id !== undefined)
+      this.#call("selectMarker", app => app.selectMarker(id));
   }
 
   // ---- 汎用メニュー（旧 contextmenu/*・ui_marker.ts の showContextMenu・POI の重なりの選択）----
@@ -4581,11 +4669,20 @@ export class MaplatUiElement extends BaseElement {
 
   #renderPoi(data: MaplatPoi) {
     const el = this.#el;
+    el.poiTitle.textContent = this.translateText(data.name) || "";
+    this.#renderPoiContent(el.poiBody, data);
+  }
+
+  /**
+   * POI の本文を container に描く（旧 ui_marker.ts の poiWebControl の本文の部分）。POI の吹き出し（#renderPoi）と
+   * マーカー一覧の 2 段目（#toggleListPoi）がこれを呼ぶ: 本文を描く経路はこの 1 本だけで、サニタイズ・
+   * テンプレートの結果の扱いも同じになる。共有のボタン・QR はここでは描かない（吹き出しの側の #renderPoiShare）。
+   */
+  #renderPoiContent(container: HTMLElement, data: MaplatPoi) {
     // enable-poi-html-no-scroll（旧 enablePoiHtmlNoScroll）: html・url の本文に内部のスクロールを持たせない
     const noScroll =
       this.#parseOwnAttribute(ATTR_ENABLE_POI_HTML_NO_SCROLL) === true;
-    el.poiTitle.textContent = this.translateText(data.name) || "";
-    el.poiBody.replaceChildren();
+    container.replaceChildren();
     // html があれば Shadow DOM（スタイルの隔離。防御は sanitizeHtml）、無くて url があれば http/https の
     // ときだけ iframe。分岐と組み立ては poi-html.ts の buildPoiBody（実ブラウザの隔離の検証と共有）
     const body = buildPoiBody(
@@ -4594,7 +4691,7 @@ export class MaplatUiElement extends BaseElement {
       value => this.translateText(value as Localized) || ""
     );
     if (body.kind !== "none") {
-      if (body.node) el.poiBody.appendChild(body.node);
+      if (body.node) container.appendChild(body.node);
       // テンプレートが <qy-swiper> を書いた POI は、メディアの POI を開く前でも表示部品を読む。
       // 判定はサニタイズの後の DOM で行う（文字列では見ない。sanitizer が落とした要素では読まない）
       if (
@@ -4610,7 +4707,7 @@ export class MaplatUiElement extends BaseElement {
       media.className = "poi-media";
       media.setAttribute("part", "poi-media");
       media.appendChild(swiper);
-      el.poiBody.appendChild(media);
+      container.appendChild(media);
       void loadQuyuan();
     }
     const address = this.translateText(data.address);
@@ -4618,7 +4715,7 @@ export class MaplatUiElement extends BaseElement {
       const p = document.createElement("p");
       p.className = "poi-address";
       p.textContent = address;
-      el.poiBody.appendChild(p);
+      container.appendChild(p);
     }
     const desc = this.translateText(data.desc);
     if (desc) {
@@ -4626,7 +4723,7 @@ export class MaplatUiElement extends BaseElement {
       p.className = "poi-desc";
       // 改行の置換はサニタイズの後（前だと <br> が入力扱いになる）
       setSanitizedHtml(p, newlinesToBr(sanitizeAuthorHtml(desc)));
-      el.poiBody.appendChild(p);
+      container.appendChild(p);
     }
   }
 

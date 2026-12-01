@@ -383,6 +383,8 @@ export const MAPLAT_UI_CSS = `
 }
 .marker-list-modal ul.pois { padding-inline-start: 15px; }
 .marker-list-modal ul.pois li { border-top: 1px solid #eee; }
+/* 2 段目: POI の下に開く本文（旧 .list_poicontent_div。中身は POI の吹き出しと同じ .poi-media・.poi-desc 等） */
+.marker-list-modal .poi-content { padding: 8px 10px; overflow-wrap: anywhere; }
 @media (hover: hover) {
   .marker-list-modal button.layer-label:hover,
   .marker-list-modal button.poi:hover { background-color: #ccc; }
