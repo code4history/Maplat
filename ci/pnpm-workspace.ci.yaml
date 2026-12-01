@@ -59,6 +59,13 @@ overrides:
   # 14 にもあるので、親に限って 14 へ上げる（14 は minimatch 11 を引く）
   # glob: >=13.0.5 <=14.0.5 の medium（GHSA-qxr8-q827-836c）。14.0.6 で修正。14 系のまま下限を上げる
   "workbox-build>glob": "^14.0.6"
+  # cross-spawn: >=7.0.0 <7.1.0 の critical（GHSA-ghv9-86vm-4v8m）。7.1.0 で修正。
+  # 親はどれも ^7 を宣言するので、親に限って 7 系のまま下限を上げる
+  "eslint>cross-spawn": "^7.1.0"
+  "cross-env>cross-spawn": "^7.1.0"
+  # terser: >=5.0.0 <5.51.3 の medium（GHSA-6jpm-p5cq-9q44）。5.51.3 で修正。
+  # 親は ^5 を宣言するので、親に限って 5 系のまま下限を上げる
+  "@rollup/plugin-terser>terser": "^5.51.3"
 
 # 自組織パッケージは publisher が我々自身のため、pnpm 11 既定の 24h 隔離
 # （minimumReleaseAge=1440・サプライチェーン保護）の対象外とする。第三者依存への
