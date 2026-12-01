@@ -248,3 +248,65 @@ test("hover は属性を解除せず、濃さを 0.5 にする", async ({ page }
   await expect(close(page)).toHaveCSS("opacity", "0.5");
   expect(await close(page).getAttribute("data-focus-origin")).toBe(before);
 });
+
+test("マーカー一覧の POI の行にも、レイヤーの行と同じ「>」の印が見えていて、本文を開くと下向きになる（1.2.0 と同じ）", async ({
+  page
+}) => {
+  await openPage(page);
+  await button(page, "marker-list").click();
+  const layers = ui(page).locator('[part="marker-list-layer"]');
+  const layer = layers.filter({
+    has: page.locator(`[data-poi-id$="${TEMPLATE_POI_ID}"]`)
+  });
+  /** 印の向き（transform）と、描かれている大きさ・枠の線。 */
+  const mark = (target: Locator) =>
+    target.evaluate(el => {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        transform: style.transform,
+        width: Math.round(rect.width),
+        border: `${style.borderTopStyle} ${style.borderRightStyle}`,
+        visible: style.display !== "none" && style.visibility !== "hidden"
+      };
+    });
+  // レイヤーの行の印: 閉じているとき（右向き）と開いたとき（下向き）
+  const layerMark = layer.locator(".layer-row .chevron");
+  const layerClosed = await mark(layerMark);
+  await layer.locator('[part="marker-list-layer-label"]').click();
+  await expect
+    .poll(async () => (await mark(layerMark)).transform)
+    .not.toBe(layerClosed.transform);
+  const layerOpen = await mark(layerMark);
+
+  // POI の行の印: レイヤーの行と同じ形で見えていて、閉じている間は右向き
+  const item = layer.locator(
+    `[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`
+  );
+  const itemMark = item.locator(".chevron");
+  await expect(itemMark).toHaveCount(1);
+  await expect(itemMark).toBeVisible();
+  const itemClosed = await mark(itemMark);
+  expect(itemClosed.visible).toBe(true);
+  expect(itemClosed.width).toBeGreaterThan(4);
+  expect(itemClosed.border).toBe("solid solid");
+  expect(itemClosed.transform).toBe(layerClosed.transform);
+  // 印は行の先頭（ピンの画像と名前の左）にある
+  expect(
+    await item.evaluate(el =>
+      el.firstElementChild?.classList.contains("chevron")
+    )
+  ).toBe(true);
+
+  // 本文を開くと下向き（レイヤーを開いたときと同じ向き）。閉じると右向きに戻る
+  await item.click();
+  await expect(item).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(async () => (await mark(itemMark)).transform)
+    .toBe(layerOpen.transform);
+  await item.click();
+  await expect(item).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(async () => (await mark(itemMark)).transform)
+    .toBe(itemClosed.transform);
+});
