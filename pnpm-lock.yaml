@@ -18,6 +18,9 @@ overrides:
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.7
   filelist>minimatch: ^11.0.7
   workbox-build>glob: ^14.0.6
+  eslint>cross-spawn: ^7.1.0
+  cross-env>cross-spawn: ^7.1.0
+  '@rollup/plugin-terser>terser': ^5.51.3
 
 importers:
 
@@ -113,13 +116,13 @@ importers:
         version: 8.71.1(eslint@10.12.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       vite:
         specifier: ^7.3.7
-        version: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+        version: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
       vite-plugin-dts:
         specifier: ^5.1.0
-        version: 5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+        version: 5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       vitest:
         specifier: ^5.0.4
-        version: 5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+        version: 5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       workbox-build:
         specifier: ^7.4.0
         version: 7.4.1(supports-color@10.2.2)
@@ -1975,8 +1978,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-random-string@2.0.0:
@@ -3090,8 +3093,8 @@ packages:
     resolution: {integrity: sha512-G13vtMYPT/J8A4X2SjdtBTphZlrp1gKv6hZiOjw14RCWg6GbHuQBGtjlx75xLbYV/wEc0D7G5K4rxKP/cXk8Bw==}
     engines: {node: '>=10'}
 
-  terser@5.51.2:
-    resolution: {integrity: sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -4590,7 +4593,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.4
       smob: 1.6.2
-      terser: 5.51.2
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.64.5
 
@@ -5943,14 +5946,14 @@ snapshots:
       '@typescript-eslint/types': 8.71.1
       eslint-visitor-keys: 5.0.1
 
-  '@vitest/mocker@5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))':
+  '@vitest/mocker@5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.4
       estree-walker: 3.0.3
       magic-string: 1.4.3
     optionalDependencies:
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
 
   '@vitest/spy@5.0.4': {}
 
@@ -6176,9 +6179,9 @@ snapshots:
   cross-env@10.1.0:
     dependencies:
       '@epic-web/invariant': 1.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -6434,7 +6437,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@10.2.2)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -7456,7 +7459,7 @@ snapshots:
       type-fest: 0.16.0
       unique-string: 2.0.0
 
-  terser@5.51.2:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
       acorn: 8.19.0
@@ -7587,7 +7590,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unplugin-dts@1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  unplugin-dts@1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
       '@rollup/pluginutils': 5.4.0(rollup@4.64.5)
       '@volar/typescript': 2.4.28
@@ -7602,7 +7605,7 @@ snapshots:
     optionalDependencies:
       esbuild: 0.28.2
       rollup: 4.64.5
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
     transitivePeerDependencies:
       - supports-color
 
@@ -7627,12 +7630,12 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  vite-plugin-dts@5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  vite-plugin-dts@5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
-      unplugin-dts: 1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+      unplugin-dts: 1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
     optionalDependencies:
       rollup: 4.64.5
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
     transitivePeerDependencies:
       - '@rspack/core'
       - '@vue/language-core'
@@ -7642,7 +7645,7 @@ snapshots:
       - typescript
       - webpack
 
-  vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2):
+  vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -7654,12 +7657,12 @@ snapshots:
       '@types/node': 26.6.5
       fsevents: 2.3.3
       sass: 1.105.1
-      terser: 5.51.2
+      terser: 5.51.4
 
-  vitest@5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  vitest@5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+      '@vitest/mocker': 5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -7670,7 +7673,7 @@ snapshots:
       tinybench: 6.2.2
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.5
