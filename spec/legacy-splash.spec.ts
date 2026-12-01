@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 互換層（MaplatUi）の splashPromise の解決時期（仕様 22）の単体テスト。
+// 互換層（MaplatUi）の splashPromise の解決時期の単体テスト。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defineMockMaplatApp } from "@maplat/core/conformance";
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("互換層の splashPromise（仕様 22）", () => {
+describe("互換層の splashPromise の解決時期", () => {
   it("スプラッシュが出る場合は消えたとき（load 後 1000 ms + フェード 150 ms）に解決する", async () => {
     vi.useFakeTimers();
     const ui = await MaplatUi.createObject({
@@ -41,7 +41,7 @@ describe("互換層の splashPromise（仕様 22）", () => {
       resolved = true;
     });
     await Promise.resolve();
-    // 仕様 22: host.ready が終わってもスプラッシュが消えるまでは解決しない
+    // host.ready が終わっても、スプラッシュが消えるまでは解決しない
     expect(resolved).toBe(false);
 
     const splash = host.shadowRoot.querySelector(".splash") as HTMLElement;

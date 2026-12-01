@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// <maplat-ui> のスプラッシュ（spec 5 節）の単体テスト。
+// <maplat-ui> のスプラッシュの単体テスト。
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   defineMockMaplatApp,
@@ -57,7 +57,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("スプラッシュの失敗時（C-1）", () => {
+describe("スプラッシュの失敗時", () => {
   it("失敗で消える・失敗の文を出す（準備中の reject）", async () => {
     const ui = document.createElement(MAPLAT_UI_TAG) as Ui;
     ui.setAttribute("lang", "ja");
@@ -104,7 +104,7 @@ describe("スプラッシュの失敗時（C-1）", () => {
   });
 });
 
-describe("スプラッシュの inert（M-1）", () => {
+describe("スプラッシュの inert", () => {
   it("表示中は下の UI と地図が inert になり、消えると外れる（ページ側の inert は保つ）", async () => {
     vi.useFakeTimers();
     const ui = document.createElement(MAPLAT_UI_TAG) as Ui;
@@ -133,7 +133,7 @@ describe("スプラッシュの inert（M-1）", () => {
   });
 });
 
-describe("画像なしのスプラッシュ（M-4）", () => {
+describe("画像なしのスプラッシュ", () => {
   it("画像なしで短い準備（300 ms 以内）なら出さない", async () => {
     vi.useFakeTimers();
     const ui = document.createElement(MAPLAT_UI_TAG) as Ui;
@@ -184,7 +184,7 @@ describe("画像なしのスプラッシュ（M-4）", () => {
   });
 });
 
-describe("画像の load / error / 上限（M-2）", () => {
+describe("画像の load / error / 上限", () => {
   it("画像の error で箱を隠し、画像なしと同じく 600 ms 以上出して隠す", async () => {
     vi.useFakeTimers();
     const ui = document.createElement(MAPLAT_UI_TAG) as Ui;
