@@ -1244,6 +1244,24 @@ describe("マーカー一覧（enable-marker-list・listPoiLayers / showPoiLayer
     expect(getMockLayerAController(app)!.selectedMarker).toBe("main#p1");
   });
 
+  it("POI の行にもレイヤーと同じ印（chevron）があり、開いている間だけ下向きの規則に当たる", async () => {
+    const { ui } = await mountWithLayers();
+    openList(ui);
+    const main = layers(ui)[0];
+    click(layerLabel(main));
+    const button = poiButton(main, "main#p1");
+    const chevron = button.firstElementChild as HTMLElement;
+    expect(chevron.className).toBe("chevron");
+    expect(chevron.getAttribute("aria-hidden")).toBe("true");
+    const rule = 'button.poi[aria-expanded="true"] .chevron';
+    expect(MAPLAT_UI_CSS).toContain(`${rule} { transform: rotate(135deg); }`);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(false);
+    click(button);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(true);
+    click(button);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(false);
+  });
+
   it("開いた POI をもう一度押すと本文を閉じて空にし、unselectMarker を呼ぶ", async () => {
     const { ui, app } = await mountWithLayers();
     const unselect = vi.spyOn(app, "unselectMarker");

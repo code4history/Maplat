@@ -407,6 +407,7 @@ export const MAPLAT_UI_CSS = `
   transform: rotate(45deg);
 }
 .marker-list-modal li.layer.open > .layer-row .chevron { transform: rotate(135deg); }
+.marker-list-modal button.poi[aria-expanded="true"] .chevron { transform: rotate(135deg); }
 /* 旧 input.markerlist + label.check（ON/OFF の切り替え） */
 .marker-list-modal .switch { flex: none; position: relative; display: inline-block; width: 60px; height: 28px; margin: 0 15px 0 8px; cursor: pointer; }
 .marker-list-modal .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }

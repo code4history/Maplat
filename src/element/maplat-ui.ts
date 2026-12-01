@@ -4678,7 +4678,11 @@ export class MaplatUiElement extends BaseElement {
         const label = document.createElement("span");
         label.className = "name";
         label.textContent = this.translateText(poi.name) || "";
-        button.append(pin, label);
+        // 旧 poiListItemHtml と同じく、POI の行にもレイヤーと同じ印を置く（開くと下向き）
+        const chevron = document.createElement("span");
+        chevron.className = "chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        button.append(chevron, pin, label);
         // 2 段目: POI を押すと、その下に本文を開く（旧 .list_poicontent_div）
         button.setAttribute("aria-expanded", "false");
         const content = document.createElement("div");
