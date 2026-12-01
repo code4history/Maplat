@@ -523,6 +523,16 @@ const CACHE_STATS_BACKOFF = 1.5;
 const CACHE_STATS_RETRY_MAX_MS = 2000;
 /** 読み直しを続ける長さの上限（待った時間の合計。開いてから 2 分）。 */
 const CACHE_STATS_TOTAL_MS = 120000;
+/**
+ * 一括取得の呼び出しが解決した後、次の通知（進み具合・終わり）をこの時間だけ待つ。
+ * 層 A の `fetchAllMapTileCacheAsync` は、取得を始めた時点で解決する実装（Core。進み具合と終わりは後から
+ * 通知で届く）と、終わってから解決する実装がある。解決だけでは終わったかどうかを区別できないので、終わりの
+ * 通知（finish・stop・canceled）か失敗（reject）までを取得中として扱う。ただし、取得を始められなかったときに
+ * 何も通知せずに解決する実装もある（Core は Weiwudi のエラーを握る）ので、通知がこの時間だけ途絶えたら
+ * 取得中の表示をやめる。後から進み具合が届けば、取得中の表示に戻す。
+ * 長さは Weiwudi が「通知が来ない」と見なす時間（30 秒）に合わせる。
+ */
+const CACHE_FETCH_STALL_MS = 30000;
 
 /** 統計の読み直しで「前と同じ値か」を比べるための鍵（大きさ・枚数・全体の枚数）。 */
 function cacheStatsKey(stats: TileCacheStats): string {
@@ -856,6 +866,8 @@ export class MaplatUiElement extends BaseElement {
   #cacheGeneration = 0;
   // 一括取得の印（進み具合と終わりの受け取り。取得を始めるたび・止めるときに増やす）
   #cacheFetchToken = 0;
+  // 一括取得の通知が途絶えたかを見る timer（呼び出しが解決してから、終わりの通知が届くまで）
+  #cacheFetchStallTimer: ReturnType<typeof setTimeout> | null = null;
   // 起動時の拡張キー（restore・状態 URL・restoreSession の showBorder・openedMarker）を当てたか
   #startupStateApplied = false;
   #pwaStarted = false;
@@ -2066,6 +2078,7 @@ export class MaplatUiElement extends BaseElement {
     // キャッシュの統計の読み取り・進捗の描画を止める（古い子の値を書き戻さない）
     this.#cacheGeneration++;
     this.#cacheFetchToken++;
+    this.#clearCacheFetchStallTimer();
     this.#cacheFetching = false;
     this.#cacheFetchingMapId = null;
     this.#cacheStats = undefined;
@@ -4393,15 +4406,24 @@ export class MaplatUiElement extends BaseElement {
     el.cacheDelete.disabled = fetching || size <= 0;
   }
 
-  /** 一括ダウンロードの開始・停止（旧 cache_fetch のボタン）。 */
+  /**
+   * 一括ダウンロードの開始・停止（旧 cache_fetch のボタン）。
+   * 取得中の印は、旧と同じく終わりの通知（finish・stop・canceled）か失敗が来るまで下ろさない。層 A の
+   * 呼び出しの解決は、取得を始めた時点（Core）のことも、終わった時点のこともあるので、解決では下ろさない
+   * （`CACHE_FETCH_STALL_MS` の説明）。
+   */
   async #onCacheFetch() {
     const app = this.#app;
     if (!app || !this.#appReady || !this.#cacheAvailable(app)) return;
     if (this.#cacheFetching) {
+      // ほかの地図を取得している間は、今の地図のボタン（「一括ダウンロード」の表示）では何もしない。
+      // 旧も、ほかの地図の取得中は始められず（Weiwudi は 1 度に 1 つ）、走っている取得はそのまま続いた
+      if (!this.#isCacheFetchingCurrent()) return;
       // 実行中に押したら止める（旧: ボタンが「ダウンロード停止」になる）。止めたら印を進めて、
       // 走っている取得の終わり（進み具合・後始末）を捨てる
       const mapID = this.#cacheFetchingMapId ?? app.currentMapId ?? undefined;
       this.#cacheFetchToken++;
+      this.#clearCacheFetchStallTimer();
       this.#cacheFetching = false;
       this.#cacheFetchingMapId = null;
       this.#renderCache();
@@ -4416,26 +4438,71 @@ export class MaplatUiElement extends BaseElement {
     const mapID = app.currentMapId ?? undefined;
     const token = ++this.#cacheFetchToken;
     const generation = this.#generation;
+    // 進み具合と終わりは取得の印と #generation だけで判定する（閉じる・言語・地図の切り替えでは捨てない）
+    const alive = () =>
+      token === this.#cacheFetchToken && generation === this.#generation;
+    // 終わった（終わりの通知・失敗）か、呼び出しが解決したか
+    let ended = false;
+    let resolved = false;
+    this.#clearCacheFetchStallTimer();
     this.#cacheFetching = true;
     this.#cacheFetchingMapId = mapID ?? null;
     this.#renderCache();
     try {
       await app.fetchAllMapTileCacheAsync(mapID, (type, detail) => {
-        // 進み具合と終わりは取得の印と #generation だけで判定する（閉じる・言語・地図の切り替えでは捨てない）
-        if (token !== this.#cacheFetchToken || generation !== this.#generation)
-          return;
+        if (ended || !alive()) return;
+        if (type === "proceed") {
+          // 通知が途絶えて取得中の表示をやめた後でも、進み具合が届いたら取得中に戻す（旧 fetchHandler と同じ）
+          this.#cacheFetching = true;
+          this.#cacheFetchingMapId = mapID ?? null;
+          if (resolved) this.#watchCacheFetchStall(alive);
+        } else {
+          ended = true;
+          this.#clearCacheFetchStallTimer();
+        }
         this.#onCacheProgress(type, detail);
       });
     } catch (err) {
       console.warn(`<${MAPLAT_UI_TAG}>: fetchAllMapTileCacheAsync failed`, err);
-    }
-    if (token !== this.#cacheFetchToken || generation !== this.#generation)
+      if (ended || !alive()) return;
+      // 失敗（旧: fetchAll が投げたら取得中をやめる）
+      ended = true;
+      this.#endCacheFetch();
       return;
-    // 取得が終わったら、必ず取得中の印を下ろしてから統計を読み直す
+    }
+    resolved = true;
+    if (ended || !alive()) return;
+    // 解決しても終わりの通知がまだなら、取得中のまま通知を待つ（始めた時点で解決する実装）。
+    // 通知が来ない実装で取得中のまま固まらないように、途絶えを見張る
+    this.#watchCacheFetchStall(alive);
+  }
+
+  /** 一括取得の通知の途絶えを見張る（通知が届くたびに掛け直す）。途絶えたら取得中の表示をやめる。 */
+  #watchCacheFetchStall(alive: () => boolean) {
+    this.#clearCacheFetchStallTimer();
+    this.#cacheFetchStallTimer = setTimeout(() => {
+      this.#cacheFetchStallTimer = null;
+      if (!alive() || !this.#cacheFetching) return;
+      this.#endCacheFetch();
+    }, CACHE_FETCH_STALL_MS);
+  }
+
+  #clearCacheFetchStallTimer() {
+    if (this.#cacheFetchStallTimer === null) return;
+    clearTimeout(this.#cacheFetchStallTimer);
+    this.#cacheFetchStallTimer = null;
+  }
+
+  /** 取得中の印を下ろして、ボタンと統計を取得していないときの表示に戻す。 */
+  #endCacheFetch() {
+    if (this.#cacheFrame) {
+      cancelAnimationFrame(this.#cacheFrame);
+      this.#cacheFrame = 0;
+    }
     this.#cacheFetching = false;
     this.#cacheFetchingMapId = null;
     this.#renderCache();
-    await this.#refreshCache();
+    void this.#refreshCache();
   }
 
   /**
@@ -4471,14 +4538,7 @@ export class MaplatUiElement extends BaseElement {
       }
       return;
     }
-    if (this.#cacheFrame) {
-      cancelAnimationFrame(this.#cacheFrame);
-      this.#cacheFrame = 0;
-    }
-    this.#cacheFetching = false;
-    this.#cacheFetchingMapId = null;
-    this.#renderCache();
-    void this.#refreshCache();
+    this.#endCacheFetch();
   }
 
   /** キャッシュの削除（旧 cache_delete のボタン）。取得の実行中は何もしない（旧と同じく押せない）。 */
