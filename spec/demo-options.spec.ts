@@ -21,8 +21,11 @@ describe("デモの起動の指定（demo/dev.ts）", () => {
 
   it("presentationMode を指定しない（指定すると、地図の範囲外の知らせ〔トースト〕がデモで出ない）", () => {
     expect(optionBody()).not.toMatch(/\bpresentationMode\b/);
-    // 後から足す形（appOption.presentationMode = … など）も無い
-    expect(source).not.toMatch(/\bpresentationMode\b/);
-    expect(source).not.toMatch(/presentation-mode/);
+    // 後から足す形（appOption.presentationMode = … など）も無い。理由を書いたコメントには反応しない
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "");
+    expect(code).not.toMatch(/\bpresentationMode\b/);
+    expect(code).not.toMatch(/presentation-mode/);
   });
 });
