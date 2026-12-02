@@ -498,6 +498,13 @@ const OUT_OF_MAP_TOAST_MS = 3000;
 const OUT_OF_MAP_TOAST_BOTTOM_PX = 30;
 const OUT_OF_MAP_TOAST_SIDE_PX = 8;
 
+/** スプラッシュの待つ時間・最短の表示時間・フェード・画像待ちの上限。 */
+const SPLASH_IMAGE_MIN_MS = 1000;
+const SPLASH_NO_IMAGE_DELAY_MS = 300;
+const SPLASH_NO_IMAGE_MIN_MS = 600;
+const SPLASH_FADE_MS = 150;
+const SPLASH_IMAGE_TIMEOUT_MS = 3000;
+
 /**
  * タイルキャッシュの統計の読み直し（地図情報を開いている間）。
  * Weiwudi は 1.1.x のキャッシュを、SW が要求を受けるたびに 1 バッチずつ新しい DB へ移す。地図は旧設定の
@@ -516,6 +523,17 @@ const CACHE_STATS_BACKOFF = 1.5;
 const CACHE_STATS_RETRY_MAX_MS = 2000;
 /** 読み直しを続ける長さの上限（待った時間の合計。開いてから 2 分）。 */
 const CACHE_STATS_TOTAL_MS = 120000;
+/**
+ * 一括取得の呼び出しが解決した後、次の通知（進み具合・終わり）をこの時間だけ待つ。
+ * 層 A の `fetchAllMapTileCacheAsync` は、取得を始めた時点で解決する実装（Core。進み具合と終わりは後から
+ * 通知で届く）と、終わってから解決する実装がある。解決だけでは終わったかどうかを区別できないので、終わりの
+ * 通知（finish・stop・canceled）か失敗（reject）までを取得中として扱う。ただし、取得を始められなかったときに
+ * 何も通知せずに解決する実装もある（Core は Weiwudi のエラーを握る）ので、通知がこの時間だけ途絶えたら
+ * 取得中の表示をやめる。後から進み具合が届けば、取得中の表示に戻す。
+ * 長さは、Weiwudi が範囲の取得で進み具合を問い直す間隔（30 秒）と同じにした。一括取得そのものには
+ * 打ち切りが無く、遅い回線では 30 秒を超えて通知が空くこともある。そのときは次の進み具合で取得中の表示に戻す。
+ */
+const CACHE_FETCH_STALL_MS = 30000;
 
 /** 統計の読み直しで「前と同じ値か」を比べるための鍵（大きさ・枚数・全体の枚数）。 */
 function cacheStatsKey(stats: TileCacheStats): string {
@@ -653,8 +671,12 @@ const TEMPLATE = `
     <div class="splash-inner">
       <p class="splash-title" part="splash-title"></p>
       <p class="splash-loading" part="splash-loading"></p>
-      <p class="splash-image" part="splash-image" hidden><img class="splash-img" part="splash-img" alt=""></p>
+      <p class="splash-image" part="splash-image" hidden><img class="splash-img" part="splash-img" alt="" fetchpriority="high"></p>
     </div>
+  </div>
+  <div class="splash-live sr-only" role="status" aria-live="polite"></div>
+  <div class="load-error" part="load-error" role="alert" hidden>
+    <p class="load-error-message" part="load-error-message"></p>
   </div>
   <div class="toast" part="toast" role="status" aria-live="polite"></div>
 </div>`;
@@ -718,6 +740,9 @@ interface Parts {
   splashLoading: HTMLElement;
   splashImage: HTMLElement;
   splashImg: HTMLImageElement;
+  splashLive: HTMLElement;
+  loadError: HTMLElement;
+  loadErrorMessage: HTMLElement;
   toast: HTMLElement;
 }
 
@@ -808,6 +833,7 @@ export class MaplatUiElement extends BaseElement {
   // 読み込んだ言語ファイルの辞書（内蔵の辞書 + 旧 UI の言語ファイル。null は内蔵の辞書だけ）。
   // 読み込みは非同期なので、ready と言語の切り替えのときに読み終えてから描く（#reloadLang）。
   #strings: Record<string, string> | null = null;
+  #stringsLang: string | null = null;
   // 言語の読み込みの世代（読み込み中に言語を切り替えたら、古い読み込みの結果で描かない）
   #localeGeneration = 0;
   // 起動時だけ効く層 B のキーの起動時の値（最初の #setup で取る。以後の変更は警告して無視）
@@ -841,6 +867,8 @@ export class MaplatUiElement extends BaseElement {
   #cacheGeneration = 0;
   // 一括取得の印（進み具合と終わりの受け取り。取得を始めるたび・止めるときに増やす）
   #cacheFetchToken = 0;
+  // 一括取得の通知が途絶えたかを見る timer（呼び出しが解決してから、終わりの通知が届くまで）
+  #cacheFetchStallTimer: ReturnType<typeof setTimeout> | null = null;
   // 起動時の拡張キー（restore・状態 URL・restoreSession の showBorder・openedMarker）を当てたか
   #startupStateApplied = false;
   #pwaStarted = false;
@@ -859,11 +887,20 @@ export class MaplatUiElement extends BaseElement {
   // 外へ移された子からは自分が付けた inert を外す）
   #inertObserver: MutationObserver | null = null;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // スプラッシュ（旧 initSplash）: 起動時に 1 回だけ出し、fade の後に隠す
+  // スプラッシュ: 起動時に 1 回だけ出し、最短の表示時間と準備完了の両方を満たした後にフェードで隠す
   #splashShown = false;
-  #splashTimer: ReturnType<typeof setTimeout> | undefined;
-  // スプラッシュの時間（200/1000 ms）は来たが、地図の準備がまだ（旧 ui_init.ts:501 は準備の後に隠す）
-  #splashDue = false;
+  #splashCompleted = false;
+  #splashMinMet = false;
+  #splashImagePending = false;
+  #splashHiding = false;
+  #splashShownAt = 0;
+  #loadingAnnounced = false;
+  #splashDelayTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashMinTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashImageTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashFadeTimer: ReturnType<typeof setTimeout> | undefined;
+  #splashImgCleanup: (() => void) | null = null;
+  #splashDone: Deferred = deferred();
   // 操作ボタンの自動非表示（旧 setMapOnOff。層 A から層 B へ移した tap-duration / tap-ui-vanish）
   #fadeTimer: ReturnType<typeof setTimeout> | undefined;
   // app-envelope（開発用）: 起動時に 1 回だけ範囲の包囲矩形を console に出す
@@ -941,6 +978,9 @@ export class MaplatUiElement extends BaseElement {
       splashLoading: q(".splash .splash-loading"),
       splashImage: q(".splash .splash-image"),
       splashImg: q<HTMLImageElement>(".splash .splash-img"),
+      splashLive: q(".splash-live"),
+      loadError: q(".load-error"),
+      loadErrorMessage: q(".load-error-message"),
       toast: q(".toast")
     };
     // タッチ端末はズームのボタンを隠す（旧 "ontouchstart" in window → .ol-touch .ol-zoom）
@@ -990,7 +1030,9 @@ export class MaplatUiElement extends BaseElement {
   ) {
     if (oldValue === newValue || this.#reflecting) return;
     if (name === "lang") {
-      // 言語ファイルの読み込みは非同期なので、読み終えてから描く（#reloadLang）
+      // まず今の言語でスプラッシュ・読み込み失敗を描き直し、言語ファイルを読み終えてから全体を描き直す
+      this.#renderSplashTexts();
+      this.#renderLoadErrorText();
       void this.#reloadLang();
       return;
     }
@@ -1091,6 +1133,14 @@ export class MaplatUiElement extends BaseElement {
     return this.#ready.promise;
   }
 
+  /**
+   * 互換層 `MaplatUi.splashPromise` 用: スプラッシュが消えたとき（出さないときは準備完了のとき）に解決する。
+   * @internal
+   */
+  waitSplashHidden(): Promise<void> {
+    return this.#splashDone.promise;
+  }
+
   /** 使っている子（層 A の公開面だけを持つ要素）。子を見つける・作る前は null。 */
   get app(): MaplatAppElement | null {
     return this.#app;
@@ -1122,11 +1172,14 @@ export class MaplatUiElement extends BaseElement {
 
   /** UI の文言（旧 MaplatUi.t。言語ファイルを読み終えるまでは内蔵の辞書を使う）。 */
   t(key: string, option?: object): string {
+    const lang = this.currentLang;
+    const strings =
+      this.#stringsLang === lang ? (this.#strings ?? undefined) : undefined;
     return translateKey(
-      this.currentLang,
+      lang,
       key,
       option as Record<string, unknown> | undefined,
-      this.#strings ?? undefined
+      strings
     );
   }
 
@@ -1519,54 +1572,258 @@ export class MaplatUiElement extends BaseElement {
   }
 
   /**
-   * スプラッシュ（旧 initSplash）。旧と同じく、起動時に復元する地図（initialRestore.mapID。
-   * 状態 URL・restore・map-id で決まったものを含む）が無いときだけ出す。題名は appName、
-   * 設定ファイルの splash があれば img/ の下の画像を出す（無ければ読み込み中の文言だけ）。
-   * 表示は旧と同じく、画像ありは 1000 ms・無しは 200 ms で隠す。
+   * スプラッシュ。起動時に 1 回だけ（initialRestore.mapID・状態 URL・restore・map-id が無いとき）、
+   * 設定ファイルが届いた時点で始める。
+   *   - 画像あり: 先に題名・文言を出して画像を読み込み、load で箱を出してから 1000 ms 以上出す
+   *     （error なら箱を隠して画像なし扱い、準備完了から 3 秒経ったら諦めて隠す）
+   *   - 画像なし: 300 ms 以内に準備が終われば出さず、超えたら 600 ms 以上出す
    */
   #showSplash() {
-    if (this.#splashShown) return;
-    this.#splashShown = true;
+    if (this.#splashCompleted || this.#splashShown) return;
     const app = this.#app;
+    if (this.#urlRestore?.mapID) return;
     if (app) {
       try {
         if (app.initialRestore?.mapID) return;
       } catch {
-        // 読めない実装では出さない判断はせず、そのまま出す（旧と同じ既定）
+        // 読めない実装では出さない判断はせず、そのまま出す
       }
     }
+    this.#splashShown = true;
+    this.#clearSplashTimers();
+    this.#splashMinMet = false;
+    this.#splashImagePending = false;
+    this.#splashHiding = false;
+
     const data = this.#readAppData();
-    const el = this.#el;
-    el.splashTitle.textContent =
-      this.translateText(data?.appName as Localized | undefined) || "";
     const splash = typeof data?.splash === "string" ? data.splash : "";
     const src =
       splash !== ""
         ? safeImageUrl(resolveRelativeLink(splash, "img"))
         : undefined;
-    if (src !== undefined) {
-      el.splashImg.src = src;
-      el.splashImage.hidden = false;
-    } else {
-      el.splashImg.removeAttribute("src");
-      el.splashImage.hidden = true;
+    if (src === undefined) {
+      this.#el.splashImg.removeAttribute("src");
+      this.#el.splashImage.hidden = true;
+      if (this.#appReady) return;
+      this.#splashDelayTimer = setTimeout(() => {
+        this.#splashDelayTimer = undefined;
+        if (this.#appReady || this.#splashCompleted) return;
+        this.#presentSplash(undefined);
+      }, SPLASH_NO_IMAGE_DELAY_MS);
+      return;
     }
+    this.#presentSplash(src);
+  }
+
+  #presentSplash(src: string | undefined) {
+    const el = this.#el;
+    el.loadError.hidden = true;
+    this.#renderSplashTexts();
+    el.splash.classList.remove("fade-out");
     el.splash.hidden = false;
-    this.#splashDue = false;
-    if (this.#splashTimer) clearTimeout(this.#splashTimer);
-    this.#splashTimer = setTimeout(
-      () => {
-        this.#splashTimer = undefined;
-        // 旧と同じく、地図の準備ができてから隠す（旧 ui_init.ts:501 の splashPromise.then は
-        // initSwipers の中＝準備の後）。時間だけ先に来たら印を立てて #onAppReady で隠す
-        if (!this.#appReady) {
-          this.#splashDue = true;
-          return;
-        }
-        el.splash.hidden = true;
-      },
-      src !== undefined ? 1000 : 200
+    this.#splashShownAt = Date.now();
+    this.#splashMinMet = false;
+    this.#splashHiding = false;
+    this.#setBackgroundInert();
+    this.#announceLoading();
+
+    if (src === undefined) {
+      el.splashImage.hidden = true;
+      el.splashImg.removeAttribute("src");
+      this.#splashImagePending = false;
+      this.#splashMinTimer = setTimeout(() => {
+        this.#splashMinTimer = undefined;
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_NO_IMAGE_MIN_MS);
+      return;
+    }
+
+    el.splashImage.hidden = true;
+    this.#splashImagePending = true;
+    const img = el.splashImg;
+    const onLoad = () => {
+      if (!this.#splashImagePending) return;
+      this.#cleanupSplashImgListeners();
+      this.#clearSplashImageTimer();
+      this.#splashImagePending = false;
+      el.splashImage.hidden = false;
+      this.#splashMinMet = false;
+      if (this.#splashMinTimer) clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = setTimeout(() => {
+        this.#splashMinTimer = undefined;
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_IMAGE_MIN_MS);
+    };
+    const onError = () => {
+      if (!this.#splashImagePending) return;
+      this.#cleanupSplashImgListeners();
+      this.#clearSplashImageTimer();
+      this.#splashImagePending = false;
+      el.splashImage.hidden = true;
+      img.removeAttribute("src");
+      this.#scheduleNoImageRemaining();
+    };
+    img.addEventListener("load", onLoad);
+    img.addEventListener("error", onError);
+    this.#splashImgCleanup = () => {
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", onError);
+    };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) onLoad();
+  }
+
+  #scheduleNoImageRemaining() {
+    const remaining = Math.max(
+      0,
+      SPLASH_NO_IMAGE_MIN_MS - (Date.now() - this.#splashShownAt)
     );
+    if (this.#splashMinTimer) {
+      clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = undefined;
+    }
+    if (remaining === 0) {
+      this.#splashMinMet = true;
+      this.#tryFinishSplash();
+      return;
+    }
+    this.#splashMinTimer = setTimeout(() => {
+      this.#splashMinTimer = undefined;
+      this.#splashMinMet = true;
+      this.#tryFinishSplash();
+    }, remaining);
+  }
+
+  #announceLoading() {
+    if (this.#loadingAnnounced) return;
+    this.#loadingAnnounced = true;
+    this.#el.splashLive.textContent = this.t("html.app_loading_body");
+  }
+
+  #renderSplashTexts() {
+    const el = this.#el;
+    const data = this.#readAppData();
+    const rawTitle = this.translateText(data?.appName as Localized | undefined);
+    const title = rawTitle?.trim() ? rawTitle : "";
+    el.splashTitle.textContent = title;
+    el.splashTitle.hidden = title === "";
+    el.splashLoading.textContent = this.t("html.app_loading_body");
+  }
+
+  #renderLoadErrorText() {
+    if (this.#el.loadError.hidden) return;
+    this.#el.loadErrorMessage.textContent = this.t("html.app_load_failed");
+  }
+
+  #afterAppReadySplash() {
+    if (this.#el.splash.hidden) {
+      this.#resolveSplashDone();
+      return;
+    }
+    if (this.#splashImagePending && !this.#splashImageTimer) {
+      this.#splashImageTimer = setTimeout(() => {
+        this.#splashImageTimer = undefined;
+        if (!this.#splashImagePending) return;
+        this.#cleanupSplashImgListeners();
+        this.#splashImagePending = false;
+        this.#el.splashImage.hidden = true;
+        this.#el.splashImg.removeAttribute("src");
+        this.#splashMinMet = true;
+        this.#tryFinishSplash();
+      }, SPLASH_IMAGE_TIMEOUT_MS);
+    }
+    this.#tryFinishSplash();
+  }
+
+  #tryFinishSplash() {
+    if (!this.#appReady) return;
+    if (this.#el.splash.hidden) {
+      this.#resolveSplashDone();
+      return;
+    }
+    if (this.#splashImagePending || !this.#splashMinMet || this.#splashHiding)
+      return;
+    this.#hideSplashWithFade();
+  }
+
+  #prefersReducedMotion(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  #hideSplashWithFade() {
+    if (this.#el.splash.hidden || this.#splashHiding) return;
+    if (this.#prefersReducedMotion()) {
+      this.#finishHideSplash();
+      return;
+    }
+    this.#splashHiding = true;
+    this.#el.splash.classList.add("fade-out");
+    this.#splashFadeTimer = setTimeout(() => {
+      this.#splashFadeTimer = undefined;
+      this.#finishHideSplash();
+    }, SPLASH_FADE_MS);
+  }
+
+  #finishHideSplash() {
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.#setBackgroundInert();
+    this.#resolveSplashDone();
+  }
+
+  #onAppFailed() {
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#splashMinMet = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.removeAttribute("aria-busy");
+    this.#el.loadErrorMessage.textContent = this.t("html.app_load_failed");
+    this.#el.loadError.hidden = false;
+    this.#setBackgroundInert();
+    this.#resolveSplashDone();
+  }
+
+  #resolveSplashDone() {
+    if (!this.#splashDone.settled) this.#splashDone.resolve();
+  }
+
+  #cleanupSplashImgListeners() {
+    this.#splashImgCleanup?.();
+    this.#splashImgCleanup = null;
+  }
+
+  #clearSplashImageTimer() {
+    if (!this.#splashImageTimer) return;
+    clearTimeout(this.#splashImageTimer);
+    this.#splashImageTimer = undefined;
+  }
+
+  #clearSplashTimers() {
+    this.#cleanupSplashImgListeners();
+    if (this.#splashDelayTimer) {
+      clearTimeout(this.#splashDelayTimer);
+      this.#splashDelayTimer = undefined;
+    }
+    if (this.#splashMinTimer) {
+      clearTimeout(this.#splashMinTimer);
+      this.#splashMinTimer = undefined;
+    }
+    this.#clearSplashImageTimer();
+    if (this.#splashFadeTimer) {
+      clearTimeout(this.#splashFadeTimer);
+      this.#splashFadeTimer = undefined;
+    }
   }
 
   /**
@@ -1613,7 +1870,7 @@ export class MaplatUiElement extends BaseElement {
   }
 
   #bind(app: MaplatAppElement) {
-    this.#detach();
+    this.#detach(true);
     const generation = ++this.#generation;
     this.#app = app;
     // 層 B が流したキーは子ごとに覚える（繋ぎ直したときに、前に流したキーを「子が自分で持つキー」と取り違えない）
@@ -1657,7 +1914,10 @@ export class MaplatUiElement extends BaseElement {
         this.#urlOverrides.set("transparency", this.#urlRestore.transparency);
     }
     if (this.#ready.settled) this.#ready = deferred();
+    if (this.#splashDone.settled) this.#splashDone = deferred();
     const ready = this.#ready;
+    this.#el.loadError.hidden = true;
+    this.setAttribute("aria-busy", "true");
     this.#flowAll();
     // 地図の準備を待つ間に言語ファイルを読み始める（読み終えるまでは内蔵の辞書で描く）
     void this.#reloadLang();
@@ -1774,9 +2034,11 @@ export class MaplatUiElement extends BaseElement {
             detail: {}
           })
         );
+        this.#afterAppReadySplash();
       },
       (err: unknown) => {
         if (generation !== this.#generation) return;
+        this.#onAppFailed();
         ready.reject(err);
       }
     );
@@ -1799,7 +2061,7 @@ export class MaplatUiElement extends BaseElement {
     return generation === this.#generation;
   }
 
-  #detach() {
+  #detach(rebind = false) {
     document.removeEventListener("keydown", this.#onDocumentKeyDown, true);
     document.removeEventListener(
       "pointerdown",
@@ -1817,6 +2079,7 @@ export class MaplatUiElement extends BaseElement {
     // キャッシュの統計の読み取り・進捗の描画を止める（古い子の値を書き戻さない）
     this.#cacheGeneration++;
     this.#cacheFetchToken++;
+    this.#clearCacheFetchStallTimer();
     this.#cacheFetching = false;
     this.#cacheFetchingMapId = null;
     this.#cacheStats = undefined;
@@ -1824,6 +2087,18 @@ export class MaplatUiElement extends BaseElement {
       cancelAnimationFrame(this.#cacheFrame);
       this.#cacheFrame = 0;
     }
+    this.removeAttribute("aria-busy");
+    this.#clearFadeTimer();
+    this.#clearSplashTimers();
+    this.#splashHiding = false;
+    this.#splashImagePending = false;
+    this.#splashMinMet = false;
+    this.#splashShown = false;
+    this.#el.splash.classList.remove("fade-out");
+    this.#el.splash.hidden = true;
+    this.#el.loadError.hidden = true;
+    this.#el.splashLive.textContent = "";
+    this.#loadingAnnounced = false;
     this.#closeMenu();
     this.#closeMarkerList();
     this.#closeMapInfo();
@@ -1831,17 +2106,11 @@ export class MaplatUiElement extends BaseElement {
     this.#closeShare();
     this.#closeHelp();
     this.#closeGpsModal();
-    // 上でモーダルをすべて閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
+    this.#setBackgroundInert();
+    // 上でモーダルとスプラッシュを閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
     this.#stopInertObserver();
     this.#lastGpsError = undefined;
-    this.#clearFadeTimer();
-    if (this.#splashTimer) {
-      clearTimeout(this.#splashTimer);
-      this.#splashTimer = undefined;
-    }
-    this.#splashDue = false;
-    this.#el.splash.hidden = true;
-    this.#splashShown = false;
+    if (!rebind) this.#resolveSplashDone();
   }
 
   // ---- 層 A のキーの流し方----
@@ -1962,7 +2231,9 @@ export class MaplatUiElement extends BaseElement {
     switch (type) {
       case "lifecycle:appdata-ready":
         this.#showSplash();
-        // 設定ファイルの lang が決まった時点で読み直す（読み終えてから描く）
+        // 設定ファイルの lang が決まった時点で描き直し、言語ファイルを読み直す（読み終えてから全体を描く）
+        this.#renderSplashTexts();
+        this.#renderLoadErrorText();
         void this.#reloadLang();
         this.#applyDocumentTitle();
         break;
@@ -1979,7 +2250,8 @@ export class MaplatUiElement extends BaseElement {
         if (this.#poiMenuList.length > 0) this.#closeMenu();
         if (this.#appReady) this.#countPois();
         if (!this.#el.markerList.hidden) this.#renderMarkerList();
-        // 枠線の塗りは現在の地図の範囲だけ（旧 updateEnvelope の isActive）。地図情報も今の地図で描き直す
+        // 枠線の塗りは、重ねる地図のスライダーの中央の地図の範囲だけ（旧 updateEnvelope の isActive。
+        // 切り替えた時点では #syncSliders が中央を今の地図に合わせている）。地図情報も今の地図で描き直す
         this.#updateEnvelope();
         if (!this.#el.info.hidden) this.#renderMapInfo();
         this.#updateUrl();
@@ -2133,10 +2405,11 @@ export class MaplatUiElement extends BaseElement {
     this.#applyLang();
     this.#applyDocumentTitle();
     this.#applyStartupState(app);
-    // スプラッシュの時間が先に来ていたら、準備ができたここで隠す（旧と同じ順序）
-    if (this.#splashDue) {
-      this.#splashDue = false;
-      this.#el.splash.hidden = true;
+    this.#splashCompleted = true;
+    this.removeAttribute("aria-busy");
+    if (this.#splashDelayTimer) {
+      clearTimeout(this.#splashDelayTimer);
+      this.#splashDelayTimer = undefined;
     }
   }
 
@@ -2342,8 +2615,16 @@ export class MaplatUiElement extends BaseElement {
    * 入れ子があり得るので、最後のモーダルを閉じたときに外す。開く前から inert だった要素
    * （ページ側が付けたもの）は覚えておかず、閉じても外さない。
    */
+  #needsBackgroundInert(): boolean {
+    return (
+      this.#modalInvokers.size > 0 ||
+      !this.#el.splash.hidden ||
+      !this.#el.loadError.hidden
+    );
+  }
+
   #setBackgroundInert() {
-    if (this.#modalInvokers.size === 0) {
+    if (!this.#needsBackgroundInert()) {
       this.#stopInertObserver();
       for (const el of this.#inertByModal) el.removeAttribute("inert");
       this.#inertByModal.clear();
@@ -2354,9 +2635,16 @@ export class MaplatUiElement extends BaseElement {
     for (const el of this.children) this.#makeBackgroundInert(el);
   }
 
-  /** 背景の 1 要素に inert を付けて覚える（モーダル・トースト・前から inert の要素は除く）。 */
+  /** 背景の 1 要素に inert を付けて覚える（モーダル・スプラッシュ・読み込み失敗・読み上げ・トースト・前から inert の要素は除く）。 */
   #makeBackgroundInert(el: Element) {
-    if (el.classList.contains("modal") || el === this.#el.toast) return;
+    if (
+      el.classList.contains("modal") ||
+      el === this.#el.toast ||
+      el === this.#el.splash ||
+      el === this.#el.loadError ||
+      el === this.#el.splashLive
+    )
+      return;
     if (el.hasAttribute("inert")) return;
     el.setAttribute("inert", "");
     this.#inertByModal.add(el);
@@ -2414,7 +2702,7 @@ export class MaplatUiElement extends BaseElement {
           .some(r => r.type === "attributes" && r.target === node);
         if (!touchedByPage) node.removeAttribute("inert");
       }
-      if (this.#modalInvokers.size === 0) return;
+      if (!this.#needsBackgroundInert()) return;
       for (const node of record.addedNodes)
         if (node instanceof Element && node.parentNode === this)
           this.#makeBackgroundInert(node);
@@ -2638,7 +2926,8 @@ export class MaplatUiElement extends BaseElement {
     el.helpClose.title = this.t("html.close");
     el.gpsClose.querySelector(".sr-only")!.textContent = this.t("html.close");
     el.gpsClose.title = this.t("html.close");
-    el.splashLoading.textContent = this.t("html.app_loading_body");
+    this.#renderSplashTexts();
+    this.#renderLoadErrorText();
     for (const small of Array.from(
       this.#root.querySelectorAll(".share-copy-label")
     ))
@@ -2658,10 +2947,12 @@ export class MaplatUiElement extends BaseElement {
    * 読み込み中に言語が変わっていたら、古い読み込みの結果では描かない（最後の言語が勝つ）。
    */
   #reloadLang(): Promise<void> {
+    const lang = this.currentLang;
     const generation = ++this.#localeGeneration;
-    const task = loadLanguage(this.currentLang).then(strings => {
+    const task = loadLanguage(lang).then(strings => {
       if (generation !== this.#localeGeneration) return;
       this.#strings = strings;
+      this.#stringsLang = lang;
       this.#applyLang();
     });
     return task;
@@ -2966,19 +3257,22 @@ export class MaplatUiElement extends BaseElement {
   }
 
   /**
-   * 範囲を塗る地図: 今の地図が古地図ならその地図、ベースマップの上なら重ねる地図のスライダーの
-   * 中央のカード（旧の isActive。drag 中は preview に追従する）。
+   * 範囲を塗る地図: 重ねる地図のスライダーの中央のカード（旧 updateEnvelope の isActive。旧は
+   * overlaySwiper の activeIndex のスライドだけを塗る。背景の地図を見ているときも、古地図を見ているときも同じ）。
+   * 地図を切り替えた時点では中央は今の地図に合い（#syncSliders）、その後にスライダーを送れば中央へ追従する
+   * （drag 中は preview に追従する）。中央が取れないときだけ、今の古地図・最後に選んだ古地図に落とす。
    */
   #envelopeFillMapId(): string | null {
+    if (this.#activeOverlayMapId) return this.#activeOverlayMapId;
     const current = this.#maps.find(m => m.mapID === this.#currentMapId);
     if (current?.isOldMap) return this.#currentMapId;
-    return this.#activeOverlayMapId ?? this.#lastOldMapId;
+    return this.#lastOldMapId;
   }
 
   /**
    * 枠線を描き直す（旧 updateEnvelope）。層 A の setEnvelopes に、範囲を持つ地図（listMaps の hasEnvelope）の
-   * 一覧を渡し、色は地図ごとの割り当て（ENVELOPE_COLORS）を使う。塗るのは今の古地図の範囲で、
-   * ベースマップの上では最後に選んだ古地図の範囲（旧は重ね地図のスワイパーの選択中スライドを塗っていた）。
+   * 一覧を渡し、色は地図ごとの割り当て（ENVELOPE_COLORS）を使う。塗るのは、重ねる地図のスライダーの
+   * 中央のカードの地図の範囲だけ（旧は重ね地図のスワイパーの選択中スライドを塗っていた。#envelopeFillMapId）。
    * 非表示のときは空の配列で消す。supports("envelopes") が偽の層 A では何もしない。
    */
   #updateEnvelope() {
@@ -4113,15 +4407,24 @@ export class MaplatUiElement extends BaseElement {
     el.cacheDelete.disabled = fetching || size <= 0;
   }
 
-  /** 一括ダウンロードの開始・停止（旧 cache_fetch のボタン）。 */
+  /**
+   * 一括ダウンロードの開始・停止（旧 cache_fetch のボタン）。
+   * 取得中の印は、旧と同じく終わりの通知（finish・stop・canceled）か失敗が来るまで下ろさない。層 A の
+   * 呼び出しの解決は、取得を始めた時点（Core）のことも、終わった時点のこともあるので、解決では下ろさない
+   * （`CACHE_FETCH_STALL_MS` の説明）。
+   */
   async #onCacheFetch() {
     const app = this.#app;
     if (!app || !this.#appReady || !this.#cacheAvailable(app)) return;
     if (this.#cacheFetching) {
+      // ほかの地図を取得している間は、今の地図のボタン（「一括ダウンロード」の表示）では何もしない。
+      // 旧も、ほかの地図の取得中は始められず（Weiwudi は 1 度に 1 つ）、走っている取得はそのまま続いた
+      if (!this.#isCacheFetchingCurrent()) return;
       // 実行中に押したら止める（旧: ボタンが「ダウンロード停止」になる）。止めたら印を進めて、
       // 走っている取得の終わり（進み具合・後始末）を捨てる
       const mapID = this.#cacheFetchingMapId ?? app.currentMapId ?? undefined;
       this.#cacheFetchToken++;
+      this.#clearCacheFetchStallTimer();
       this.#cacheFetching = false;
       this.#cacheFetchingMapId = null;
       this.#renderCache();
@@ -4136,26 +4439,71 @@ export class MaplatUiElement extends BaseElement {
     const mapID = app.currentMapId ?? undefined;
     const token = ++this.#cacheFetchToken;
     const generation = this.#generation;
+    // 進み具合と終わりは取得の印と #generation だけで判定する（閉じる・言語・地図の切り替えでは捨てない）
+    const alive = () =>
+      token === this.#cacheFetchToken && generation === this.#generation;
+    // 終わった（終わりの通知・失敗）か、呼び出しが解決したか
+    let ended = false;
+    let resolved = false;
+    this.#clearCacheFetchStallTimer();
     this.#cacheFetching = true;
     this.#cacheFetchingMapId = mapID ?? null;
     this.#renderCache();
     try {
       await app.fetchAllMapTileCacheAsync(mapID, (type, detail) => {
-        // 進み具合と終わりは取得の印と #generation だけで判定する（閉じる・言語・地図の切り替えでは捨てない）
-        if (token !== this.#cacheFetchToken || generation !== this.#generation)
-          return;
+        if (ended || !alive()) return;
+        if (type === "proceed") {
+          // 通知が途絶えて取得中の表示をやめた後でも、進み具合が届いたら取得中に戻す（旧 fetchHandler と同じ）
+          this.#cacheFetching = true;
+          this.#cacheFetchingMapId = mapID ?? null;
+          if (resolved) this.#watchCacheFetchStall(alive);
+        } else {
+          ended = true;
+          this.#clearCacheFetchStallTimer();
+        }
         this.#onCacheProgress(type, detail);
       });
     } catch (err) {
       console.warn(`<${MAPLAT_UI_TAG}>: fetchAllMapTileCacheAsync failed`, err);
-    }
-    if (token !== this.#cacheFetchToken || generation !== this.#generation)
+      if (ended || !alive()) return;
+      // 失敗（旧: fetchAll が投げたら取得中をやめる）
+      ended = true;
+      this.#endCacheFetch();
       return;
-    // 取得が終わったら、必ず取得中の印を下ろしてから統計を読み直す
+    }
+    resolved = true;
+    if (ended || !alive()) return;
+    // 解決しても終わりの通知がまだなら、取得中のまま通知を待つ（始めた時点で解決する実装）。
+    // 通知が来ない実装で取得中のまま固まらないように、途絶えを見張る
+    this.#watchCacheFetchStall(alive);
+  }
+
+  /** 一括取得の通知の途絶えを見張る（通知が届くたびに掛け直す）。途絶えたら取得中の表示をやめる。 */
+  #watchCacheFetchStall(alive: () => boolean) {
+    this.#clearCacheFetchStallTimer();
+    this.#cacheFetchStallTimer = setTimeout(() => {
+      this.#cacheFetchStallTimer = null;
+      if (!alive() || !this.#cacheFetching) return;
+      this.#endCacheFetch();
+    }, CACHE_FETCH_STALL_MS);
+  }
+
+  #clearCacheFetchStallTimer() {
+    if (this.#cacheFetchStallTimer === null) return;
+    clearTimeout(this.#cacheFetchStallTimer);
+    this.#cacheFetchStallTimer = null;
+  }
+
+  /** 取得中の印を下ろして、ボタンと統計を取得していないときの表示に戻す。 */
+  #endCacheFetch() {
+    if (this.#cacheFrame) {
+      cancelAnimationFrame(this.#cacheFrame);
+      this.#cacheFrame = 0;
+    }
     this.#cacheFetching = false;
     this.#cacheFetchingMapId = null;
     this.#renderCache();
-    await this.#refreshCache();
+    void this.#refreshCache();
   }
 
   /**
@@ -4191,14 +4539,7 @@ export class MaplatUiElement extends BaseElement {
       }
       return;
     }
-    if (this.#cacheFrame) {
-      cancelAnimationFrame(this.#cacheFrame);
-      this.#cacheFrame = 0;
-    }
-    this.#cacheFetching = false;
-    this.#cacheFetchingMapId = null;
-    this.#renderCache();
-    void this.#refreshCache();
+    this.#endCacheFetch();
   }
 
   /** キャッシュの削除（旧 cache_delete のボタン）。取得の実行中は何もしない（旧と同じく押せない）。 */
@@ -4273,8 +4614,54 @@ export class MaplatUiElement extends BaseElement {
     this.#focusDialogClose(this.#el.markerListClose);
   }
 
+  /**
+   * 一覧を閉じる。開いていた一覧を閉じるときは、旧 ui_init.ts の resetPanels（hidden.bs.modal）と同じく、
+   * 層のパネルも POI の本文もすべて閉じて中身を空にし、マーカーの選択を外す。
+   */
   #closeMarkerList() {
+    const wasOpen = !this.#el.markerList.hidden;
     this.#closeModal(this.#el.markerList);
+    if (!wasOpen) return;
+    const ul = this.#el.markerLayers;
+    for (const li of Array.from(
+      ul.querySelectorAll<HTMLElement>("li.layer.open")
+    ))
+      this.#setListLayerOpen(li, false);
+    this.#closeListPoiContents(ul);
+    this.#unselect();
+  }
+
+  /** 一覧の層のパネル（POI の一覧）を開閉する（見た目だけ。中の本文は #closeListPoiContents で閉じる）。 */
+  #setListLayerOpen(li: HTMLElement, open: boolean) {
+    li.classList.toggle("open", open);
+    li.querySelector("ul.pois")!.toggleAttribute("hidden", !open);
+    li.querySelector(".layer-label")!.setAttribute(
+      "aria-expanded",
+      open ? "true" : "false"
+    );
+  }
+
+  /** scope の中の POI の本文を閉じて中身を空にする（except は残す。旧 .list_poicontent_div の open を外す処理）。 */
+  #closeListPoiContents(scope: HTMLElement, except?: HTMLElement) {
+    for (const content of Array.from(
+      scope.querySelectorAll<HTMLElement>(".poi-content")
+    )) {
+      if (content === except) continue;
+      content.hidden = true;
+      content.replaceChildren();
+      content.previousElementSibling?.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  /** 一覧の POI の本文に描くデータ（層 A の getMarker。引けなければ一覧の POI）。 */
+  #listPoiDatum(poi: MaplatPoi): MaplatPoi {
+    const id = poiKey(poi);
+    if (id === undefined) return poi;
+    try {
+      return this.#app?.getMarker(id) ?? poi;
+    } catch {
+      return poi;
+    }
   }
 
   /** 一覧を作り直す（開くたび・地図の切り替え・言語の変更で。層の表示状態は listPoiLayers の hide から）。 */
@@ -4282,6 +4669,11 @@ export class MaplatUiElement extends BaseElement {
     const ul = this.#el.markerLayers;
     const opened =
       ul.querySelector<HTMLElement>("li.layer.open")?.dataset.layerKey;
+    // 開いたまま作り直すとき（地図の切り替え・言語の変更）は、開いていた POI の本文も描き直す
+    const openedPoi = ul.querySelector<HTMLElement>(
+      'li.layer.open button.poi[aria-expanded="true"]'
+    )?.dataset.poiId;
+    let restoredPoi = false;
     ul.replaceChildren();
     for (const layer of this.#poiLayers()) {
       const name = this.translateText(layer.name) || "";
@@ -4347,53 +4739,90 @@ export class MaplatUiElement extends BaseElement {
         const label = document.createElement("span");
         label.className = "name";
         label.textContent = this.translateText(poi.name) || "";
-        button.append(pin, label);
-        button.addEventListener("click", () => this.#openPoiFromList(poi));
-        item.appendChild(button);
+        // 旧 poiListItemHtml と同じく、POI の行にもレイヤーと同じ印を置く（開くと下向き）
+        const chevron = document.createElement("span");
+        chevron.className = "chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        button.append(chevron, pin, label);
+        // 2 段目: POI を押すと、その下に本文を開く（旧 .list_poicontent_div）
+        button.setAttribute("aria-expanded", "false");
+        const content = document.createElement("div");
+        content.className = "poi-content";
+        content.setAttribute("part", "marker-list-poi-content");
+        content.hidden = true;
+        button.addEventListener("click", () =>
+          this.#toggleListPoi(pois, button, content, poi)
+        );
+        if (
+          opened === layer.namespaceID &&
+          openedPoi !== undefined &&
+          id === openedPoi &&
+          !restoredPoi
+        ) {
+          // 選択はそのまま（selectMarker は呼び直さない）。本文だけ今の言語・今のデータで描き直す
+          restoredPoi = true;
+          content.hidden = false;
+          button.setAttribute("aria-expanded", "true");
+          this.#renderPoiContent(content, this.#listPoiDatum(poi));
+        }
+        item.append(button, content);
         pois.appendChild(item);
       }
 
-      // 層の名前を押すと POI の一覧を開閉する（ほかの層は閉じる。旧と同じアコーディオン）
+      // 層の名前を押すと POI の一覧を開閉する（ほかの層は閉じる。旧と同じアコーディオン）。
+      // 閉じる層の中の POI の本文も閉じて空にする（旧 ui_init.ts の layer_label の click）
       toggle.addEventListener("click", () => {
         const open = !li.classList.contains("open");
         for (const other of Array.from(
           ul.querySelectorAll<HTMLElement>("li.layer.open")
         )) {
           if (other === li) continue;
-          other.classList.remove("open");
-          other.querySelector("ul.pois")!.toggleAttribute("hidden", true);
-          other
-            .querySelector(".layer-label")!
-            .setAttribute("aria-expanded", "false");
+          this.#setListLayerOpen(other, false);
+          this.#closeListPoiContents(other);
         }
-        li.classList.toggle("open", open);
-        pois.hidden = !open;
-        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        this.#setListLayerOpen(li, open);
+        if (!open) {
+          // 旧と同じく、開いていた層を閉じたときはマーカーの選択も外す
+          this.#closeListPoiContents(li);
+          this.#unselect();
+        }
       });
-      if (opened === layer.namespaceID) {
-        li.classList.add("open");
-        pois.hidden = false;
-        toggle.setAttribute("aria-expanded", "true");
-      }
-
       li.append(row, pois);
+      if (opened === layer.namespaceID) this.#setListLayerOpen(li, true);
+
       ul.appendChild(li);
     }
+    // 開いていた POI が作り直した一覧に無ければ（地図の切り替え等）、本文は閉じたので選択も外す
+    if (openedPoi !== undefined && !restoredPoi) this.#unselect();
   }
 
-  /** 一覧の POI を選ぶ: 一覧を閉じ、その POI の吹き出しを開く（selectMarker がその POI へ視点を移す）。 */
-  #openPoiFromList(poi: MaplatPoi) {
-    const id = poiKey(poi);
-    let datum: MaplatPoi | undefined;
-    if (id !== undefined) {
-      try {
-        datum = this.#app?.getMarker(id);
-      } catch {
-        datum = undefined;
-      }
+  /**
+   * 一覧の POI を押した（旧 ui_init.ts の poiLi の click。2 段目のアコーディオン）: 一覧の中で、その POI の
+   * 下に本文を開く。本文は POI の吹き出しと同じ #renderPoiContent で描き（共有のボタンは出さない。旧
+   * poiWebControl の showShare = false）、selectMarker でその POI を選ぶ（視点が移る）。もう一度押すと閉じて
+   * 中身を空にし、選択を外す。同じ層のほかの POI の本文は閉じる。吹き出し（poi-modal）は開かない。
+   */
+  #toggleListPoi(
+    pois: HTMLElement,
+    button: HTMLElement,
+    content: HTMLElement,
+    poi: MaplatPoi
+  ) {
+    const wasOpen = !content.hidden;
+    this.#closeListPoiContents(pois, content);
+    if (wasOpen) {
+      content.hidden = true;
+      content.replaceChildren();
+      button.setAttribute("aria-expanded", "false");
+      this.#unselect();
+      return;
     }
-    this.#closeMarkerList();
-    this.#openPoi(datum ?? poi);
+    content.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    this.#renderPoiContent(content, this.#listPoiDatum(poi));
+    const id = poiKey(poi);
+    if (id !== undefined)
+      this.#call("selectMarker", app => app.selectMarker(id));
   }
 
   // ---- 汎用メニュー（旧 contextmenu/*・ui_marker.ts の showContextMenu・POI の重なりの選択）----
@@ -4581,11 +5010,20 @@ export class MaplatUiElement extends BaseElement {
 
   #renderPoi(data: MaplatPoi) {
     const el = this.#el;
+    el.poiTitle.textContent = this.translateText(data.name) || "";
+    this.#renderPoiContent(el.poiBody, data);
+  }
+
+  /**
+   * POI の本文を container に描く（旧 ui_marker.ts の poiWebControl の本文の部分）。POI の吹き出し（#renderPoi）と
+   * マーカー一覧の 2 段目（#toggleListPoi）がこれを呼ぶ: 本文を描く経路はこの 1 本だけで、サニタイズ・
+   * テンプレートの結果の扱いも同じになる。共有のボタン・QR はここでは描かない（吹き出しの側の #renderPoiShare）。
+   */
+  #renderPoiContent(container: HTMLElement, data: MaplatPoi) {
     // enable-poi-html-no-scroll（旧 enablePoiHtmlNoScroll）: html・url の本文に内部のスクロールを持たせない
     const noScroll =
       this.#parseOwnAttribute(ATTR_ENABLE_POI_HTML_NO_SCROLL) === true;
-    el.poiTitle.textContent = this.translateText(data.name) || "";
-    el.poiBody.replaceChildren();
+    container.replaceChildren();
     // html があれば Shadow DOM（スタイルの隔離。防御は sanitizeHtml）、無くて url があれば http/https の
     // ときだけ iframe。分岐と組み立ては poi-html.ts の buildPoiBody（実ブラウザの隔離の検証と共有）
     const body = buildPoiBody(
@@ -4594,7 +5032,7 @@ export class MaplatUiElement extends BaseElement {
       value => this.translateText(value as Localized) || ""
     );
     if (body.kind !== "none") {
-      if (body.node) el.poiBody.appendChild(body.node);
+      if (body.node) container.appendChild(body.node);
       // テンプレートが <qy-swiper> を書いた POI は、メディアの POI を開く前でも表示部品を読む。
       // 判定はサニタイズの後の DOM で行う（文字列では見ない。sanitizer が落とした要素では読まない）
       if (
@@ -4610,7 +5048,7 @@ export class MaplatUiElement extends BaseElement {
       media.className = "poi-media";
       media.setAttribute("part", "poi-media");
       media.appendChild(swiper);
-      el.poiBody.appendChild(media);
+      container.appendChild(media);
       void loadQuyuan();
     }
     const address = this.translateText(data.address);
@@ -4618,7 +5056,7 @@ export class MaplatUiElement extends BaseElement {
       const p = document.createElement("p");
       p.className = "poi-address";
       p.textContent = address;
-      el.poiBody.appendChild(p);
+      container.appendChild(p);
     }
     const desc = this.translateText(data.desc);
     if (desc) {
@@ -4626,7 +5064,7 @@ export class MaplatUiElement extends BaseElement {
       p.className = "poi-desc";
       // 改行の置換はサニタイズの後（前だと <br> が入力扱いになる）
       setSanitizedHtml(p, newlinesToBr(sanitizeAuthorHtml(desc)));
-      el.poiBody.appendChild(p);
+      container.appendChild(p);
     }
   }
 
