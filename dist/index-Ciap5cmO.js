@@ -1,4 +1,4 @@
-import { p as D, m as L, t as v, a as A, b as U, r as C, P as R, B as N } from "./index-DiyLw3fO.js";
+import { p as D, m as L, t as v, a as A, b as U, r as C, P as R, B as N } from "./index-DQsQvhn0.js";
 class P {
   constructor() {
     this.disposed = !1;
@@ -238,7 +238,7 @@ class H extends P {
 }
 let b = null;
 function $() {
-  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-ClkVv548.js").then(
+  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-DHkh6Fpm.js").then(
     () => {
     },
     (i) => {
@@ -830,12 +830,7 @@ class k extends H {
     const e = this.appOption, t = typeof location < "u" ? location.hash : "";
     this.#c() && /[#!&/]s:/.test(t) && (this.restoring = !0);
     const n = this.#h();
-    this.#e = n, n.preloadMediaViewer(), this.splashPromise = n.ready.then(
-      () => {
-      },
-      () => {
-      }
-    ), this.contextMenu.attach(n), this.sliderNew.attach(), this.#s = this.#d(n), n.addEventListener(
+    this.#e = n, n.preloadMediaViewer(), this.splashPromise = n.waitSplashHidden(), this.contextMenu.attach(n), this.sliderNew.attach(), this.#s = this.#d(n), n.addEventListener(
       "pointerdown",
       (o) => {
         const r = o, a = n.getBoundingClientRect(), u = [

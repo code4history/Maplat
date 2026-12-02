@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.3.0-rc.2] - 2026-12-02
 
 ### Fixed
 - スプラッシュ画面の挙動・表示・操作抑止を見直し、不具合をまとめて修正した。起動時に `ready` が失敗したときはスプラッシュを消して同じ位置に失敗の文（`::part(load-error)`・`::part(load-error-message)`、`role="alert"`。設定ファイル取得の失敗時も同様）を表示し、表示中は背景 UI と地図に `inert` を付けて操作を通さず、`aria-busy="true"` と live region・画像 `alt=""` を整えた。画像ありは `fetchpriority="high"` 付きで `load` 後に箱を出して（題名飛び防止、準備完了後最大 3 秒待機）1000 ms 以上表示、`error` 時は箱を隠して画像なし扱いにし、画像なし時は 300 ms 以内に準備が終われば出さず出した場合は 600 ms 以上表示して 150 ms フェード（`prefers-reduced-motion: reduce` では無効）で消すようにした。画像を枠内に `object-fit: contain` で収め（`60vh` 制限を廃止）、文字色（`#222`・`#555`）と読み込み文の大きさ（14 px）を固定して白字・大文字のページでも読めるようにし、長い題名は 3 行折り返し（`overflow-wrap: anywhere`）・空なら非表示・`lang` 変更と `appdata-ready` で題名と文を同じ言語に揃えて描き直すようにした。互換層の `splashPromise` もスプラッシュが消えたとき（出さないときはすぐ）に解決するように直した
