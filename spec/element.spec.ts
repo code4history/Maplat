@@ -1179,22 +1179,286 @@ describe("マーカー一覧（enable-marker-list・listPoiLayers / showPoiLayer
     expect(list(spots).hidden).toBe(true);
   });
 
-  it("POI を選ぶと一覧を閉じ、その POI の吹き出しを開く（selectMarker で視点が移る）", async () => {
+  // ---- 2 段目のアコーディオン（旧 ui_init.ts の poiLi の click・.list_poicontent_div）----
+  const openList = (ui: Ui) =>
+    click(part(ui, "marker-list").querySelector("button")!);
+  const layerLabel = (l: HTMLElement) =>
+    l.querySelector<HTMLButtonElement>(".layer-label")!;
+  const poiButton = (l: HTMLElement, id: string) =>
+    l.querySelector<HTMLButtonElement>(
+      `[part="marker-list-poi"][data-poi-id="${id}"]`
+    )!;
+  /** その POI の下の本文（`part="marker-list-poi-content"`）。 */
+  const poiContent = (l: HTMLElement, id: string) =>
+    poiButton(l, id).parentElement!.querySelector<HTMLElement>(
+      '[part="marker-list-poi-content"]'
+    )!;
+  /** 開いている本文の POI の id。 */
+  const openContents = (ui: Ui) =>
+    Array.from(
+      shadow(ui).querySelectorAll<HTMLElement>(
+        '[part="marker-list-poi-content"]'
+      )
+    )
+      .filter(c => !c.hidden)
+      .map(
+        c => (c.previousElementSibling as HTMLElement | null)?.dataset.poiId
+      );
+
+  it("POI を押すと、一覧の中でその POI の下に本文が開き、selectMarker を呼ぶ（吹き出しは開かない）", async () => {
     const { ui, app } = await mountWithLayers(u =>
       u.setAttribute("lang", "en")
     );
     const select = vi.spyOn(app, "selectMarker");
-    click(part(ui, "marker-list").querySelector("button")!);
-    const spots = layers(ui)[1];
-    click(spots.querySelector(".layer-label")!);
-    click(
-      spots.querySelector('[part="marker-list-poi"][data-poi-id="spots#s1"]')!
+    openList(ui);
+    const main = layers(ui)[0];
+    click(layerLabel(main));
+    const content = poiContent(main, "main#p1");
+    expect(content.hidden).toBe(true);
+    expect(content.childElementCount).toBe(0);
+    click(poiButton(main, "main#p1"));
+    // 一覧は開いたまま。POI の下に本文が出る
+    expect(part(ui, "marker-list-modal").hidden).toBe(false);
+    expect(content.hidden).toBe(false);
+    expect(poiButton(main, "main#p1").getAttribute("aria-expanded")).toBe(
+      "true"
     );
+    expect(content.querySelector(".poi-address")!.textContent).toBe("Address");
+    // 吹き出しと同じ描き方: desc はサニタイズしてから改行を <br> にする
+    const desc = content.querySelector(".poi-desc")!;
+    expect(desc.querySelector("b")!.textContent).toBe("bold");
+    expect(desc.querySelector("img")!.hasAttribute("onerror")).toBe(false);
+    expect(desc.querySelector("br")).not.toBeNull();
+    expect(desc.innerHTML).not.toContain("onerror");
+    // メディアも同じ組み方（qy-swiper）
+    expect(
+      content.querySelector('[part="poi-media"] qy-swiper')
+    ).not.toBeNull();
+    // 共有のボタン・QR は一覧の本文に出さない（旧 poiWebControl の showShare = false）
+    expect(content.querySelector(".poi-share, .qr, button")).toBeNull();
+    // POI の吹き出し（poi-modal）は開かない
+    expect(part(ui, "poi-modal").hidden).toBe(true);
+    expect(part(ui, "poi-body").childElementCount).toBe(0);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledWith("main#p1");
+    expect(getMockLayerAController(app)!.selectedMarker).toBe("main#p1");
+  });
+
+  it("POI の行にもレイヤーと同じ印（chevron）があり、開いている間だけ下向きの規則に当たる", async () => {
+    const { ui } = await mountWithLayers();
+    openList(ui);
+    const main = layers(ui)[0];
+    click(layerLabel(main));
+    const button = poiButton(main, "main#p1");
+    const chevron = button.firstElementChild as HTMLElement;
+    expect(chevron.className).toBe("chevron");
+    expect(chevron.getAttribute("aria-hidden")).toBe("true");
+    const rule = 'button.poi[aria-expanded="true"] .chevron';
+    expect(MAPLAT_UI_CSS).toContain(`${rule} { transform: rotate(135deg); }`);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(false);
+    click(button);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(true);
+    click(button);
+    expect(button.matches('button.poi[aria-expanded="true"]')).toBe(false);
+  });
+
+  it("開いた POI をもう一度押すと本文を閉じて空にし、unselectMarker を呼ぶ", async () => {
+    const { ui, app } = await mountWithLayers();
+    const unselect = vi.spyOn(app, "unselectMarker");
+    openList(ui);
+    const main = layers(ui)[0];
+    click(layerLabel(main));
+    click(poiButton(main, "main#p1"));
+    expect(unselect).not.toHaveBeenCalled();
+    click(poiButton(main, "main#p1"));
+    const content = poiContent(main, "main#p1");
+    expect(content.hidden).toBe(true);
+    expect(content.childElementCount).toBe(0);
+    expect(poiButton(main, "main#p1").getAttribute("aria-expanded")).toBe(
+      "false"
+    );
+    expect(unselect).toHaveBeenCalledTimes(1);
+    expect(getMockLayerAController(app)!.selectedMarker).toBeUndefined();
+    // 一覧は開いたまま・吹き出しは開かない
+    expect(part(ui, "marker-list-modal").hidden).toBe(false);
+    expect(part(ui, "poi-modal").hidden).toBe(true);
+  });
+
+  it("同じ層のほかの POI を押すと、前の本文は閉じて、押した POI の本文が開く", async () => {
+    const { ui, app } = await mountWithLayers(u =>
+      u.setAttribute("lang", "en")
+    );
+    app.addPoiLayer("temples", {
+      name: { ja: "寺社", en: "Temples" },
+      pois: [
+        {
+          id: "temple",
+          namespaceID: "temples#temple",
+          name: "Temple",
+          desc: "Temple desc"
+        },
+        {
+          id: "shrine",
+          namespaceID: "temples#shrine",
+          name: "Shrine",
+          desc: "Shrine desc"
+        }
+      ]
+    });
+    openList(ui);
+    const temples = layers(ui).find(l => l.dataset.layerKey === "temples")!;
+    click(layerLabel(temples));
+    click(poiButton(temples, "temples#temple"));
+    expect(openContents(ui)).toEqual(["temples#temple"]);
+    expect(poiContent(temples, "temples#temple").textContent).toContain(
+      "Temple desc"
+    );
+    click(poiButton(temples, "temples#shrine"));
+    expect(openContents(ui)).toEqual(["temples#shrine"]);
+    expect(poiContent(temples, "temples#temple").childElementCount).toBe(0);
+    expect(
+      poiButton(temples, "temples#temple").getAttribute("aria-expanded")
+    ).toBe("false");
+    expect(poiContent(temples, "temples#shrine").textContent).toContain(
+      "Shrine desc"
+    );
+    expect(getMockLayerAController(app)!.selectedMarker).toBe("temples#shrine");
+    expect(part(ui, "poi-modal").hidden).toBe(true);
+  });
+
+  it("層を閉じる・ほかの層を開くと、その層の中の本文も閉じる", async () => {
+    const { ui, app } = await mountWithLayers();
+    const unselect = vi.spyOn(app, "unselectMarker");
+    openList(ui);
+    const [main, spots] = layers(ui);
+    click(layerLabel(main));
+    click(poiButton(main, "main#p1"));
+    expect(openContents(ui)).toEqual(["main#p1"]);
+    // ほかの層を開く: 前の層は閉じ、その中の本文も空になる
+    click(layerLabel(spots));
+    expect(openContents(ui)).toEqual([]);
+    expect(poiContent(main, "main#p1").childElementCount).toBe(0);
+    // 開いている層を閉じる: 本文を閉じ、選択を外す（旧 ui_init.ts の layer_label の click）
+    click(poiButton(spots, "spots#s1"));
+    expect(openContents(ui)).toEqual(["spots#s1"]);
+    unselect.mockClear();
+    click(layerLabel(spots));
+    expect(openContents(ui)).toEqual([]);
+    expect(unselect).toHaveBeenCalledTimes(1);
+    expect(getMockLayerAController(app)!.selectedMarker).toBeUndefined();
+  });
+
+  it("一覧を閉じると、層のパネルも本文もすべて閉じて、unselectMarker を呼ぶ", async () => {
+    const { ui, app } = await mountWithLayers();
+    const unselect = vi.spyOn(app, "unselectMarker");
+    openList(ui);
+    const main = layers(ui)[0];
+    click(layerLabel(main));
+    click(poiButton(main, "main#p1"));
+    expect(getMockLayerAController(app)!.selectedMarker).toBe("main#p1");
+    click(part(ui, "marker-list-close"));
     expect(part(ui, "marker-list-modal").hidden).toBe(true);
-    expect(part(ui, "poi-modal").hidden).toBe(false);
-    expect(part(ui, "poi-title").textContent).toBe("Temple");
-    expect(select).toHaveBeenCalledWith("spots#s1");
-    expect(getMockLayerAController(app)!.selectedMarker).toBe("spots#s1");
+    expect(unselect).toHaveBeenCalledTimes(1);
+    expect(getMockLayerAController(app)!.selectedMarker).toBeUndefined();
+    expect(openContents(ui)).toEqual([]);
+    expect(
+      shadow(ui).querySelectorAll('[part="marker-list-layer"].open')
+    ).toHaveLength(0);
+    // 開き直しても、層も本文も閉じたまま（旧 resetPanels）
+    openList(ui);
+    const again = layers(ui)[0];
+    expect(again.querySelector<HTMLElement>("ul.pois")!.hidden).toBe(true);
+    expect(layerLabel(again).getAttribute("aria-expanded")).toBe("false");
+    expect(openContents(ui)).toEqual([]);
+    expect(part(ui, "poi-modal").hidden).toBe(true);
+  });
+
+  it("html を持つ POI の本文は、吹き出しと同じ経路（サニタイズした入れ子の Shadow DOM）で描く", async () => {
+    const { ui, app } = await mountWithLayers();
+    app.addPoiLayer("pages", {
+      name: "Pages",
+      pois: [
+        {
+          id: "h1",
+          namespaceID: "pages#h1",
+          name: "Page",
+          html: '<p class="x">hello</p><script>window.__listPoi = 1</script><img src="x" onerror="alert(1)">'
+        }
+      ]
+    });
+    openList(ui);
+    const pages = layers(ui).find(l => l.dataset.layerKey === "pages")!;
+    click(layerLabel(pages));
+    click(poiButton(pages, "pages#h1"));
+    const host = poiContent(pages, "pages#h1").querySelector<HTMLElement>(
+      '[part="poi-html"]'
+    )!;
+    expect(host).not.toBeNull();
+    const inner = host.shadowRoot!;
+    expect(inner.querySelector("p")!.textContent).toBe("hello");
+    expect(inner.querySelector("script")).toBeNull();
+    expect(inner.innerHTML).not.toContain("onerror");
+    // 同じ POI を吹き出しで開いたときと、本文の中身が同じ
+    click(part(ui, "marker-list-close"));
+    ui.openMarker("pages#h1");
+    const modalHost = part(ui, "poi-body").querySelector<HTMLElement>(
+      '[part="poi-html"]'
+    )!;
+    expect(modalHost.shadowRoot!.innerHTML).toBe(inner.innerHTML);
+  });
+
+  it("言語を替えると、開いている本文も描き直す（選択はそのまま）", async () => {
+    const { ui, app } = await mountWithLayers(u =>
+      u.setAttribute("lang", "ja")
+    );
+    const select = vi.spyOn(app, "selectMarker");
+    const unselect = vi.spyOn(app, "unselectMarker");
+    openList(ui);
+    click(layerLabel(layers(ui)[0]));
+    click(poiButton(layers(ui)[0], "main#p1"));
+    expect(
+      poiContent(layers(ui)[0], "main#p1").querySelector(".poi-address")!
+        .textContent
+    ).toBe("住所");
+    ui.setAttribute("lang", "en");
+    await vi.waitFor(() =>
+      expect(part(ui, "marker-list-title").textContent).toBe("Marker list")
+    );
+    expect(openContents(ui)).toEqual(["main#p1"]);
+    expect(
+      poiContent(layers(ui)[0], "main#p1").querySelector(".poi-address")!
+        .textContent
+    ).toBe("Address");
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(unselect).not.toHaveBeenCalled();
+  });
+
+  it("一覧の本文は状態 URL の om に書かない（om は吹き出しの POI だけ）", async () => {
+    history.replaceState(null, "", location.pathname);
+    try {
+      const { ui } = await mountWithLayers(u => {
+        u.setAttribute("state-url", "");
+        u.setAttribute("enable-border", "");
+      });
+      openList(ui);
+      click(layerLabel(layers(ui)[0]));
+      click(poiButton(layers(ui)[0], "main#p1"));
+      // 状態 URL を書かせる（枠線の表示）。一覧で開いた POI は om に入らない
+      ui.setShowBorder(true);
+      await vi.waitFor(() =>
+        expect(decodeURIComponent(location.hash)).toContain("sb:1")
+      );
+      expect(decodeURIComponent(location.hash)).not.toContain("om:");
+      click(part(ui, "marker-list-close"));
+      // 吹き出しで開けば、これまでどおり om に書く
+      ui.openMarker("main#p1");
+      expect(part(ui, "poi-modal").hidden).toBe(false);
+      await vi.waitFor(() =>
+        expect(decodeURIComponent(location.hash)).toContain("om:main#p1")
+      );
+    } finally {
+      history.replaceState(null, "", location.pathname);
+    }
   });
 
   it("Escape・背景のクリックで閉じる。言語を替えると開いている一覧も描き直す", async () => {
