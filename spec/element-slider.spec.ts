@@ -274,4 +274,72 @@ describe("地図の切り替えスライダーの配線", () => {
       undefined
     ]);
   });
+
+  it("古地図を表示中も、範囲の塗りは重ねる地図のスライダーの中央のカードに追従する（旧 updateEnvelope）", async () => {
+    // 旧 UI は、今の地図が古地図でも、重ねる地図のスワイパーの中央（activeIndex）のスライドだけを塗る
+    const ui = await mountUi(); // startFrom: old1
+    const controller = getMockLayerAController(ui.app!)!;
+    /** 塗り（fill）を持つ地図の mapID。 */
+    const filled = () =>
+      controller.envelopes.filter((e: any) => e.fill).map((e: any) => e.mapID);
+    const arrow = (name: "next" | "prev") =>
+      slider(ui, "overlay").querySelector(
+        `[part="map-slider-${name}"]`
+      ) as HTMLElement;
+    ui.setShowBorder(true);
+    // 切り替えた時点（起動時）は、中央は今の地図
+    expect(filled()).toEqual(["old1"]);
+    // 矢印で中央を old2 へ送る: 地図は old1 のまま、塗りは old2 へ替わる
+    arrow("next").click();
+    await tick();
+    await tick();
+    expect(ui.app!.currentMapId).toBe("old1");
+    expect(selected(ui, "overlay")).toEqual(new Set(["old1"]));
+    expect(filled()).toEqual(["old2"]);
+    expect(controller.envelopes.map((e: any) => [e.mapID, e.fill])).toEqual([
+      ["old1", undefined],
+      ["old2", "rgba(255, 20, 147, 0.4)"],
+      ["old3", undefined]
+    ]);
+    // もう 1 枚送ると old3、戻すと old2
+    arrow("next").click();
+    await tick();
+    await tick();
+    expect(filled()).toEqual(["old3"]);
+    arrow("prev").click();
+    await tick();
+    await tick();
+    expect(filled()).toEqual(["old2"]);
+    expect(ui.app!.currentMapId).toBe("old1");
+    // 枠線は 3 つとも描いたまま（塗りだけが替わる）
+    expect(controller.envelopes.map((e: any) => e.mapID)).toEqual([
+      "old1",
+      "old2",
+      "old3"
+    ]);
+  });
+
+  it("古地図へ切り替えた時点では、塗りは今の地図に合う（その後に送れば中央へ追従する）", async () => {
+    const ui = await mountUi();
+    const controller = getMockLayerAController(ui.app!)!;
+    const filled = () =>
+      controller.envelopes.filter((e: any) => e.fill).map((e: any) => e.mapID);
+    ui.setShowBorder(true);
+    (
+      slider(ui, "overlay").querySelector(
+        '[part="map-slider-next"]'
+      ) as HTMLElement
+    ).click();
+    await tick();
+    await tick();
+    expect(filled()).toEqual(["old2"]);
+    // 中央を old2 へ送ったまま、別の古地図（old3）へ切り替える: 塗りは今の地図（old3）へ
+    await ui.app!.changeMap("old3");
+    await tick();
+    await tick();
+    await tick();
+    await tick();
+    expect(ui.app!.currentMapId).toBe("old3");
+    expect(filled()).toEqual(["old3"]);
+  });
 });

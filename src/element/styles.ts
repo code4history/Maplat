@@ -383,6 +383,8 @@ export const MAPLAT_UI_CSS = `
 }
 .marker-list-modal ul.pois { padding-inline-start: 15px; }
 .marker-list-modal ul.pois li { border-top: 1px solid #eee; }
+/* 2 段目: POI の下に開く本文（旧 .list_poicontent_div。中身は POI の吹き出しと同じ .poi-media・.poi-desc 等） */
+.marker-list-modal .poi-content { padding: 8px 10px; overflow-wrap: anywhere; }
 @media (hover: hover) {
   .marker-list-modal button.layer-label:hover,
   .marker-list-modal button.poi:hover { background-color: #ccc; }
@@ -405,6 +407,7 @@ export const MAPLAT_UI_CSS = `
   transform: rotate(45deg);
 }
 .marker-list-modal li.layer.open > .layer-row .chevron { transform: rotate(135deg); }
+.marker-list-modal button.poi[aria-expanded="true"] .chevron { transform: rotate(135deg); }
 /* 旧 input.markerlist + label.check（ON/OFF の切り替え） */
 .marker-list-modal .switch { flex: none; position: relative; display: inline-block; width: 60px; height: 28px; margin: 0 15px 0 8px; cursor: pointer; }
 .marker-list-modal .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -737,14 +740,80 @@ export const MAPLAT_UI_CSS = `
   align-items: center;
   justify-content: center;
   background: rgba(255, 255, 255, .92);
+  color: #222;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 150ms ease-out;
+}
+.splash.fade-out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .splash { transition: none; }
+}
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 90%;
+  height: 90%;
+  overflow: hidden;
+}
+/* 旧は h4.modal-title 内の .modal_load_title（18px） */
+.splash-title {
+  flex-shrink: 0;
+  margin: 0 0 .6em;
+  font-size: 18px;
+  font-weight: bold;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.splash-loading { flex-shrink: 0; margin: 0; font-size: 14px; color: #555; }
+.splash-image {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: .8em 0 0;
+}
+.splash-image img {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* ---- 読み込み失敗（準備の reject 時、スプラッシュと同じ位置に出す） ---- */
+.load-error {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5%;
+  background: rgba(255, 255, 255, .92);
+  color: #222;
   text-align: center;
 }
-.splash-inner { max-width: 90%; max-height: 90%; overflow: hidden; }
-/* 旧は h4.modal-title 内の .modal_load_title（18px） */
-.splash-title { margin: 0 0 .6em; font-size: 18px; font-weight: bold; }
-.splash-loading { margin: 0; color: #555; }
-.splash-image { margin: .8em 0 0; }
-.splash-image img { max-width: 100%; max-height: 60vh; }
+.load-error-message {
+  margin: 0;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 `;

@@ -87,6 +87,7 @@ const STRINGS: Record<string, Dict> = {
     // ヘルプ（旧 assets/locales/ja/translation.json の control.help・html.help_* と同じ文言）
     "control.help": "ヘルプ表示",
     "html.app_loading_body": "アプリを読み込み中です...",
+    "html.app_load_failed": "アプリの読み込みに失敗しました",
     "html.help_title": "Maplat ヘルプ",
     "html.help_using_maplat":
       "このサイトはオープンソース絵地図・古地図ビューア<a href='https://www.maplat.jp/' target='_blank'>Maplat</a>を使って構築されています。",
@@ -181,6 +182,7 @@ const STRINGS: Record<string, Dict> = {
     // Help（same wording as the legacy assets/locales/en/translation.json control.help / html.help_*）
     "control.help": "Show Help",
     "html.app_loading_body": "Loading app...",
+    "html.app_load_failed": "Failed to load app",
     "html.help_title": "Maplat Help",
     "html.help_using_maplat":
       "This site is built with open-source pictorial and historical map viewer <a href='https://www.maplat.jp/' target='_blank'>Maplat</a>.",

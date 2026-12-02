@@ -30,7 +30,6 @@ const option = {
   enableHideMarker: true,
   enableMarkerList: true,
   enableBorder: true,
-  presentationMode: true,
   pwaManifest: true,
   northTop: true,
   mapboxgl,

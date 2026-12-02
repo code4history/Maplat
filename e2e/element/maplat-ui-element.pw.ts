@@ -508,7 +508,8 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
     )
     .toBe(true);
 
-  // 層を開いて POI を選ぶ → 一覧を閉じて吹き出し・その POI へ視点が移る（selectMarker）
+  // 層を開いて POI を選ぶ → 一覧の中で、その POI の下に本文が開く（2 段目のアコーディオン）。
+  // 吹き出しは開かず、その POI へ視点が移る（selectMarker）
   await mediaRow.locator('[part="marker-list-layer-label"]').click();
   const poiItem = mediaRow.locator(
     `[part="marker-list-poi"][data-poi-id$="${MEDIA_POI_A.id}"]`
@@ -516,9 +517,14 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
   await expect(poiItem).toBeVisible();
   await shot(page, "7-marker-list-open", testInfo);
   await poiItem.click();
-  await expect(list).toBeHidden();
-  await expect(poiModal).toBeVisible();
-  await expect(ui.locator('[part="poi-title"]')).toContainText("swiper確認A");
+  await expect(list).toBeVisible();
+  await expect(poiModal).toBeHidden();
+  await expect(poiItem).toHaveAttribute("aria-expanded", "true");
+  const listContent = mediaRow.locator(
+    '[part="marker-list-poi-content"]:not([hidden])'
+  );
+  await expect(listContent).toHaveCount(1);
+  await expect(listContent.locator('[part="poi-swiper"]')).toBeVisible();
   await expect
     .poll(
       async () => {
@@ -531,6 +537,20 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
       { timeout: 15_000 }
     )
     .toBeLessThan(0.0005);
+  await shot(page, "7b-marker-list-poi-content", testInfo);
+  // もう一度押すと閉じて空になる
+  await poiItem.click();
+  await expect(listContent).toHaveCount(0);
+  await expect(poiItem).toHaveAttribute("aria-expanded", "false");
+  // 一覧を閉じてから、同じ POI を吹き出しで開く（以降は吹き出しの確認）
+  await ui.locator('[part="marker-list-close"]').click();
+  await expect(list).toBeHidden();
+  await page.evaluate(
+    id => (window as any).__maplatUi.openMarker(id),
+    MEDIA_POI_A.id
+  );
+  await expect(poiModal).toBeVisible();
+  await expect(ui.locator('[part="poi-title"]')).toContainText("swiper確認A");
 
   // ---- メディア（Quyuan の qy-swiper。<maplat-ui> の Shadow DOM の中で Quyuan〔中身は Chuci〕の Shadow DOM が動く）----
   expect(await slideTypes(page)).toEqual([
@@ -773,7 +793,9 @@ test("POI のテンプレートが書いた qy-swiper: 最初に開いても描�
   await ui.locator('[part="poi-close"]').click();
   await expect(poiModal).toBeHidden();
 
-  // ---- caption に実体参照で書いたタグは、受け手（スライダーの説明）で文字のまま出る ----
+  // ---- caption に実体参照で書いたタグは、要素にならない ----
+  // Core は caption を結果が変わらなくなるまでテキスト化する。実体参照を戻すとタグの形になり、
+  // 次の回でタグとして落ちるので、説明は空になる（文字としても出ない）
   const capId = await page.evaluate(() =>
     (window as any).__maplatUi.app.addMarker(
       {
@@ -792,9 +814,13 @@ test("POI のテンプレートが書いた qy-swiper: 最初に開いても描�
   await expect(poiModal).toBeVisible();
   const capSwiper = ui.locator('[part="poi-html"] qy-swiper');
   const caption = capSwiper.locator(".slider-caption");
-  await expect(caption).toContainText("img src=x onerror=alert(1)", {
-    timeout: 20_000
-  });
+  await expect(capSwiper).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() => capSwiper.evaluate((el: any) => !!el.shadowRoot), {
+      timeout: 20_000
+    })
+    .toBe(true);
+  expect((await caption.allTextContents()).join("")).toBe("");
   // 説明の中も、スライダーの Shadow DOM の中も、onerror を持つ要素が無い（文字として出ている）
   expect(
     await capSwiper.evaluate(
@@ -821,10 +847,16 @@ async function routeMedia(page: Page) {
   }
 }
 
-/** テンプレートの POI の吹き出しが開いていて、テンプレートの本文（見出し・qy-swiper 1 つ・スライド 3）が出ている。スライドの属性を返す。 */
-async function expectTemplateBody(ui: ReturnType<Page["locator"]>) {
-  await expect(ui.locator('[part="poi-modal"]')).toBeVisible();
-  const htmlHost = ui.locator('[part="poi-html"]');
+/**
+ * テンプレートの POI の吹き出しが開いていて、テンプレートの本文（見出し・qy-swiper 1 つ・スライド 3）が出ている。スライドの属性を返す。
+ * `scope` を渡すと、吹き出しではなく、その中（マーカー一覧の POI の下に開く本文）を見る。
+ */
+async function expectTemplateBody(
+  ui: ReturnType<Page["locator"]>,
+  scope?: ReturnType<Page["locator"]>
+) {
+  if (!scope) await expect(ui.locator('[part="poi-modal"]')).toBeVisible();
+  const htmlHost = (scope ?? ui).locator('[part="poi-html"]');
   await expect(htmlHost).toBeVisible();
   await expect(htmlHost.locator("b").first()).toContainText(
     "スライダー: テンプレートで指定"
@@ -862,7 +894,7 @@ test("POI のテンプレート: openMarker() で開いても、マーカーを�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("POI のテンプレート: マーカー一覧の行から開いても同じ本文になる", async ({
+test("POI のテンプレート: マーカー一覧の行の下に開いても同じ本文になる", async ({
   page
 }) => {
   test.setTimeout(240_000);
@@ -882,8 +914,20 @@ test("POI のテンプレート: マーカー一覧の行から開いても同�
   );
   await expect(item).toBeVisible();
   await item.click();
+  // 一覧は開いたまま、その POI の下に本文が開く（吹き出しは開かない）
+  await expect(list).toBeVisible();
+  await expect(ui.locator('[part="poi-modal"]')).toBeHidden();
+  const content = row.locator('[part="marker-list-poi-content"]:not([hidden])');
+  await expect(content).toHaveCount(1);
+  const inList = await expectTemplateBody(ui, content);
+  // 一覧を閉じて、同じ POI を吹き出しで開く: 本文は同じ
+  await ui.locator('[part="marker-list-close"]').click();
   await expect(list).toBeHidden();
-  await expectTemplateBody(ui);
+  await page.evaluate(
+    id => (window as any).__maplatUi.openMarker(id),
+    TEMPLATE_POI_ID
+  );
+  expect(await expectTemplateBody(ui)).toEqual(inList);
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

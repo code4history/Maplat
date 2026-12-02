@@ -29,13 +29,14 @@
 | 地図情報のボタン | `::part(info)` | |
 | `.border`（枠線のボタン） | `::part(border)` | 地図の上の範囲の線の色は地図ごとに要素が決める（CSS 変数では変えられない） |
 | `.hide_marker` | `::part(hide-marker)` | |
-| マーカー一覧のボタン / 画面 | `::part(marker-list)` / `::part(marker-list-modal)` | 一覧の行は `::part(marker-list-layer)`・`::part(marker-list-poi)` |
+| マーカー一覧のボタン / 画面 | `::part(marker-list)` / `::part(marker-list-modal)` | 一覧の行は `::part(marker-list-layer)`・`::part(marker-list-poi)`。POI の行の下に開く本文（旧 `.list_poicontent_div`）は `::part(marker-list-poi-content)` |
 | 共有のボタン / 画面 | `::part(share)` / `::part(share-modal)` | `::part(share-button)` は画面の中の SNS・コピーのボタン。QR は `::part(share-qr-app)`・`::part(share-qr-view)`（QR の SVG 自体は `::part(qr-code)`） |
 | `.ol-slidernew input`（透過度） | `::part(slider)` | `<input type="range">` |
 | `.base-swiper` / `.overlay-swiper` | `::part(map-slider)` | カードは `::part(map-slide)`（選択中は `map-slide map-slide-selected`）。前後のボタンは `::part(map-slider-prev)` / `::part(map-slider-next)` |
 | `.swiper-slide` | `::part(map-slide)` | Swiper の DOM ではない（カードはボタン） |
 | `.ol-ctx-menu-container`（右クリックメニュー） | `::part(poi-menu)` | 項目は `::part(poi-menu-item)`。重なった POI の選択も同じ部品 |
 | `.modal_poi` など `.modalBase` | `::part(poi-modal)`・`::part(share-modal)`・`::part(help-modal)`・`::part(map-info-modal)`・`::part(marker-list-modal)`・`::part(gps-modal)`・`::part(splash)` | 旧は 1 つのモーダルの class を付け替えていた。`::part(gps-modal)` は GPS のエラーの画面で、地図の範囲外の知らせはトースト（`::part(toast)`）になった |
+| スプラッシュ内部の要素 / 読み込み失敗表示 | `::part(splash-title)`・`::part(splash-loading)`・`::part(splash-image)`・`::part(splash-img)`・`::part(load-error)`・`::part(load-error-message)` | スプラッシュは `rgba(255, 255, 255, .92)` と固定文字色（`#222`・`#555`）で開き、準備の失敗時は同じ位置に `load-error` を出す |
 | `.modal_poi .title` | `::part(poi-title)` | ほかに `share-title`・`help-title`・`map-info-title`・`marker-list-title`・`gps-title` |
 | `.modal_poi .body` | `::part(poi-body)` | |
 | POI のメディア（Quyuan のスライダー `qy-swiper`。中身は Chuci） | `::part(poi-media)` / `::part(poi-swiper)` | |
@@ -80,10 +81,22 @@ maplat-ui {
 maplat-ui::part(map-slide-selected) {
   outline: 2px solid #a00;
 }
+
+/* スプラッシュを暗い地にする例 */
+maplat-ui::part(splash) {
+  background: rgba(17, 17, 17, 0.92);
+}
+maplat-ui::part(splash-title) {
+  color: #f5f5f5;
+}
+maplat-ui::part(splash-loading) {
+  color: #ccc;
+}
 ```
 
 ## 旧 API（`MaplatUi`）を使い続ける場合
 
+- `ui.splashPromise` は常に Promise として存在し（旧はスプラッシュを出すときだけ存在）、**スプラッシュが消えたとき（出さないときはすぐ）**に解決します。
 - `new MaplatUi(option)`・`MaplatUi.createObject(option)`・`waitReady`・`ui.core`（Core の
   `MaplatApp`）・`uiHooks` の 7 段階はそのままです。地図の大きさは、旧と同じくページの CSS で決めてください。
   `<maplat-ui>` のホストは旧の地図と同じく `position: absolute; top/left/right/bottom: 0` で、

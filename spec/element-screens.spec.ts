@@ -1005,6 +1005,8 @@ describe("地図情報・ライセンス・タイルキャッシュ（操作ボ�
       .mockImplementation(async (_mapID, callback) => {
         callback("proceed", { processed: 5, total: 10, size: 3000 });
         stats = { size: 3000, count: 5, total: 10 };
+        // 終わりは通知で伝える（層 A の実装はどれも finish・stop・canceled のどれかを通知する）
+        callback("finish", { processed: 5, total: 10 });
       });
     const clear = vi.spyOn(app, "clearMapTileCacheAsync").mockResolvedValue();
     await app.changeMap("osm");
@@ -1085,28 +1087,34 @@ describe("地図情報・ライセンス・タイルキャッシュ（操作ボ�
     finish?.();
   });
 
+  type Notify = Parameters<
+    NonNullable<Ui["app"]>["fetchAllMapTileCacheAsync"]
+  >[1];
+
   /**
-   * 一括取得を始めて、終わりを外から解決できるようにする。統計は地図ごとに違う値を返す
+   * 一括取得を始めて、終わりを外から通知できるようにする。Core と同じく、呼び出しは取得を始めた時点で解決し、
+   * 進み具合と終わりは後から通知で届く。統計は地図ごとに違う値を返す
    * （osm は取得の前 0/10・後 10/10、old1 は 4/8）。地図の切り替えの 3 経路（閉じる・言語・地図）で使う。
    */
   async function startFetch(ui: Ui) {
     const app = ui.app!;
-    let finish: (() => void) | undefined;
+    let notify: Notify | undefined;
     const stats = new Map<string, any>([
       ["osm", { size: 0, count: 0, total: 10 }],
       ["old1", { size: 2000, count: 4, total: 8 }]
     ]);
-    vi.spyOn(app, "getMapTileCacheStatsAsync").mockImplementation(
-      async mapID => ({ ...(stats.get(mapID ?? "") ?? {}) })
-    );
-    vi.spyOn(app, "fetchAllMapTileCacheAsync").mockImplementation(
-      async (_mapID, callback) => {
+    const statsAsync = vi
+      .spyOn(app, "getMapTileCacheStatsAsync")
+      .mockImplementation(async mapID => ({
+        ...(stats.get(mapID ?? "") ?? {})
+      }));
+    const fetchAll = vi
+      .spyOn(app, "fetchAllMapTileCacheAsync")
+      .mockImplementation(async (_mapID, callback) => {
+        notify = callback;
         callback("proceed", { processed: 1, total: 10, size: 100 });
-        await new Promise<void>(resolve => (finish = resolve));
-        // 取得が終わった時点の統計（取得中の地図 = osm）
-        stats.set("osm", { size: 1000, count: 10, total: 10 });
-      }
-    );
+      });
+    const cancel = vi.spyOn(app, "cancelMapTileCacheAsync").mockResolvedValue();
     await app.changeMap("osm");
     open(ui);
     await vi.waitFor(() => expect(part(ui, "cache-fetch").hidden).toBe(false));
@@ -1114,9 +1122,23 @@ describe("地図情報・ライセンス・タイルキャッシュ（操作ボ�
     await vi.waitFor(() =>
       expect(part(ui, "cache-fetch").textContent).toBe("Cancel download")
     );
+    // 呼び出しが解決した後（Core は数 ms）も、取得中の表示のまま
+    await wait(20);
+    expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
     return {
-      finish: async () => {
-        finish?.();
+      statsAsync,
+      fetchAll,
+      cancel,
+      /** 進み具合を通知する。 */
+      proceed: (processed: number) =>
+        notify!("proceed", { processed, total: 10, size: processed * 100 }),
+      /** 終わりを通知する（取得が終わった時点の統計は 10/10）。 */
+      finish: async (
+        type: "finish" | "stop" | "canceled" = "finish",
+        count = 10
+      ) => {
+        stats.set("osm", { size: count * 100, count, total: 10 });
+        notify!(type, { processed: count, total: 10 });
         await wait(0);
       }
     };
@@ -1193,6 +1215,301 @@ describe("地図情報・ライセンス・タイルキャッシュ（操作ボ�
     expect(part(ui, "cache-fetch").classList.contains("btn-danger")).toBe(
       false
     );
+  });
+
+  // ---- 一括ダウンロードのボタンの表示（1.2.0 と同じく、終わりの通知が来るまで「ダウンロード停止」）----
+  // 層 A の fetchAllMapTileCacheAsync は、取得を始めた時点で解決する実装（Core）と、終わってから解決する
+  // 実装がある。どちらでも、取得している間だけ「ダウンロード停止」になり、終わったら「一括ダウンロード」に戻る。
+
+  it("1.2.0 と同じく、一括ダウンロードを始めたら、呼び出しが解決しても終わりの通知が来るまで「ダウンロード停止」のままにする", async () => {
+    const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+    const { statsAsync, proceed, finish } = await startFetch(ui);
+    const fetchButton = part(ui, "cache-fetch") as HTMLButtonElement;
+    const deleteButton = part(ui, "cache-delete") as HTMLButtonElement;
+    // 呼び出しは解決済み。進み具合が届いている間は、取得中の表示（停止のボタン・削除は押せない）
+    for (const processed of [3, 6, 9]) {
+      proceed(processed);
+      await vi.waitFor(() =>
+        expect(part(ui, "cache-size").textContent).toBe(
+          `Processing... (${processed} / 10 tiles [${processed * 10}%])`
+        )
+      );
+      expect(fetchButton.textContent).toBe("Cancel download");
+      expect(fetchButton.classList.contains("btn-danger")).toBe(true);
+      expect(fetchButton.disabled).toBe(false);
+      expect(deleteButton.disabled).toBe(true);
+    }
+    // 取得中は統計を読み直さない（進み具合の表示を書き換えない）
+    const reads = statsAsync.mock.calls.length;
+    await wait(600);
+    expect(statsAsync.mock.calls.length).toBe(reads);
+    expect(fetchButton.textContent).toBe("Cancel download");
+    // 終わりの通知で「一括ダウンロード」に戻し、統計を読み直す
+    await finish();
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-size").textContent).toBe(
+        "1 KBytes (10 / 10 tiles [100%])"
+      )
+    );
+    expect(fetchButton.textContent).toBe("Bulk download");
+    expect(fetchButton.classList.contains("btn-danger")).toBe(false);
+    expect(deleteButton.disabled).toBe(false);
+  });
+
+  it.each(["finish", "stop", "canceled"] as const)(
+    "一括ダウンロードは、終わりの通知（%s）で「一括ダウンロード」に戻る",
+    async type => {
+      const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+      const { finish } = await startFetch(ui);
+      // 途中で終わった（4/10）ので、取得のボタンはまた押せる
+      await finish(type, 4);
+      await vi.waitFor(() =>
+        expect(part(ui, "cache-size").textContent).toBe(
+          "400 Bytes (4 / 10 tiles [40%])"
+        )
+      );
+      const fetchButton = part(ui, "cache-fetch") as HTMLButtonElement;
+      expect(fetchButton.textContent).toBe("Bulk download");
+      expect(fetchButton.classList.contains("btn-danger")).toBe(false);
+      expect(fetchButton.disabled).toBe(false);
+    }
+  );
+
+  it("取得が終わってから解決する実装でも、取得している間だけ「ダウンロード停止」になり、終わったら戻る", async () => {
+    const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+    const app = ui.app!;
+    let stats = { size: 0, count: 0, total: 10 };
+    let end: (() => void) | undefined;
+    vi.spyOn(app, "getMapTileCacheStatsAsync").mockImplementation(async () => ({
+      ...stats
+    }));
+    vi.spyOn(app, "fetchAllMapTileCacheAsync").mockImplementation(
+      async (_mapID, callback) => {
+        callback("proceed", { processed: 1, total: 10, size: 100 });
+        await new Promise<void>(resolve => (end = resolve));
+        stats = { size: 1000, count: 10, total: 10 };
+        callback("finish", { processed: 10, total: 10 });
+      }
+    );
+    await app.changeMap("osm");
+    open(ui);
+    await vi.waitFor(() => expect(part(ui, "cache-fetch").hidden).toBe(false));
+    (part(ui, "cache-fetch") as HTMLButtonElement).click();
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download")
+    );
+    await wait(50);
+    expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+    end!();
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download")
+    );
+    expect(part(ui, "cache-size").textContent).toBe(
+      "1 KBytes (10 / 10 tiles [100%])"
+    );
+  });
+
+  it("一括ダウンロードの呼び出しが失敗（reject）したら、「一括ダウンロード」に戻る", async () => {
+    const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+    const app = ui.app!;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let fail: ((err: Error) => void) | undefined;
+    vi.spyOn(app, "getMapTileCacheStatsAsync").mockResolvedValue({
+      size: 0,
+      count: 0,
+      total: 10
+    });
+    vi.spyOn(app, "fetchAllMapTileCacheAsync").mockImplementation(
+      () => new Promise<void>((_resolve, reject) => (fail = reject))
+    );
+    await app.changeMap("osm");
+    open(ui);
+    await vi.waitFor(() => expect(part(ui, "cache-fetch").hidden).toBe(false));
+    (part(ui, "cache-fetch") as HTMLButtonElement).click();
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download")
+    );
+    fail!(new Error("cannot start"));
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download")
+    );
+    expect(part(ui, "cache-fetch").classList.contains("btn-danger")).toBe(
+      false
+    );
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("始めた時点で解決した取得を「ダウンロード停止」で止めると、層 A の取り消しを呼んで「一括ダウンロード」に戻る", async () => {
+    const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+    const { cancel, proceed } = await startFetch(ui);
+    (part(ui, "cache-fetch") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledWith("osm"));
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download")
+    );
+    // 止めた後に遅れて届いた進み具合では、取得中の表示に戻さない
+    proceed(5);
+    await wait(50);
+    expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+    expect(part(ui, "cache-size").textContent).toBe(
+      "0 Bytes (0 / 10 tiles [0%])"
+    );
+  });
+
+  it("ほかの地図を取得している間に今の地図の「一括ダウンロード」を押しても、走っている取得を止めない", async () => {
+    const ui = await mountUi(
+      u => u.setAttribute("enable-cache", ""),
+      withOld1Cache()
+    );
+    const { cancel, fetchAll, finish } = await startFetch(ui);
+    await ui.app!.changeMap("old1");
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-size").textContent).toBe(
+        "2 KBytes (4 / 8 tiles [50%])"
+      )
+    );
+    const fetchButton = part(ui, "cache-fetch") as HTMLButtonElement;
+    expect(fetchButton.textContent).toBe("Bulk download");
+    fetchButton.click();
+    await wait(50);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(fetchAll).toHaveBeenCalledTimes(1);
+    // 取得中の地図へ戻ると「ダウンロード停止」のまま。終わりの通知で戻る
+    await ui.app!.changeMap("osm");
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download")
+    );
+    await finish();
+    await vi.waitFor(() =>
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download")
+    );
+  });
+
+  /**
+   * 偽の時計の上で一括取得を始める。呼び出しはすぐ解決し、通知は外から送る（何も送らなければ、
+   * 取得を始められずに黙って解決した実装と同じになる）。
+   */
+  async function startFetchOnFakeClock(ui: Ui) {
+    const app = ui.app!;
+    let notify: Notify | undefined;
+    const statsAsync = vi
+      .spyOn(app, "getMapTileCacheStatsAsync")
+      .mockResolvedValue({ size: 200, count: 2, total: 10 });
+    vi.spyOn(app, "fetchAllMapTileCacheAsync").mockImplementation(
+      async (_mapID, callback) => {
+        notify = callback;
+      }
+    );
+    await app.changeMap("osm");
+    open(ui);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+    (part(ui, "cache-fetch") as HTMLButtonElement).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+    return {
+      statsAsync,
+      proceed: (processed: number) =>
+        notify!("proceed", { processed, total: 10, size: processed * 100 }),
+      finish: () => notify!("finish", { processed: 10, total: 10 })
+    };
+  }
+
+  it("解決した後に通知が 1 つも来ない実装でも、30 秒で「一括ダウンロード」に戻る（取得中のまま固まらない）", async () => {
+    vi.useFakeTimers();
+    try {
+      const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+      const { statsAsync } = await startFetchOnFakeClock(ui);
+      const reads = statsAsync.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+      expect(statsAsync.mock.calls.length).toBe(reads);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+      expect(part(ui, "cache-fetch").classList.contains("btn-danger")).toBe(
+        false
+      );
+      expect((part(ui, "cache-delete") as HTMLButtonElement).disabled).toBe(
+        false
+      );
+      // 戻したら統計を読み直す
+      expect(statsAsync.mock.calls.length).toBeGreaterThan(reads);
+      expect(part(ui, "cache-size").textContent).toBe(
+        "200 Bytes (2 / 10 tiles [20%])"
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("進み具合が届いている間は、30 秒を過ぎても「ダウンロード停止」のまま（途絶えは最後の通知から数える）", async () => {
+    vi.useFakeTimers();
+    try {
+      const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+      const { proceed, finish } = await startFetchOnFakeClock(ui);
+      for (let processed = 1; processed <= 4; processed++) {
+        await vi.advanceTimersByTimeAsync(20_000);
+        proceed(processed);
+        expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+      }
+      // 最後の通知から 30 秒の手前までは取得中
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("通知が途絶えて戻した後に進み具合が届いたら、また「ダウンロード停止」にして、終わりの通知で戻る", async () => {
+    vi.useFakeTimers();
+    try {
+      const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+      const { proceed, finish } = await startFetchOnFakeClock(ui);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+      // 遅い回線で 1 回の通知までが 30 秒を超えた取得: 届いたら取得中の表示に戻す
+      proceed(5);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+      expect(part(ui, "cache-size").textContent).toBe(
+        "Processing... (5 / 10 tiles [50%])"
+      );
+      expect((part(ui, "cache-delete") as HTMLButtonElement).disabled).toBe(
+        true
+      );
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(part(ui, "cache-fetch").textContent).toBe("Bulk download");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("呼び出しが解決していない間は、通知が無くても 30 秒で戻さない（終わってから解決する実装の取得中）", async () => {
+    vi.useFakeTimers();
+    try {
+      const ui = await mountUi(u => u.setAttribute("enable-cache", ""));
+      const app = ui.app!;
+      vi.spyOn(app, "getMapTileCacheStatsAsync").mockResolvedValue({
+        size: 0,
+        count: 0,
+        total: 10
+      });
+      vi.spyOn(app, "fetchAllMapTileCacheAsync").mockImplementation(
+        () => new Promise<void>(() => {})
+      );
+      await app.changeMap("osm");
+      open(ui);
+      await vi.advanceTimersByTimeAsync(0);
+      (part(ui, "cache-fetch") as HTMLButtonElement).click();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(part(ui, "cache-fetch").textContent).toBe("Cancel download");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("統計が 0 のときは少し待って読み直す（1 回目 0・2 回目 5 で 5 が出る）", async () => {

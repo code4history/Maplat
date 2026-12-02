@@ -219,16 +219,16 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | コンパス（`compass`） | 常時 | `compass-action` に従い `resetDirection()` か `resetRotation()`。針は実世界の方位を指す。押しても変わらない状態では薄く出す |
 | GPS（`gps`） | 常時 | `handleGPS()`（切り替え。`always-gps-on` なら常に開始）。GPS が切れている間は薄く出す |
 | 透過度のスライダー（`slider`） | `ready` の後、子の `overlay` が `false` のとき以外。背景の地図の表示中は使えない | `setTransparency()`（スライダーの値 100 が不透明） |
-| 地図情報（`info`）＋画面（`map-info-modal`） | ボタンは `ready` の後 | メタデータ（`map-meta`）・ライセンス・表示中の地図の帰属表記（`map-meta-attributions`。[表示中の地図の帰属表記](#表示中の地図の帰属表記)）・IIIF の書誌の表（`map-meta-iiif`。[IIIF の書誌](#iiif-の書誌)）と、3 つがそろったときのタイルキャッシュの欄（`map-cache`）: 子が `supports("tile-cache")`・子の `enable-cache` が真・今の地図で `getMapCacheEnable()` が真（IIIF Image API のサービスから画像を配信する地図では偽なので、欄は出ない） |
-| 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色） |
+| 地図情報（`info`）＋画面（`map-info-modal`） | ボタンは `ready` の後 | メタデータ（`map-meta`）・ライセンス・表示中の地図の帰属表記（`map-meta-attributions`。[表示中の地図の帰属表記](#表示中の地図の帰属表記)）・IIIF の書誌の表（`map-meta-iiif`。[IIIF の書誌](#iiif-の書誌)）と、3 つがそろったときのタイルキャッシュの欄（`map-cache`）: 子が `supports("tile-cache")`・子の `enable-cache` が真・今の地図で `getMapCacheEnable()` が真（IIIF Image API のサービスから画像を配信する地図では偽なので、欄は出ない）。一括ダウンロードのボタン（`cache-fetch`）は、取得している間「ダウンロード停止」になる。取得中とみなすのは、子の `fetchAllMapTileCacheAsync()` に渡した callback に終わりの通知（`finish`・`stop`・`canceled`）が届くか、呼び出しが失敗（reject）するまで。呼び出しが解決する時期（取得を始めた時点か、終わった時点か）は問わない。解決の後に通知が 30 秒届かなければ取得中の表示をやめ、その後に `proceed` が届けば取得中の表示に戻す |
+| 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色）。塗るのは、重ねる地図のスライダーの正面（中央）に来ている地図の範囲だけ（背景の地図を見ているときも、古地図を見ているときも同じ。地図を切り替えると正面は今の地図に合い、スライダーを送ると塗りも正面の地図へ移る） |
 | マーカー非表示（`hide-marker`） | `ready` の後、`enable-hide-marker` | `setHideMarker()` |
-| マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`、POI の行は吹き出しを開く |
+| マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
 | ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧の行は、対応する `enable-*` のときに出す |
-| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()`、一覧 | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。地図のマーカーを選ぶ |
+| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。地図のマーカーを選ぶ |
 | POI のメニュー（`poi-menu`・`poi-menu-item`） | POI が複数の `clickMarkers` | 重なった POI から 1 つ選ぶ |
 | GPS のエラーの画面（`gps-modal`） | GPS のエラー（拒否・未取得・タイムアウト） | 題名と本文 |
-| スプラッシュ（`splash`） | 起動時、地図を復元しないとき（`initialRestore.mapID` が空）だけ | `appName` と `splash` の画像。地図の準備ができたら 200 ms（画像ありは 1000 ms）で隠す |
+| スプラッシュ（`splash`）・読み込み失敗（`load-error`） | 起動時（`lifecycle:appdata-ready`）に 1 回だけ。状態復元（状態 URL・`restore`・`restore-session` の 2 回目・準備後の付け直し）や `map-id` 指定時は出さない | `appName`・読み込み中の文・`splash` 画像を半透明の白（`rgba(255, 255, 255, .92)`）で覆って出す。失敗時は同じ位置に `load-error` を出す（詳細は下の [スプラッシュ](#スプラッシュ)） |
 | 知らせ（`toast`） | `showToast()` と共有の URL を写した後 | 1.5 秒。画面の下の中央（コピーの知らせはボタンの近く） |
 | 範囲外の知らせ（`toast`） | `outOfMap`（`presentation-mode` のとき以外）、`gps_out` の結果、`always-gps-on` で範囲外のときの GPS ボタン（`presentation-mode` のとき以外） | 3 秒。`<maplat-ui>` の下端の中央。開いている画面は閉じず、フォーカスも動かさない。文は実際の動きを表す（標準位置に戻る・GPS を切る・範囲外であることだけ） |
 | 開けないリンクの知らせ（`toast`） | POI の `directgo` が `http`・`https`・相対 URL でないとき（`javascript:`・`data:`・`blob:`・`file:` など。`blank` 指定でも同じ） | 範囲外の知らせと同じトースト（3 秒・`<maplat-ui>` の下端の中央）。文は `app.cannot_open_link`（「このリンクは開けません」）。遷移も新しいタブも吹き出しも出さない。`presentation-mode` でも出る |
@@ -259,6 +259,18 @@ POI のテンプレート（`poiTemplate`。Nunjucks の記法）でも同じス
 ```
 
 テンプレートは POI を開くときにも当たるので、マーカーのクリック・`openMarker()`・マーカー一覧・状態 URL のどれから開いても同じ本文になります（`@maplat/core` 1.3 以降）。
+
+### スプラッシュ
+
+- **出す条件・出さない条件**: 起動時に 1 回だけ、設定ファイルが届いた時点（`lifecycle:appdata-ready`）で出します（設定ファイルを待つ間は出しません）。状態 URL・`restore`・`restore-session` の 2 回目・準備完了後の付け直しによる復元時や、`<maplat-ui>` に `map-id` 属性を書いた起動では出しません（特定の地図を埋め込むたびに毎回出さないため）。準備完了前に要素を付け外ししたときは、再接続で 1 回だけ出し直します。
+- **消す条件と時間**: 「最短の表示時間」と「準備完了（`ready`）」の両方がそろったときに、150 ms の opacity フェードで消します（`prefers-reduced-motion: reduce` のときはフェードしません。タイルの読み込みは待ちません）。
+  - **画像あり**: `fetchpriority="high"` で先読みし、画像の `load` を待ってから画像の箱を出して（途中で題名が跳ばないように）、画像の `load` から **1000 ms** 以上経過するのを待ちます。準備完了後に画像が未完のまま待つ上限は **3 秒**です。`error`（404 等）時は画像の箱を隠し、画像なしと同じ扱いにします。
+  - **画像なし**: 準備が **300 ms** 以内に終われば出しません。300 ms を超えたときに表示し、表示から **600 ms** 以上出して消します。
+- **表示とレイアウト**: 題名（`appName`・18 px 太字。空なら行ごと隠し、長い文字列も折り返して 3 行まで・`textContent`）・読み込み中の文（14 px 固定）・`splash` 画像（`alt=""`）を縦に並べます。画像は `<maplat-ui>` の枠内に `object-fit: contain` で収め、小さい画像は拡大しません。題名と文は常に同じ解決済み言語（`currentLang`）で描き、`lang` 変更や `lifecycle:appdata-ready` で両方描き直します。
+- **背景の透けと色**: 背景は半透明の白 `rgba(255, 255, 255, .92)` です。白の下に準備中の地図が薄く見えるのは意図した見え方で、準備の進みを伝えます。文字色は濃い色（`#222`・`#555`）に固定しており、ページ側が白字（暗い地）でも読めます。
+- **操作の抑止と読み上げ**: 準備中（`ready` が済むか失敗するまで）はホストに `aria-busy="true"` を付けます。スプラッシュの表示中は、読み込み中を live region で 1 回知らせ、背景の UI 部品と子の地図に `inert` を付けてポインター・ホイール・キーボード操作を通しません。
+- **準備の失敗**: `ready` が reject したとき（設定ファイル取得の失敗を含む）はスプラッシュを消し、同じ位置に `load-error`（`load-error-message`・`role="alert"`）を出して `inert` を保ちます。
+- **`splash` の値**: 設定ファイル内の `splash` は `img/` 配下の相対ファイル名に加え、`../` で `img/` の外を指すパスや `https://…` の絶対 URL も作者の設定として受け付けます。オフラインで利用する場合は同梱の画像を指してください。
 
 ### 地図の作り手が書いた HTML
 
@@ -421,6 +433,11 @@ MaplatCore-Pro と組んだときは、ページは `ui.app` を通して子の 
 maplat-ui { width: 100%; height: 100vh; --maplat-poi-media-theme-color: #a00; }
 maplat-ui::part(zoom), maplat-ui::part(home), maplat-ui::part(gps) { background: rgba(0, 0, 0, 0.75); }
 maplat-ui::part(map-slide-selected) { outline: 2px solid #a00; }
+
+/* スプラッシュを暗い地にする例 */
+maplat-ui::part(splash) { background: rgba(17, 17, 17, 0.92); }
+maplat-ui::part(splash-title) { color: #f5f5f5; }
+maplat-ui::part(splash-loading) { color: #ccc; }
 ```
 
 ## 言語
