@@ -11,6 +11,7 @@
 - 枠線（`enable-border`）の塗りが、古地図を見ている間は今の地図に固定され、重ねる地図のスライダーを送っても移らなかったのを直した。1.2.0 と同じく、背景の地図を見ているときも古地図を見ているときも、重ねる地図のスライダーの正面（中央）の地図の範囲だけを塗る
 - デモ（`index.html`）の起動の指定から `presentationMode: true` を外した。この指定では地図の範囲外の知らせ（トースト）が出ないため、デモで確かめられなかった。ライブラリの動きは変えていない（`presentation-mode` が真のとき範囲外の知らせを出さないのは今までどおり）
 - 地図情報の「一括ダウンロード」を押しても、ボタンが「ダウンロード停止」に替わらず、取得中の表示にもならず、取得を止められなかったのを直した（1.3.0-rc.1。`@maplat/core` の `fetchAllMapTileCacheAsync()` は取得を始めた時点で解決し、進み具合と終わりは後から通知するのに、解決した時点で取得中の表示をやめていた）。1.2.0 と同じく、終わりの通知（`finish`・`stop`・`canceled`）か呼び出しの失敗が来るまで、「ダウンロード停止」と進み具合を出す。取得が終わってから解決する `<maplat-app>` の実装でも同じに動く。解決の後に通知が 30 秒届かないときは取得中の表示をやめ（取得を始められずに何も通知しない実装でも、取得中のまま固まらない）、後から進み具合が届けば取得中の表示に戻す。ほかの地図を取得している間に今の地図の「一括ダウンロード」を押しても、走っている取得は止めない（1.2.0 と同じ）
+- 初めて開いたページで、Service Worker がページを制御する前に地図が登録されると、地図のタイルキャッシュが無効のまま（地図情報に「一括ダウンロード」が出ない）になり、開き直すまで直らないことがあった。依存の `@maplat/core` を 1.3.0-rc.2 に上げて直した（Core が Service Worker の制御を待ってから地図を登録する）。実際のブラウザで、Service Worker の取得が遅れる場合も含めて試験で固定した
 
 ## [1.3.0-rc.1] - 2026-11-26
 
@@ -42,7 +43,7 @@
   - スライダーの見た目の CSS 変数（`--maplat-poi-media-theme-color`・`--maplat-poi-media-navigation-color`）は変わらない
 - POI のテンプレート（`poiTemplate`）で `<qy-swiper>`・`<qy-swiper-slide>` を書くと、情報窓の中にスライダーを出せる（`@maplat/core` 1.3 の `sanitizeHtml` が残す要素と属性に限る）
 - `poiTemplate`・`iconTemplate` の記法は `@maplat/core` 1.3 で Nunjucks に変わった（lodash.template の記法は評価されない）。書き換え方は `@maplat/core` の CHANGELOG の「Removed」
-- POI の `desc`・地図のメタ情報・帰属表記（`attr`）・`ui.showContextMenu` の `text` の HTML では、`<maplat-ui>` 自身の CSS が使う class 名（`modal`・`splash` など）を `class` 属性から外すようにした（大文字・小文字は区別しない）。これらの HTML は `<maplat-ui>` の部品と同じ Shadow DOM に入るので、部品の見た目がそのまま当たっていた。作り手が付けたそれ以外の class・要素・リンク・文字は変えない。POI の `html`（テンプレート）は専用の Shadow DOM に描くので対象外（SR-DEC26-B2-1）
+- POI の `desc`・地図のメタ情報・帰属表記（`attr`）・`ui.showContextMenu` の `text` の HTML では、`<maplat-ui>` 自身の CSS が使う class 名（`modal`・`splash` など）を `class` 属性から外すようにした（大文字・小文字は区別しない）。これらの HTML は `<maplat-ui>` の部品と同じ Shadow DOM に入るので、部品の見た目がそのまま当たっていた。作り手が付けたそれ以外の class・要素・リンク・文字は変えない。POI の `html`（テンプレート）は専用の Shadow DOM に描くので対象外
 
 ### Added
 - POI の吹き出しの本文（html・url）の組み立てを `src/element/poi-html.ts` に集約した。`<maplat-ui>` と、実ブラウザで隔離を確かめる probe（`e2e/fixtures/poi-html-probe.ts`）が同じ関数を読む

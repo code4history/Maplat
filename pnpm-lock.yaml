@@ -32,8 +32,8 @@ importers:
         specifier: ^1.2.0-rc.1
         version: 1.2.0-rc.1(workbox-routing@7.4.1)
       '@maplat/core':
-        specifier: ^1.3.0-rc.1
-        version: 1.3.0-rc.1(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
+        specifier: ^1.3.0-rc.2
+        version: 1.3.0-rc.2(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
       mapbox-gl:
         specifier: ^2.0.0 || ^3.0.0
         version: 3.32.0
@@ -981,8 +981,8 @@ packages:
   '@mapbox/vector-tile@3.0.0':
     resolution: {integrity: sha512-Qf10S1uIHMk20ri/IVBnpS+esUEkVaR5Hftmz88jTInrpmWgPGJfPe3LVjjlE77trLx8tH6qjTG7uWH9hIq/0Q==}
 
-  '@maplat/core@1.3.0-rc.1':
-    resolution: {integrity: sha512-t0xBdcYkd2uarG0qmjlKQAMUg84EDh5aHO9GRUIAFT67wx5CK7x9HDLanHslvYN2HWvpWBUfo2tlfsgIXJEqMw==}
+  '@maplat/core@1.3.0-rc.2':
+    resolution: {integrity: sha512-txAJn6vQCbcwzzbxESfLQc92JSzOZ4QTBqUqySDlxTxhU1pv6Y5/dOtnTUSQ8gDjSs6fm5Gj2Fr4Yz8YwKvbXg==}
     engines: {pnpm: '>=9'}
     peerDependencies:
       mapbox-gl: ^2.0.0 || ^3.0.0
@@ -4454,7 +4454,7 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.2
 
-  '@maplat/core@1.3.0-rc.1(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
+  '@maplat/core@1.3.0-rc.2(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
     dependencies:
       '@c4h/quyuan': 1.1.2-rc.1
       '@c4h/weiwudi': 1.2.0-rc.1(workbox-routing@7.4.1)
