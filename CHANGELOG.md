@@ -2,7 +2,18 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.3.0-rc.2] - 2026-12-02
+
+### Fixed
+- スプラッシュ画面の挙動・表示・操作抑止を見直し、不具合をまとめて修正した。起動時に `ready` が失敗したときはスプラッシュを消して同じ位置に失敗の文（`::part(load-error)`・`::part(load-error-message)`、`role="alert"`。設定ファイル取得の失敗時も同様）を表示し、表示中は背景 UI と地図に `inert` を付けて操作を通さず、`aria-busy="true"` と live region・画像 `alt=""` を整えた。画像ありは `fetchpriority="high"` 付きで `load` 後に箱を出して（題名飛び防止、準備完了後最大 3 秒待機）1000 ms 以上表示、`error` 時は箱を隠して画像なし扱いにし、画像なし時は 300 ms 以内に準備が終われば出さず出した場合は 600 ms 以上表示して 150 ms フェード（`prefers-reduced-motion: reduce` では無効）で消すようにした。画像を枠内に `object-fit: contain` で収め（`60vh` 制限を廃止）、文字色（`#222`・`#555`）と読み込み文の大きさ（14 px）を固定して白字・大文字のページでも読めるようにし、長い題名は 3 行折り返し（`overflow-wrap: anywhere`）・空なら非表示・`lang` 変更と `appdata-ready` で題名と文を同じ言語に揃えて描き直すようにした。互換層の `splashPromise` もスプラッシュが消えたとき（出さないときはすぐ）に解決するように直した
+- マーカー一覧の 2 段目のアコーディオンを 1.2.0 と同じ動きに戻した。POI の行を押すと、一覧の中でその POI の下に本文が開く（1.3.0-rc.1 は一覧を閉じて POI の吹き出しを開いていた）。本文は POI の吹き出しと同じ描き方（同じ関数）で、共有のボタンは出さない。開くとその POI のマーカーを選び、もう一度押すと閉じて選択を外す。同じレイヤーのほかの POI の本文は閉じ、一覧を閉じるとレイヤーも本文もすべて閉じて選択を外す。本文には `::part(marker-list-poi-content)` を付けた
+- マーカー一覧の POI の行にも、レイヤーの行と同じ「>」の印を置いた（1.2.0 と同じ）。その POI の本文を開いている間は下向きになる
+- 枠線（`enable-border`）の塗りが、古地図を見ている間は今の地図に固定され、重ねる地図のスライダーを送っても移らなかったのを直した。1.2.0 と同じく、背景の地図を見ているときも古地図を見ているときも、重ねる地図のスライダーの正面（中央）の地図の範囲だけを塗る
+- デモ（`index.html`）の起動の指定から `presentationMode: true` を外した。この指定では地図の範囲外の知らせ（トースト）が出ないため、デモで確かめられなかった。ライブラリの動きは変えていない（`presentation-mode` が真のとき範囲外の知らせを出さないのは今までどおり）
+- 地図情報の「一括ダウンロード」を押しても、ボタンが「ダウンロード停止」に替わらず、取得中の表示にもならず、取得を止められなかったのを直した（1.3.0-rc.1。`@maplat/core` の `fetchAllMapTileCacheAsync()` は取得を始めた時点で解決し、進み具合と終わりは後から通知するのに、解決した時点で取得中の表示をやめていた）。1.2.0 と同じく、終わりの通知（`finish`・`stop`・`canceled`）か呼び出しの失敗が来るまで、「ダウンロード停止」と進み具合を出す。取得が終わってから解決する `<maplat-app>` の実装でも同じに動く。解決の後に通知が 30 秒届かないときは取得中の表示をやめ（取得を始められずに何も通知しない実装でも、取得中のまま固まらない）、後から進み具合が届けば取得中の表示に戻す。ほかの地図を取得している間に今の地図の「一括ダウンロード」を押しても、走っている取得は止めない（1.2.0 と同じ）
+- 初めて開いたページで、Service Worker がページを制御する前に地図が登録されると、地図のタイルキャッシュが無効のまま（地図情報に「一括ダウンロード」が出ない）になり、開き直すまで直らないことがあった。依存の `@maplat/core` を 1.3.0-rc.2 に上げて直した（Core が Service Worker の制御を待ってから地図を登録する）。実際のブラウザで、Service Worker の取得が遅れる場合も含めて試験で固定した
+
+## [1.3.0-rc.1] - 2026-11-26
 
 ### Changed
 - POI の `directgo` が安全でない URL（`javascript:` など）で開かなかったとき、黙って何もしないのをやめ、範囲外の知らせと同じトースト（`::part(toast)`）で「このリンクは開けません」と知らせる（文言のキーは `app.cannot_open_link`。11 言語）。遷移も吹き出しも出さないのは今までどおり。`http`・`https`・相対 URL の `directgo` は今までどおり開き、知らせは出ない
@@ -32,7 +43,7 @@
   - スライダーの見た目の CSS 変数（`--maplat-poi-media-theme-color`・`--maplat-poi-media-navigation-color`）は変わらない
 - POI のテンプレート（`poiTemplate`）で `<qy-swiper>`・`<qy-swiper-slide>` を書くと、情報窓の中にスライダーを出せる（`@maplat/core` 1.3 の `sanitizeHtml` が残す要素と属性に限る）
 - `poiTemplate`・`iconTemplate` の記法は `@maplat/core` 1.3 で Nunjucks に変わった（lodash.template の記法は評価されない）。書き換え方は `@maplat/core` の CHANGELOG の「Removed」
-- POI の `desc`・地図のメタ情報・帰属表記（`attr`）・`ui.showContextMenu` の `text` の HTML では、`<maplat-ui>` 自身の CSS が使う class 名（`modal`・`splash` など）を `class` 属性から外すようにした（大文字・小文字は区別しない）。これらの HTML は `<maplat-ui>` の部品と同じ Shadow DOM に入るので、部品の見た目がそのまま当たっていた。作り手が付けたそれ以外の class・要素・リンク・文字は変えない。POI の `html`（テンプレート）は専用の Shadow DOM に描くので対象外（SR-DEC26-B2-1）
+- POI の `desc`・地図のメタ情報・帰属表記（`attr`）・`ui.showContextMenu` の `text` の HTML では、`<maplat-ui>` 自身の CSS が使う class 名（`modal`・`splash` など）を `class` 属性から外すようにした（大文字・小文字は区別しない）。これらの HTML は `<maplat-ui>` の部品と同じ Shadow DOM に入るので、部品の見た目がそのまま当たっていた。作り手が付けたそれ以外の class・要素・リンク・文字は変えない。POI の `html`（テンプレート）は専用の Shadow DOM に描くので対象外
 
 ### Added
 - POI の吹き出しの本文（html・url）の組み立てを `src/element/poi-html.ts` に集約した。`<maplat-ui>` と、実ブラウザで隔離を確かめる probe（`e2e/fixtures/poi-html-probe.ts`）が同じ関数を読む
