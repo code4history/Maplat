@@ -62,6 +62,11 @@ export declare class MaplatUiElement extends BaseElement {
     attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void;
     /** 子の ready の後、UI の部品（地図の一覧・題名・ボタンの状態）が揃ったときに解決する。 */
     get ready(): Promise<void>;
+    /**
+     * 互換層 `MaplatUi.splashPromise` 用: スプラッシュが消えたとき（出さないときは準備完了のとき）に解決する。
+     * @internal
+     */
+    waitSplashHidden(): Promise<void>;
     /** 使っている子（層 A の公開面だけを持つ要素）。子を見つける・作る前は null。 */
     get app(): MaplatAppElement | null;
     /**
