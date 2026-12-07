@@ -1,7 +1,7 @@
 import { View as xf, Map as ZC, Feature as Ef } from "ol";
-import { c as nh, T as rh, i as Yr, B as rs, m as bf, b as YC, e as eo, a as Vn, d as sh, V as Sf, f as VC, r as HC, g as KC, l as oh, D as QC, h as qC } from "./index-Ciap5cmO.js";
-import { o as JC, O as $C, _ as tp, p as ep, y as ip, L as np } from "./index-DQsQvhn0.js";
-import { B as A2, A as f2, $ as d2, P as I2, c as C2 } from "./index-DQsQvhn0.js";
+import { c as nh, T as rh, i as Yr, B as rs, m as bf, b as YC, e as eo, a as Vn, d as sh, V as Sf, f as VC, r as HC, g as KC, l as oh, D as QC, h as qC } from "./index-zbpD9G8J.js";
+import { o as JC, O as $C, _ as tp, p as ep, y as ip, L as np } from "./index-DJzyYtRf.js";
+import { B as A2, A as f2, $ as d2, P as I2, c as C2 } from "./index-DJzyYtRf.js";
 function bt() {
   throw new Error("Unimplemented abstract method.");
 }
@@ -37975,7 +37975,7 @@ function wf(n, t) {
   if (!(n === null || typeof n != "object") && typeof t == "string")
     return Object.hasOwn(n, t) ? n[t] : void 0;
 }
-const i2 = "1.3.0-rc.2", n2 = Object.freeze(JC("core")), Ac = (n) => Array.isArray(n) && Number.isFinite(n[0]) && Number.isFinite(n[1]);
+const i2 = "1.3.0", n2 = Object.freeze(JC("core")), Ac = (n) => Array.isArray(n) && Number.isFinite(n[0]) && Number.isFinite(n[1]);
 function r2() {
   return typeof matchMedia != "function" ? !1 : matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
