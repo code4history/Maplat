@@ -26,14 +26,14 @@ importers:
   .:
     dependencies:
       '@c4h/quyuan':
-        specifier: ^1.1.2-rc.1
-        version: 1.1.2-rc.1
+        specifier: ^1.1.2
+        version: 1.1.2
       '@c4h/weiwudi':
-        specifier: ^1.2.0-rc.1
-        version: 1.2.0-rc.1(workbox-routing@7.4.1)
+        specifier: ^1.2.0
+        version: 1.2.0(workbox-routing@7.4.1)
       '@maplat/core':
-        specifier: ^1.3.0-rc.2
-        version: 1.3.0-rc.2(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
+        specifier: ^1.3.0
+        version: 1.3.0(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
       mapbox-gl:
         specifier: ^2.0.0 || ^3.0.0
         version: 3.32.0
@@ -650,17 +650,17 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@c4h/quyuan@1.1.2-rc.1':
-    resolution: {integrity: sha512-kpdXmndMt6gh4VulAwM/xZJjThRCt+UeX3+4JE7H8ke80y0jW4k0edbX0kRMlDL7sEYTe/PS6Rki6+v008zLDw==}
+  '@c4h/quyuan@1.1.2':
+    resolution: {integrity: sha512-2Jgg3rxUdtHUlJTJJzIEbrAjVzmH5dy7AMOdE7ufkBcKVTSeea1WoWiMCttZJPfR5W6uWL0bphhbx/QUUEAOFA==}
     engines: {node: '>=20.0.0', pnpm: '>=9.0.0'}
     peerDependencies:
-      '@c4h/chuci': ^1.0.3-rc.1
+      '@c4h/chuci': ^1.0.3
     peerDependenciesMeta:
       '@c4h/chuci':
         optional: true
 
-  '@c4h/weiwudi@1.2.0-rc.1':
-    resolution: {integrity: sha512-o6/1VyFM3l1uz+9cNyuIlmbJHaeBpC7nzwLCqqpwrfQs0r/EuyVJJS2xOHC5B3KNnvVxmBHwvhE8MqfqMei8Ow==}
+  '@c4h/weiwudi@1.2.0':
+    resolution: {integrity: sha512-uiXOnVuRVj4aqeTlpgyNqE9jXJ67KCLtMrvK0Qfve1xzvwSZeXSMTZuLcfOxec3+LUb0ZSWf9eXYZs/A9ijusQ==}
     engines: {node: '>=20.0.0', pnpm: '>=9.0.0'}
     peerDependencies:
       workbox-routing: ^7.4.0
@@ -981,8 +981,8 @@ packages:
   '@mapbox/vector-tile@3.0.0':
     resolution: {integrity: sha512-Qf10S1uIHMk20ri/IVBnpS+esUEkVaR5Hftmz88jTInrpmWgPGJfPe3LVjjlE77trLx8tH6qjTG7uWH9hIq/0Q==}
 
-  '@maplat/core@1.3.0-rc.2':
-    resolution: {integrity: sha512-txAJn6vQCbcwzzbxESfLQc92JSzOZ4QTBqUqySDlxTxhU1pv6Y5/dOtnTUSQ8gDjSs6fm5Gj2Fr4Yz8YwKvbXg==}
+  '@maplat/core@1.3.0':
+    resolution: {integrity: sha512-w8e1FSnQMJc3gtcyQsnv7fJguQJGGSf9aTp876vjSZPH0n/Mb2nmi1OxqEyDLj0aZZOxCQiOjI84O9qd4y1N9g==}
     engines: {pnpm: '>=9'}
     peerDependencies:
       mapbox-gl: ^2.0.0 || ^3.0.0
@@ -998,8 +998,8 @@ packages:
     resolution: {integrity: sha512-oBfH0vSJQx+xsVUE/tFI42JCSrXMKjFcoKbbN4yG2Cv5M2gaOhQyzn9ZO8RZFcQ18Do0c7WWpFbx72R+IhWeZw==}
     engines: {node: '>=20', pnpm: '>=9'}
 
-  '@maplat/transform@1.1.1-rc.1':
-    resolution: {integrity: sha512-YgW8kdDqBIw5u3bnsBbOf1ebakld3fPCQR+xtqubC5oEaj1q0QRUV6sNt00NdF6+MEkHAONXHAIbjAWiOuWMVg==}
+  '@maplat/transform@1.1.1':
+    resolution: {integrity: sha512-JGB9G/S571yoZcjpzUHZcrwR5z6Q4xvl0k8yhjB7SCz5VSYKMBf76Wwm0/KTYxyAuaLX9tSp4lI/pOULAbrLkQ==}
     engines: {node: '>=20', pnpm: '>=9'}
 
   '@maplibre/geojson-vt@6.1.2':
@@ -4228,13 +4228,13 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@c4h/quyuan@1.1.2-rc.1':
+  '@c4h/quyuan@1.1.2':
     dependencies:
       nunjucks: 3.2.4
     transitivePeerDependencies:
       - chokidar
 
-  '@c4h/weiwudi@1.2.0-rc.1(workbox-routing@7.4.1)':
+  '@c4h/weiwudi@1.2.0(workbox-routing@7.4.1)':
     dependencies:
       workbox-routing: 7.4.1
 
@@ -4454,11 +4454,11 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.2
 
-  '@maplat/core@1.3.0-rc.2(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
+  '@maplat/core@1.3.0(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
     dependencies:
-      '@c4h/quyuan': 1.1.2-rc.1
-      '@c4h/weiwudi': 1.2.0-rc.1(workbox-routing@7.4.1)
-      '@maplat/transform': 1.1.1-rc.1
+      '@c4h/quyuan': 1.1.2
+      '@c4h/weiwudi': 1.2.0(workbox-routing@7.4.1)
+      '@maplat/transform': 1.1.1
       '@turf/turf': 7.4.0
       dompurify: 3.4.17
       ol: 10.11.0
@@ -4475,7 +4475,7 @@ snapshots:
     dependencies:
       '@turf/turf': 7.4.0
 
-  '@maplat/transform@1.1.1-rc.1':
+  '@maplat/transform@1.1.1':
     dependencies:
       '@turf/turf': 7.4.0
       '@types/geojson': 7946.0.16

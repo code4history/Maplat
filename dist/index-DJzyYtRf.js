@@ -4543,7 +4543,7 @@ function pI(s) {
 function sr(s, i) {
   s.innerHTML = i, pI(s);
 }
-const dI = "1.3.0-rc.2", si = [
+const dI = "1.3.0", si = [
   ...Wr,
   ...ia
 ], Ls = [

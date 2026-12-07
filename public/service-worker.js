@@ -2970,7 +2970,7 @@ This is generally NOT safe. Learn more at https://bit.ly/wb-precache`;
     }
   };
 
-  // node_modules/.pnpm/@c4h+weiwudi@1.2.0-rc.1_workbox-routing@7.4.1/node_modules/@c4h/weiwudi/dist/weiwudi-sw.es.js
+  // node_modules/.pnpm/@c4h+weiwudi@1.2.0_workbox-routing@7.4.1/node_modules/@c4h/weiwudi/dist/weiwudi-sw.es.js
   var Xt = "weiwudi.example.com";
   var xe = "map:";
   var rn = 1440 * 60 * 1e3;
@@ -3606,7 +3606,7 @@ This is generally NOT safe. Learn more at https://bit.ly/wb-precache`;
     }
   };
   var Wn = 200;
-  var js = () => "Weiwudi/1.2.0-rc.1";
+  var js = () => "Weiwudi/1.2.0";
   var Ye = (e) => new $("attribute-invalid", `Attribute "userAgent" ${e}`, { attribute: "userAgent" });
   function Yo(e) {
     if (typeof e != "string") throw Ye("must be a string");
@@ -6912,7 +6912,7 @@ This is generally NOT safe. Learn more at https://bit.ly/wb-precache`;
       }
     };
     return {
-      get: async ({ url: g }) => g.pathname === `${Dn}ping` ? _n({ api: vc, version: "1.2.0-rc.1" }) : new Response("Not Found", { status: 404 }),
+      get: async ({ url: g }) => g.pathname === `${Dn}ping` ? _n({ api: vc, version: "1.2.0" }) : new Response("Not Found", { status: 404 }),
       post: async ({ url: g, request: p, event: y }) => {
         try {
           if (!await Tc(y))
