@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
 const root = process.cwd();
 const configPath = path.join(root, 'ci/upstream-links.json');
@@ -20,7 +19,7 @@ for (const entry of entries) {
   if (names.has(entry.package)) throw new Error(`Duplicate package: ${entry.package}`);
   names.add(entry.package);
   if (!/^code4history\/[A-Za-z0-9_.-]+$/.test(entry.repository)) throw new Error(`Only public code4history repositories are allowed: ${entry.repository}`);
-  if (typeof entry.ref !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(entry.ref) || entry.ref.startsWith('-')) throw new Error(`Invalid ref for ${entry.package}`);
+  if (entry.ref !== 'master') throw new Error(`Only the public master ref is allowed for ${entry.package}`);
 }
 
 const tempBase = process.env.RUNNER_TEMP || os.tmpdir();
