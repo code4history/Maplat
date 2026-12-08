@@ -38,7 +38,8 @@ async function tabTo(page: Page, target: Locator) {
   }
   throw new Error(`Tab で到達できません: ${target}`);
 }
-async function keyboardPoi(page: Page) {
+/** 一覧の中のテンプレートの POI の行（キーボードで一覧と層を開いてから返す）。 */
+async function keyboardListPoi(page: Page) {
   await tabTo(page, button(page, "marker-list"));
   await page.keyboard.press("Enter");
   const layer = ui(page).locator(
@@ -46,11 +47,19 @@ async function keyboardPoi(page: Page) {
   );
   await tabTo(page, layer.locator('[part="marker-list-layer-label"]'));
   await page.keyboard.press("Enter");
-  await tabTo(
-    page,
-    layer.locator(`[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`)
+  const item = layer.locator(
+    `[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`
   );
-  await page.keyboard.press("Enter");
+  await tabTo(page, item);
+  return { layer, item };
+}
+/**
+ * キーボードの操作に続けて POI の吹き出しを開く。マーカー一覧の POI は一覧の中に本文を開く（吹き出しは
+ * 開かない）ので、キーボードで操作ボタンへ移ってから openMarker() で開く。
+ */
+async function keyboardPoi(page: Page) {
+  await tabTo(page, button(page, "zoom-in"));
+  await openPoi(page);
 }
 async function ring(target: Locator) {
   return target.evaluate(el => {
@@ -136,7 +145,27 @@ test("地図 canvas を押しただけの後も囲いを出さない", async ({ 
   await shot(page, "canvas");
   await expectRing(close(page));
 });
-test("Tab と Enter で一覧から開くと共通の囲いを出す", async ({ page }) => {
+test("Tab と Enter で一覧の POI を押すと、一覧の中に本文が開く（吹き出しは開かない）", async ({
+  page
+}) => {
+  await openPage(page);
+  const { layer, item } = await keyboardListPoi(page);
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    layer.locator('[part="marker-list-poi-content"]:not([hidden])')
+  ).toHaveCount(1);
+  await expect(ui(page).locator('[part="marker-list-modal"]')).toBeVisible();
+  await expect(ui(page).locator('[part="poi-modal"]')).toBeHidden();
+  // フォーカスは押した行に残る。もう一度 Enter で閉じる
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    layer.locator('[part="marker-list-poi-content"]:not([hidden])')
+  ).toHaveCount(0);
+});
+test("キーボードの操作に続けて開くと共通の囲いを出す", async ({ page }) => {
   await openPage(page);
   await keyboardPoi(page);
   await shot(page, "keyboard");
@@ -218,4 +247,66 @@ test("hover は属性を解除せず、濃さを 0.5 にする", async ({ page }
   await close(page).hover();
   await expect(close(page)).toHaveCSS("opacity", "0.5");
   expect(await close(page).getAttribute("data-focus-origin")).toBe(before);
+});
+
+test("マーカー一覧の POI の行にも、レイヤーの行と同じ「>」の印が見えていて、本文を開くと下向きになる（1.2.0 と同じ）", async ({
+  page
+}) => {
+  await openPage(page);
+  await button(page, "marker-list").click();
+  const layers = ui(page).locator('[part="marker-list-layer"]');
+  const layer = layers.filter({
+    has: page.locator(`[data-poi-id$="${TEMPLATE_POI_ID}"]`)
+  });
+  /** 印の向き（transform）と、描かれている大きさ・枠の線。 */
+  const mark = (target: Locator) =>
+    target.evaluate(el => {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        transform: style.transform,
+        width: Math.round(rect.width),
+        border: `${style.borderTopStyle} ${style.borderRightStyle}`,
+        visible: style.display !== "none" && style.visibility !== "hidden"
+      };
+    });
+  // レイヤーの行の印: 閉じているとき（右向き）と開いたとき（下向き）
+  const layerMark = layer.locator(".layer-row .chevron");
+  const layerClosed = await mark(layerMark);
+  await layer.locator('[part="marker-list-layer-label"]').click();
+  await expect
+    .poll(async () => (await mark(layerMark)).transform)
+    .not.toBe(layerClosed.transform);
+  const layerOpen = await mark(layerMark);
+
+  // POI の行の印: レイヤーの行と同じ形で見えていて、閉じている間は右向き
+  const item = layer.locator(
+    `[part="marker-list-poi"][data-poi-id$="${TEMPLATE_POI_ID}"]`
+  );
+  const itemMark = item.locator(".chevron");
+  await expect(itemMark).toHaveCount(1);
+  await expect(itemMark).toBeVisible();
+  const itemClosed = await mark(itemMark);
+  expect(itemClosed.visible).toBe(true);
+  expect(itemClosed.width).toBeGreaterThan(4);
+  expect(itemClosed.border).toBe("solid solid");
+  expect(itemClosed.transform).toBe(layerClosed.transform);
+  // 印は行の先頭（ピンの画像と名前の左）にある
+  expect(
+    await item.evaluate(el =>
+      el.firstElementChild?.classList.contains("chevron")
+    )
+  ).toBe(true);
+
+  // 本文を開くと下向き（レイヤーを開いたときと同じ向き）。閉じると右向きに戻る
+  await item.click();
+  await expect(item).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(async () => (await mark(itemMark)).transform)
+    .toBe(layerOpen.transform);
+  await item.click();
+  await expect(item).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(async () => (await mark(itemMark)).transform)
+    .toBe(itemClosed.transform);
 });

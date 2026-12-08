@@ -5,7 +5,6 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@maplat/core': github:code4history/MaplatCore#d9076a799c65d25bf587da51effeb712bcc42e37
   js-yaml: ^4.3.1
   fast-uri: ^3.1.9
   postcss: ^8.5.23
@@ -13,25 +12,28 @@ overrides:
   path-to-regexp: ~1.9.0
   undici: ^8.12.2
   serialize-javascript: ^7.1.3
-  eslint>minimatch: ^11.0.1
-  '@eslint/config-array>minimatch': ^11.0.1
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.1
-  filelist>minimatch: ^11.0.1
-  workbox-build>glob: ^14.0.2
+  eslint>minimatch: ^11.0.7
+  '@eslint/config-array>minimatch': ^11.0.7
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.7
+  filelist>minimatch: ^11.0.7
+  workbox-build>glob: ^14.0.6
+  eslint>cross-spawn: ^7.1.0
+  cross-env>cross-spawn: ^7.1.0
+  '@rollup/plugin-terser>terser': ^5.51.3
 
 importers:
 
   .:
     dependencies:
       '@c4h/quyuan':
-        specifier: ^1.1.1
-        version: 1.1.1
+        specifier: ^1.1.2
+        version: 1.1.2
       '@c4h/weiwudi':
-        specifier: ^1.1.1
-        version: 1.1.1(workbox-routing@7.4.1)
+        specifier: ^1.2.0
+        version: 1.2.0(workbox-routing@7.4.1)
       '@maplat/core':
-        specifier: github:code4history/MaplatCore#d9076a799c65d25bf587da51effeb712bcc42e37
-        version: https://codeload.github.com/code4history/MaplatCore/tar.gz/d9076a799c65d25bf587da51effeb712bcc42e37(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
+        specifier: ^1.3.0
+        version: 1.3.0(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)
       mapbox-gl:
         specifier: ^2.0.0 || ^3.0.0
         version: 3.32.0
@@ -113,13 +115,13 @@ importers:
         version: 8.71.1(eslint@10.12.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       vite:
         specifier: ^7.3.7
-        version: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+        version: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
       vite-plugin-dts:
         specifier: ^5.1.0
-        version: 5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+        version: 5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       vitest:
         specifier: ^5.0.4
-        version: 5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+        version: 5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       workbox-build:
         specifier: ^7.4.0
         version: 7.4.1(supports-color@10.2.2)
@@ -648,17 +650,17 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@c4h/quyuan@1.1.1':
-    resolution: {integrity: sha512-CwAzx5rQ6W819KHPXP31SDLZ2OkFcU+0KqOd7qN/jtAOIIaTf3NYrsV+kb95N4wqDTh6sve0n9dw3yuOZbkjIg==}
+  '@c4h/quyuan@1.1.2':
+    resolution: {integrity: sha512-2Jgg3rxUdtHUlJTJJzIEbrAjVzmH5dy7AMOdE7ufkBcKVTSeea1WoWiMCttZJPfR5W6uWL0bphhbx/QUUEAOFA==}
     engines: {node: '>=20.0.0', pnpm: '>=9.0.0'}
     peerDependencies:
-      '@c4h/chuci': ^1.0.2
+      '@c4h/chuci': ^1.0.3
     peerDependenciesMeta:
       '@c4h/chuci':
         optional: true
 
-  '@c4h/weiwudi@1.1.1':
-    resolution: {integrity: sha512-hgk0fpXUohUAmfLBXzAct5GsfNndQTsORGqbvM2Qa4S6NvasrGVZNa63SUhA7FldCwKjngflgVt5S6Un1B3OMg==}
+  '@c4h/weiwudi@1.2.0':
+    resolution: {integrity: sha512-uiXOnVuRVj4aqeTlpgyNqE9jXJ67KCLtMrvK0Qfve1xzvwSZeXSMTZuLcfOxec3+LUb0ZSWf9eXYZs/A9ijusQ==}
     engines: {node: '>=20.0.0', pnpm: '>=9.0.0'}
     peerDependencies:
       workbox-routing: ^7.4.0
@@ -932,8 +934,8 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@isaacs/nonrecursive-glob-match@1.0.3':
-    resolution: {integrity: sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==}
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -979,9 +981,8 @@ packages:
   '@mapbox/vector-tile@3.0.0':
     resolution: {integrity: sha512-Qf10S1uIHMk20ri/IVBnpS+esUEkVaR5Hftmz88jTInrpmWgPGJfPe3LVjjlE77trLx8tH6qjTG7uWH9hIq/0Q==}
 
-  '@maplat/core@https://codeload.github.com/code4history/MaplatCore/tar.gz/d9076a799c65d25bf587da51effeb712bcc42e37':
-    resolution: {gitHosted: true, integrity: sha512-NnM/rcZ6kPFi2Uvzxt0mOwsqlmn/XGsqDVovb7LybkYgcjhn12LvGQql6dX3EoBB42RcL9Sl/M9nkohZZSAqaw==, tarball: https://codeload.github.com/code4history/MaplatCore/tar.gz/d9076a799c65d25bf587da51effeb712bcc42e37}
-    version: 1.2.0
+  '@maplat/core@1.3.0':
+    resolution: {integrity: sha512-w8e1FSnQMJc3gtcyQsnv7fJguQJGGSf9aTp876vjSZPH0n/Mb2nmi1OxqEyDLj0aZZOxCQiOjI84O9qd4y1N9g==}
     engines: {pnpm: '>=9'}
     peerDependencies:
       mapbox-gl: ^2.0.0 || ^3.0.0
@@ -995,6 +996,10 @@ packages:
 
   '@maplat/transform@1.1.0':
     resolution: {integrity: sha512-oBfH0vSJQx+xsVUE/tFI42JCSrXMKjFcoKbbN4yG2Cv5M2gaOhQyzn9ZO8RZFcQ18Do0c7WWpFbx72R+IhWeZw==}
+    engines: {node: '>=20', pnpm: '>=9'}
+
+  '@maplat/transform@1.1.1':
+    resolution: {integrity: sha512-JGB9G/S571yoZcjpzUHZcrwR5z6Q4xvl0k8yhjB7SCz5VSYKMBf76Wwm0/KTYxyAuaLX9tSp4lI/pOULAbrLkQ==}
     engines: {node: '>=20', pnpm: '>=9'}
 
   '@maplibre/geojson-vt@6.1.2':
@@ -1975,8 +1980,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-random-string@2.0.0:
@@ -2308,8 +2313,8 @@ packages:
   glob-to-regexp@0.4.1:
     resolution: {integrity: sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw==}
 
-  glob@14.0.3:
-    resolution: {integrity: sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow==}
+  glob@14.0.7:
+    resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
     engines: {node: 18 || 20 || >=22}
 
   globals@17.13.0:
@@ -2629,9 +2634,9 @@ packages:
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
 
-  minimatch@11.0.3:
-    resolution: {integrity: sha512-iny/40PEGkNJQ5/Pv6z3nm6FbRAby32GeZRjCUJk2WnNDbgPSTcdI+DDvLqsgBdD4cD5sMtMheqPPnehCCa8Nw==}
-    engines: {node: 18 || 20 || >=22}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
@@ -3090,8 +3095,8 @@ packages:
     resolution: {integrity: sha512-G13vtMYPT/J8A4X2SjdtBTphZlrp1gKv6hZiOjw14RCWg6GbHuQBGtjlx75xLbYV/wEc0D7G5K4rxKP/cXk8Bw==}
     engines: {node: '>=10'}
 
-  terser@5.51.2:
-    resolution: {integrity: sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -4223,13 +4228,13 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@c4h/quyuan@1.1.1':
+  '@c4h/quyuan@1.1.2':
     dependencies:
       nunjucks: 3.2.4
     transitivePeerDependencies:
       - chokidar
 
-  '@c4h/weiwudi@1.1.1(workbox-routing@7.4.1)':
+  '@c4h/weiwudi@1.2.0(workbox-routing@7.4.1)':
     dependencies:
       workbox-routing: 7.4.1
 
@@ -4360,7 +4365,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.3
+      minimatch: 11.0.10
     transitivePeerDependencies:
       - supports-color
 
@@ -4401,7 +4406,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@isaacs/nonrecursive-glob-match@1.0.3': {}
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -4449,11 +4454,11 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.2
 
-  '@maplat/core@https://codeload.github.com/code4history/MaplatCore/tar.gz/d9076a799c65d25bf587da51effeb712bcc42e37(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
+  '@maplat/core@1.3.0(mapbox-gl@3.32.0)(maplibre-gl@6.9.0)(ol@10.11.0)(workbox-routing@7.4.1)':
     dependencies:
-      '@c4h/quyuan': 1.1.1
-      '@c4h/weiwudi': 1.1.1(workbox-routing@7.4.1)
-      '@maplat/transform': 1.1.0
+      '@c4h/quyuan': 1.1.2
+      '@c4h/weiwudi': 1.2.0(workbox-routing@7.4.1)
+      '@maplat/transform': 1.1.1
       '@turf/turf': 7.4.0
       dompurify: 3.4.17
       ol: 10.11.0
@@ -4469,6 +4474,11 @@ snapshots:
   '@maplat/transform@1.1.0':
     dependencies:
       '@turf/turf': 7.4.0
+
+  '@maplat/transform@1.1.1':
+    dependencies:
+      '@turf/turf': 7.4.0
+      '@types/geojson': 7946.0.16
 
   '@maplibre/geojson-vt@6.1.2':
     dependencies:
@@ -4590,7 +4600,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.4
       smob: 1.6.2
-      terser: 5.51.2
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.64.5
 
@@ -5919,7 +5929,7 @@ snapshots:
       '@typescript-eslint/types': 8.71.1
       '@typescript-eslint/visitor-keys': 8.71.1
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.3
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -5943,14 +5953,14 @@ snapshots:
       '@typescript-eslint/types': 8.71.1
       eslint-visitor-keys: 5.0.1
 
-  '@vitest/mocker@5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))':
+  '@vitest/mocker@5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.4
       estree-walker: 3.0.3
       magic-string: 1.4.3
     optionalDependencies:
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
 
   '@vitest/spy@5.0.4': {}
 
@@ -6176,9 +6186,9 @@ snapshots:
   cross-env@10.1.0:
     dependencies:
       '@epic-web/invariant': 1.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -6434,7 +6444,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@10.2.2)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -6450,7 +6460,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.3
+      minimatch: 11.0.10
       natural-compare: 1.4.0
       optionator: 0.9.4
     transitivePeerDependencies:
@@ -6506,7 +6516,7 @@ snapshots:
 
   filelist@1.0.6:
     dependencies:
-      minimatch: 11.0.3
+      minimatch: 11.0.10
 
   find-up@4.1.0:
     dependencies:
@@ -6617,9 +6627,9 @@ snapshots:
 
   glob-to-regexp@0.4.1: {}
 
-  glob@14.0.3:
+  glob@14.0.7:
     dependencies:
-      minimatch: 11.0.3
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -6941,9 +6951,9 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  minimatch@11.0.3:
+  minimatch@11.0.10:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.0.3
+      '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
   minimist@1.2.8: {}
@@ -7456,7 +7466,7 @@ snapshots:
       type-fest: 0.16.0
       unique-string: 2.0.0
 
-  terser@5.51.2:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
       acorn: 8.19.0
@@ -7587,7 +7597,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unplugin-dts@1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  unplugin-dts@1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
       '@rollup/pluginutils': 5.4.0(rollup@4.64.5)
       '@volar/typescript': 2.4.28
@@ -7602,7 +7612,7 @@ snapshots:
     optionalDependencies:
       esbuild: 0.28.2
       rollup: 4.64.5
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
     transitivePeerDependencies:
       - supports-color
 
@@ -7627,12 +7637,12 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  vite-plugin-dts@5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  vite-plugin-dts@5.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
-      unplugin-dts: 1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+      unplugin-dts: 1.1.2(esbuild@0.28.2)(rollup@4.64.5)(supports-color@10.2.2)(typescript@6.0.3)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
     optionalDependencies:
       rollup: 4.64.5
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
     transitivePeerDependencies:
       - '@rspack/core'
       - '@vue/language-core'
@@ -7642,7 +7652,7 @@ snapshots:
       - typescript
       - webpack
 
-  vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2):
+  vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -7654,12 +7664,12 @@ snapshots:
       '@types/node': 26.6.5
       fsevents: 2.3.3
       sass: 1.105.1
-      terser: 5.51.2
+      terser: 5.51.4
 
-  vitest@5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)):
+  vitest@5.0.4(@types/node@26.6.5)(jsdom@30.1.2)(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2))
+      '@vitest/mocker': 5.0.4(vite@7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -7670,7 +7680,7 @@ snapshots:
       tinybench: 6.2.2
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.2)
+      vite: 7.3.7(@types/node@26.6.5)(sass@1.105.1)(terser@5.51.4)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.5
@@ -7778,7 +7788,7 @@ snapshots:
       eta: 4.6.0
       fast-json-stable-stringify: 2.1.0
       fs-extra: 9.1.0
-      glob: 14.0.3
+      glob: 14.0.7
       pretty-bytes: 5.6.0
       rollup: 4.64.5
       source-map: 0.8.0

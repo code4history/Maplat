@@ -215,36 +215,33 @@ describe("ヘルプ（旧 maplat_control.ts の Maplat・ui_init.ts の modal_he
 });
 
 describe("スプラッシュ（旧 ui_init.ts の initSplash・設定ファイルの splash）", () => {
-  it("起動時に題名と読み込み中の文言を出し、200 ms で隠す（splash 無し）", async () => {
+  it("splash が無く、準備が 300 ms 以内に終われば出さない", async () => {
     vi.useFakeTimers();
     try {
       const ui = await mountUi();
       const splash = part(ui, "splash");
-      // jsdom は getBoundingClientRect が 0 でも、表示の入れ物は作る（画像が無いので中身は文言だけ）
-      expect(splash.hidden).toBe(false);
-      expect(part(ui, "splash-title").textContent).toBe("Test App");
-      expect(part(ui, "splash-loading").textContent).toBe("Loading app...");
-      expect(part(ui, "splash-image").hidden).toBe(true);
-      vi.advanceTimersByTime(199);
-      expect(splash.hidden).toBe(false);
-      vi.advanceTimersByTime(1);
+      expect(splash.hidden).toBe(true);
+      await vi.advanceTimersByTimeAsync(500);
       expect(splash.hidden).toBe(true);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("設定ファイルの splash を img/ の下の画像として出し、1000 ms で隠す", async () => {
+  it("設定ファイルの splash を img/ の下の画像として出し、load 後 1000 ms + フェード 150 ms で隠す", async () => {
     vi.useFakeTimers();
     try {
       const setting = { ...structuredClone(SETTING), splash: "splash.png" };
       const ui = await mountUi(undefined, setting as typeof SETTING);
       expect(part(ui, "splash").hidden).toBe(false);
+      expect(part(ui, "splash-image").hidden).toBe(true);
+      const img = part(ui, "splash-img") as HTMLImageElement;
+      expect(img.getAttribute("src")).toBe("img/splash.png");
+      img.dispatchEvent(new Event("load"));
       expect(part(ui, "splash-image").hidden).toBe(false);
-      expect(
-        (part(ui, "splash-img") as HTMLImageElement).getAttribute("src")
-      ).toBe("img/splash.png");
       vi.advanceTimersByTime(999);
+      expect(part(ui, "splash").hidden).toBe(false);
+      vi.advanceTimersByTime(1 + 149);
       expect(part(ui, "splash").hidden).toBe(false);
       vi.advanceTimersByTime(1);
       expect(part(ui, "splash").hidden).toBe(true);
@@ -275,12 +272,15 @@ describe("スプラッシュ（旧 ui_init.ts の initSplash・設定ファイ�
       // appdata-ready（core-ready の手前）で出る
       await vi.advanceTimersByTimeAsync(0);
       expect(splash.hidden).toBe(false);
+      (part(ui, "splash-img") as HTMLImageElement).dispatchEvent(
+        new Event("load")
+      );
       // 画像ありの 1000 ms を過ぎても、準備ができていなければ出たまま
       await vi.advanceTimersByTimeAsync(1100);
       expect(ready).toBe(false);
       expect(splash.hidden).toBe(false);
-      // 1500 ms で準備ができたら、その後に隠す
-      await vi.advanceTimersByTimeAsync(401);
+      // 1500 ms で準備ができたら、フェード（150 ms）の後に隠す
+      await vi.advanceTimersByTimeAsync(400 + 150);
       expect(ready).toBe(true);
       expect(splash.hidden).toBe(true);
     } finally {
