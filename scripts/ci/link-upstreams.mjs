@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -111,3 +111,8 @@ for (const entry of entries) {
 }
 const summary = process.env.GITHUB_STEP_SUMMARY;
 if (summary) writeFileSync(summary, `\n### CI upstream links\n\n${lines.join('\n')}\n`, { flag: 'a' });
+const githubEnv = process.env.GITHUB_ENV;
+if (githubEnv) {
+  const linkMap = Object.fromEntries([...records].map(([packageName, record]) => [packageName, record.repoDir]));
+  appendFileSync(githubEnv, `MAPLAT_CI_UPSTREAM_LINKS=${JSON.stringify(linkMap)}\n`);
+}
