@@ -44,7 +44,7 @@ for (const entry of entries) {
   const workspaceConfig = path.join(repoDir, 'ci/pnpm-workspace.ci.yaml');
   if (!existsSync(workspaceConfig)) throw new Error(`${entry.repository} has no ci/pnpm-workspace.ci.yaml`);
   cpSync(workspaceConfig, path.join(repoDir, 'pnpm-workspace.yaml'));
-  run('pnpm', ['install', '--frozen-lockfile'], repoDir);
+  run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], repoDir);
   records.set(entry.package, { ...entry, repoDir, sha, packageJson });
 }
 
@@ -90,6 +90,7 @@ function expandScript(repoDir, scriptName, stack = []) {
 for (const packageName of sorted) {
   const record = records.get(packageName);
   for (const dependency of dependenciesOf(record)) linkPackage(record.repoDir, dependency, records.get(dependency).repoDir);
+  run('pnpm', ['rebuild', '--pending'], record.repoDir);
   const trackedDist = spawnSync('git', ['ls-files', '--', 'dist'], { cwd: record.repoDir, encoding: 'utf8' }).stdout.trim();
   if (!trackedDist) {
     const script = expandScript(record.repoDir, 'build');
@@ -99,6 +100,7 @@ for (const packageName of sorted) {
 }
 
 for (const entry of entries) linkPackage(root, entry.package, records.get(entry.package).repoDir);
+run('pnpm', ['rebuild', '--pending'], root);
 for (const cache of ['node_modules/.vite', 'node_modules/.vitest-cache']) rmSync(path.join(root, cache), { recursive: true, force: true });
 
 const lines = ['| Package | Repository | Ref | SHA |', '|---|---|---|---|'];
