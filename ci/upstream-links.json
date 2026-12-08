@@ -8,5 +8,13 @@
     "package": "@maplat/core",
     "repository": "code4history/MaplatCore",
     "ref": "master"
+  },
+  {
+    "package": "@c4h/quyuan",
+    "source": "npm"
+  },
+  {
+    "package": "@c4h/weiwudi",
+    "source": "npm"
   }
 ]

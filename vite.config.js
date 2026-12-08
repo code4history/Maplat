@@ -43,7 +43,9 @@ export default defineConfig(({ command }) => ({
     // Demo build: use '/Maplat/' for GitHub Pages
     base: command === 'serve' ? '/' : (isPackageBuild ? '/' : '/Maplat/'),
     define: VERSION_DEFINE,
-    resolve: {},
+    // CI で上流（@maplat/core）を clone への symlink につなぐと、上流の clone の node_modules にある ol が
+    // 別の実体として解決され、ol の instanceof・登録表が 2 つに割れる。MaplatEditor と同じく ol を 1 つにそろえる
+    resolve: { dedupe: ['ol'] },
     plugins: [
         {
             name: 'copy-locales',
