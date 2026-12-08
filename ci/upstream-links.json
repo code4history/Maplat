@@ -1,0 +1,12 @@
+[
+  {
+    "package": "@maplat/transform",
+    "repository": "code4history/MaplatTransform",
+    "ref": "master"
+  },
+  {
+    "package": "@maplat/core",
+    "repository": "code4history/MaplatCore",
+    "ref": "master"
+  }
+]

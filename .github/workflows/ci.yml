@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Link upstream master packages
+        run: node scripts/ci/link-upstreams.mjs
+
       - name: Check UI glossary
         env:
           # 用語集の関門 1・2 の比較元（PR は base、長く使うブランチ（master と release/*）への push は直前の commit）。
@@ -111,6 +114,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Link upstream master packages
+        run: node scripts/ci/link-upstreams.mjs
+
       - name: Install Playwright browsers
         run: pnpm exec playwright install chromium --with-deps
 
@@ -164,6 +170,9 @@ jobs:
         run: cp ci/pnpm-workspace.ci.yaml pnpm-workspace.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Link upstream master packages
+        run: node scripts/ci/link-upstreams.mjs
       - name: Build demo
         run: pnpm build:demo
       - name: Deploy demo to gh-pages
