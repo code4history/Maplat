@@ -56,7 +56,7 @@ function linkPackage(parentDir, packageName, targetDir) {
 
 function dependenciesOf(record) {
   const deps = new Set();
-  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     for (const name of Object.keys(record.packageJson[field] || {})) if (records.has(name)) deps.add(name);
   }
   return deps;
