@@ -237,7 +237,7 @@ CI=1 PLAYWRIGHT_SKIP_BROWSER_GC=1 node_modules/.bin/playwright test e2e/abc-maps
 > `package.json` の `engines` フィールドから自動抽出（特定のリリースに紐づく値）。
 
 - Node.js: v20 or v22（GitHub Actions で検証済みの LTS）
-- pnpm: `>=9.0.0`（必須・`package.json` が pnpm を強制）
+- pnpm: 12 系（必須・`package.json` が pnpm を強制。CI も 12 系に固定している）
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies

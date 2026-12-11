@@ -126,12 +126,32 @@ function expandScript(repoDir, scriptName, stack = []) {
   return script;
 }
 
+// --ignore-scripts で保留した依存の build（esbuild など）を、link より先に流す。
+// pnpm 12 の rebuild は node_modules の symlink を lock どおりに張り直すので、後に流すと差し替えた link が
+// npm の版へ戻る（名前を指定した rebuild でも同じ。pnpm 11 では戻さない。12.23.0 で実測）。
+// 一方で rebuild は自身の prepare（MaplatTin の build）も流し、link の前だと npm の版に対して build して落ちる。
+// build はこの後で必ず明示して流すので、rebuild の間だけ自身の prepare を外す（上流の clone にも下流の根にも使う）
+function rebuildPendingDependencies(repoDir) {
+  const packageJsonPath = path.join(repoDir, 'package.json');
+  const original = readFileSync(packageJsonPath, 'utf8');
+  const pkg = JSON.parse(original);
+  if (pkg.scripts?.prepare !== undefined) {
+    delete pkg.scripts.prepare;
+    writeFileSync(packageJsonPath, `${JSON.stringify(pkg, null, 2)}\n`);
+  }
+  try {
+    run('pnpm', ['rebuild', '--pending'], repoDir);
+  } finally {
+    writeFileSync(packageJsonPath, original);
+  }
+}
+
 // dist が Git 管理下の上流（Transform・Core・Tin・Atlas）も必ず build する。追跡している dist は
 // src だけの commit で古くなりうるため、そのまま使うと古い dist を黙って試すことになる
 for (const packageName of sorted) {
   const record = records.get(packageName);
+  rebuildPendingDependencies(record.repoDir);
   for (const dependency of dependenciesOf(record)) linkPackage(record.repoDir, dependency, records.get(dependency).repoDir);
-  run('pnpm', ['rebuild', '--pending'], record.repoDir);
   const script = expandScript(record.repoDir, 'build');
   const env = { ...process.env, PATH: `${path.join(record.repoDir, 'node_modules/.bin')}${path.delimiter}${process.env.PATH || ''}` };
   run('bash', ['-e', '-c', script], record.repoDir, env);
@@ -141,8 +161,12 @@ for (const packageName of sorted) {
     : 'built';
 }
 
+// 下流の rebuild も link より先に流す（理由は rebuildPendingDependencies の注記）。下流自身の prepare も同じく外す。
+// MaplatTin の prepare（= build）は未公開の上流 API を型検査で使うので、link の前だと npm の版に対して落ちる
+// （下流の build は CI の workflow が link の後で明示して流す）。ほかの install 系の script（MaplatEditor の
+// postinstall は Electron の取得だけ）は上流に依らないので、そのまま流す
+rebuildPendingDependencies(root);
 for (const entry of linked) linkPackage(root, entry.package, records.get(entry.package).repoDir);
-run('pnpm', ['rebuild', '--pending'], root);
 for (const cache of ['node_modules/.vite', 'node_modules/.vitest-cache']) rmSync(path.join(root, cache), { recursive: true, force: true });
 
 // 記録する SHA が、build して link した clone と一致することを確かめる

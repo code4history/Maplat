@@ -28,7 +28,7 @@ link する上流の repo は、次を満たす必要があります。満たさ
 
 - **dist を Git で追跡している上流（Transform・Core・Tin・Atlas）も、必ず clone で build します。** 追跡している dist は src だけの commit で古くなりうるので、そのままは使いません。
 - build は上流の上流から順に行います（例: Transform → Core → Tin → …）。Core の dist は Transform を同梱するので、先に build した Transform の clone を Core の clone へ link してから Core を build します。こうして、下流が実行時に使う Transform が、記録した Transform の SHA と一致します。
-- 上流の clone は install 時の lifecycle script を保留し、依存の symlink を張った後に `pnpm rebuild --pending` で回します。下流で install の script を止めている場合（MaplatTin は `--ignore-scripts`。prepare = build が未公開の上流 API を型検査で使うため）も、link の script が最後に下流の根で `pnpm rebuild --pending` を回します。宣言が空でも回します。
+- 上流の clone は install 時の lifecycle script を保留し、依存の symlink を張る**前に** `pnpm rebuild --pending` で回します。pnpm 12 の `pnpm rebuild` は（`--pending` でも名前指定でも）node_modules の symlink を lock どおりに張り直すので、link の後に回すと差し替えた link が npm の版へ戻るためです。rebuild は上流自身の `prepare` も流し、link の前だと npm の版に対して build して落ちるので、rebuild の間だけ上流の package.json から `prepare` を外して戻します（build はこの後で必ず明示して流します）。下流で install の script を止めている場合（MaplatTin は `--ignore-scripts`。prepare = build が未公開の上流 API を型検査で使うため）も、link の script が下流の根で link より先に `pnpm rebuild --pending` を回します。宣言が空でも回します。
 - 最後に、各 clone の HEAD が clone した時の SHA のままであること、下流と上流の clone の symlink が宣言どおりの clone を指すことを確かめます。
 - 結果は Actions のログと Step summary の表（Package・Source・SHA・Build）に出ます。追跡している dist が commit と違っていた件数も Build の欄に出ます（0 でないなら、上流の master の dist が src に追いついていません）。
 
