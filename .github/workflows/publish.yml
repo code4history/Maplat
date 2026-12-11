@@ -33,7 +33,7 @@ env:
   CI_WORKFLOW_FILE: ci.yml
   RELEASE_CHECK: pnpm run typecheck && pnpm exec vitest run && pnpm run build
   # ---- 共通 ----
-  PNPM_VERSION: 11.27.0
+  PNPM_VERSION: 12.23.0
   NODE_VERSION: '24'
 
 jobs:
