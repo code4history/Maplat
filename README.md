@@ -249,7 +249,7 @@ Without `CI=1`, Playwright opens a visible browser window in an environment that
 > Derived from the `engines` field in `package.json` (release-dependent).
 
 - Node.js: v20 or v22 (LTS tested via GitHub Actions)
-- pnpm: `>=9.0.0` (required; `package.json` enforces pnpm)
+- pnpm: 12.x (required; `package.json` enforces pnpm, and CI is pinned to 12.x)
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
