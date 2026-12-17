@@ -46,6 +46,10 @@ link する上流の repo は、次を満たす必要があります。満たさ
 - **MaplatEditor の `build.yml`（Build and Release）は署名の秘密を持つので link を入れません。そのため、上流の未公開 API を使う変更が master に入ると、`build.yml` は RC（上流の npm 公開と依存の引き上げ）まで赤のままです。** これは想定どおりで、試験の合否は `test.yml` で見ます。
 - npm への公開の workflow は、npm の版の依存で build します（公開物に clone の中身が混ざらないようにするため）。
 
+## 手元の試験と link の関係
+
+- **e2e の一部は、link した上流 master（未公開）の形に合わせてある。** たとえば 2027-01 トレインでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ている。**upstream をつながない手元（`pnpm install` だけで npm の Quyuan 1.x のまま）では、これらの e2e は赤になる。** 手元で流すときは、CI と同じく `pnpm install --frozen-lockfile` の後に `node scripts/ci/link-upstreams.mjs` を通す（`RUNNER_TEMP` を付けると clone の置き場所を変えられる）。RC で依存を引き上げれば、link なしでも緑に戻る。
+
 ## 戻し方
 
 - **上流ごとに 1 行ずつ外せます。** その上流の npm の版が公開され、`package.json` と lock をその版へ引き上げたら、その上流の行を消します。ただし、まだ link している別の上流がその上流に依存している場合（例: Core を link したまま Transform を外す）は、行を消す代わりに `{ "package": "@maplat/transform", "source": "npm" }` に書き換えます。
