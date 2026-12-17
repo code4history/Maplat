@@ -566,7 +566,7 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
       () =>
         swiper.evaluate(
           (el: any) =>
-            el.shadowRoot?.querySelectorAll(".swiper-slide img.viewer")
+            el.shadowRoot?.querySelectorAll(".cc-slide img.viewer")
               .length ?? 0
         ),
       { timeout: 20_000 }
@@ -580,14 +580,20 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
     "qy-swiper"
   );
   // 中央の画像を押すと Quyuan のビューア（qy-viewer。文書の body に置かれる）が吹き出しの上に開く
-  await swiper.locator(".swiper-slide-active img.viewer").click();
-  const viewerImage = page.locator("qy-viewer cc-viewer cc-viewer-image");
-  await expect(viewerImage.locator(".backdrop")).toBeVisible({
+  await swiper.locator('.cc-slide img.viewer[tabindex="0"]').click();
+  const viewer = page.locator("qy-viewer qy-viewer-inner");
+  await expect(viewer.locator(".backdrop")).toBeVisible({
     timeout: 15_000
   });
+  // 枠が開いただけでなく、画像の表示部品ができ、誤りの表示が出ていないこと
+  await expect(viewer.locator(".renderer-host > *").first()).toBeAttached({
+    timeout: 15_000
+  });
+  await expect(viewer.locator(".spinner")).toBeHidden({ timeout: 15_000 });
+  await expect(viewer.locator(".viewer-error")).toBeHidden();
   await shot(page, "9-media-viewer", testInfo);
-  await viewerImage.locator(".nav-close").click();
-  await expect(viewerImage.locator(".backdrop")).toBeHidden({
+  await viewer.locator(".nav-close").click();
+  await expect(viewer.locator(".backdrop")).toBeHidden({
     timeout: 10_000
   });
   await expect(poiModal).toBeVisible();
@@ -730,7 +736,7 @@ test("POI のテンプレートが書いた qy-swiper: 最初に開いても描�
       () =>
         tplSwiper.evaluate(
           (el: any) =>
-            el.shadowRoot?.querySelectorAll(".swiper-slide img.viewer")
+            el.shadowRoot?.querySelectorAll(".cc-slide img.viewer")
               .length ?? 0
         ),
       { timeout: 20_000 }
@@ -742,14 +748,20 @@ test("POI のテンプレートが書いた qy-swiper: 最初に開いても描�
   await page.waitForTimeout(1000);
   await shot(page, "12-poi-template-swiper", testInfo);
   // 画像を押すとビューア（qy-viewer。文書の body）が開く
-  await tplSwiper.locator(".swiper-slide-active img.viewer").click();
-  const viewerImage = page.locator("qy-viewer cc-viewer cc-viewer-image");
-  await expect(viewerImage.locator(".backdrop")).toBeVisible({
+  await tplSwiper.locator('.cc-slide img.viewer[tabindex="0"]').click();
+  const viewer = page.locator("qy-viewer qy-viewer-inner");
+  await expect(viewer.locator(".backdrop")).toBeVisible({
     timeout: 15_000
   });
+  // 枠が開いただけでなく、画像の表示部品ができ、誤りの表示が出ていないこと
+  await expect(viewer.locator(".renderer-host > *").first()).toBeAttached({
+    timeout: 15_000
+  });
+  await expect(viewer.locator(".spinner")).toBeHidden({ timeout: 15_000 });
+  await expect(viewer.locator(".viewer-error")).toBeHidden();
   await shot(page, "13-poi-template-viewer", testInfo);
-  await viewerImage.locator(".nav-close").click();
-  await expect(viewerImage.locator(".backdrop")).toBeHidden({
+  await viewer.locator(".nav-close").click();
+  await expect(viewer.locator(".backdrop")).toBeHidden({
     timeout: 10_000
   });
   await ui.locator('[part="poi-close"]').click();

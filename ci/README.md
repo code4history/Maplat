@@ -46,6 +46,16 @@ link する上流の repo は、次を満たす必要があります。満たさ
 - **MaplatEditor の `build.yml`（Build and Release）は署名の秘密を持つので link を入れません。そのため、上流の未公開 API を使う変更が master に入ると、`build.yml` は RC（上流の npm 公開と依存の引き上げ）まで赤のままです。** これは想定どおりで、試験の合否は `test.yml` で見ます。
 - npm への公開の workflow は、npm の版の依存で build します（公開物に clone の中身が混ざらないようにするため）。
 
+## 手元の試験と link の関係
+
+- **e2e の一部は、link した上流 master（未公開）の形に合わせてあります。** たとえば 2027-01 トレインでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ています（この例は RC で依存を引き上げたら消します）。**upstream をつながない手元（npm の Quyuan 1.x のまま）では、これらの e2e は赤になります。**
+- **NayutaProducts の outer workspace では `link-upstreams.mjs` を打たないでください。** script は root で `pnpm rebuild --pending` を回し、`node_modules/@maplat/*`・`@c4h/*` を一時 clone への symlink に差し替えるので、outer の兄弟の link が壊れます。outer では、兄弟の Quyuan・Chuci が 2.0 の checkout なら、link なしでそのまま緑になります。
+- **CI と同じ形で流すのは、outer の外の単独 clone でだけ**にします。手順は CI と同じです。
+  1. `cp ci/pnpm-workspace.ci.yaml pnpm-workspace.yaml`
+  2. `pnpm install --frozen-lockfile`
+  3. `node scripts/ci/link-upstreams.mjs`（`RUNNER_TEMP` を付けると clone の置き場所を変えられます）
+- RC で依存を引き上げれば、link なしでも緑に戻ります。
+
 ## 戻し方
 
 - **上流ごとに 1 行ずつ外せます。** その上流の npm の版が公開され、`package.json` と lock をその版へ引き上げたら、その上流の行を消します。ただし、まだ link している別の上流がその上流に依存している場合（例: Core を link したまま Transform を外す）は、行を消す代わりに `{ "package": "@maplat/transform", "source": "npm" }` に書き換えます。

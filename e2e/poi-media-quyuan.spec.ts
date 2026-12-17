@@ -92,7 +92,7 @@ async function expectViewerOpens(
       () =>
         swiper.evaluate(
           (el: any) =>
-            el.shadowRoot?.querySelectorAll(".swiper-slide img.viewer")
+            el.shadowRoot?.querySelectorAll(".cc-slide img.viewer")
               .length ?? 0
         ),
       { timeout: 20_000 }
@@ -100,13 +100,19 @@ async function expectViewerOpens(
     .toBeGreaterThanOrEqual(3);
   const box = await swiper.boundingBox();
   expect(box!.height).toBeGreaterThan(200);
-  await swiper.locator(".swiper-slide-active img.viewer").click();
-  const viewerImage = page.locator("qy-viewer cc-viewer cc-viewer-image");
-  await expect(viewerImage.locator(".backdrop")).toBeVisible({
+  await swiper.locator('.cc-slide img.viewer[tabindex="0"]').click();
+  const viewer = page.locator("qy-viewer qy-viewer-inner");
+  await expect(viewer.locator(".backdrop")).toBeVisible({
     timeout: 15_000
   });
-  await viewerImage.locator(".nav-close").click();
-  await expect(viewerImage.locator(".backdrop")).toBeHidden({
+  // 枠が開いただけでなく、画像の表示部品ができ、誤りの表示が出ていないこと
+  await expect(viewer.locator(".renderer-host > *").first()).toBeAttached({
+    timeout: 15_000
+  });
+  await expect(viewer.locator(".spinner")).toBeHidden({ timeout: 15_000 });
+  await expect(viewer.locator(".viewer-error")).toBeHidden();
+  await viewer.locator(".nav-close").click();
+  await expect(viewer.locator(".backdrop")).toBeHidden({
     timeout: 10_000
   });
 }

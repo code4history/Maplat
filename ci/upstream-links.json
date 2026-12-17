@@ -10,8 +10,14 @@
     "ref": "master"
   },
   {
+    "package": "@c4h/chuci",
+    "repository": "code4history/Chuci",
+    "ref": "master"
+  },
+  {
     "package": "@c4h/quyuan",
-    "source": "npm"
+    "repository": "code4history/Quyuan",
+    "ref": "master"
   },
   {
     "package": "@c4h/weiwudi",
