@@ -55,6 +55,7 @@ for (const tag of ['cc-swiper', 'qy-swiper'] as const) {
     await page.waitForTimeout(500);
     const buttons = await page.evaluate(t => {
       const root = (document.querySelector(`#cc-arrow-probe ${t}`) as any).shadowRoot as ShadowRoot;
+      const navCount = root.querySelectorAll('.nav').length;
       return ['#previous', '#next'].map(sel => {
         const b = root.querySelector(sel) as HTMLElement;
         const before = getComputedStyle(b, '::before');
@@ -62,7 +63,9 @@ for (const tag of ['cc-swiper', 'qy-swiper'] as const) {
         const rect = b.getBoundingClientRect();
         return {
           sel,
+          navCount,
           isNav: b.classList.contains('nav'),
+          backgroundImage: getComputedStyle(b).backgroundImage,
           childElements: b.childElementCount,
           text: (b.textContent ?? '').trim(),
           beforeContent: before.content,
@@ -79,6 +82,9 @@ for (const tag of ['cc-swiper', 'qy-swiper'] as const) {
     console.log(`[chuci-arrow ${tag}] ${JSON.stringify(buttons)}`);
     for (const b of buttons) {
       expect.soft(b.isNav, `${b.sel} は .nav`).toBe(true);
+      // 前後のボタンは 2 つだけで、ボタン自身に背景の絵を持たない（矢印を 2 重に描かない）
+      expect.soft(b.navCount, '.nav の数').toBe(2);
+      expect.soft(b.backgroundImage, `${b.sel} の背景の絵`).toBe('none');
       // ボタンの中に別の描画（Swiper の SVG のような子要素・文字・::before）が無い
       expect.soft(b.childElements, `${b.sel} の子要素`).toBe(0);
       expect.soft(b.text, `${b.sel} の文字`).toBe('');

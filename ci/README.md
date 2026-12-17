@@ -48,7 +48,13 @@ link する上流の repo は、次を満たす必要があります。満たさ
 
 ## 手元の試験と link の関係
 
-- **e2e の一部は、link した上流 master（未公開）の形に合わせてある。** たとえば 2027-01 トレインでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ている。**upstream をつながない手元（`pnpm install` だけで npm の Quyuan 1.x のまま）では、これらの e2e は赤になる。** 手元で流すときは、CI と同じく `pnpm install --frozen-lockfile` の後に `node scripts/ci/link-upstreams.mjs` を通す（`RUNNER_TEMP` を付けると clone の置き場所を変えられる）。RC で依存を引き上げれば、link なしでも緑に戻る。
+- **e2e の一部は、link した上流 master（未公開）の形に合わせてあります。** たとえば 2027-01 トレインでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ています（この例は RC で依存を引き上げたら消します）。**upstream をつながない手元（npm の Quyuan 1.x のまま）では、これらの e2e は赤になります。**
+- **NayutaProducts の outer workspace では `link-upstreams.mjs` を打たないでください。** script は root で `pnpm rebuild --pending` を回し、`node_modules/@maplat/*`・`@c4h/*` を一時 clone への symlink に差し替えるので、outer の兄弟の link が壊れます。outer では、兄弟の Quyuan・Chuci が 2.0 の checkout なら、link なしでそのまま緑になります。
+- **CI と同じ形で流すのは、outer の外の単独 clone でだけ**にします。手順は CI と同じです。
+  1. `cp ci/pnpm-workspace.ci.yaml pnpm-workspace.yaml`
+  2. `pnpm install --frozen-lockfile`
+  3. `node scripts/ci/link-upstreams.mjs`（`RUNNER_TEMP` を付けると clone の置き場所を変えられます）
+- RC で依存を引き上げれば、link なしでも緑に戻ります。
 
 ## 戻し方
 

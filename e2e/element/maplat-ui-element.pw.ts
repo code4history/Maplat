@@ -585,6 +585,12 @@ test("POI まわり: マーカー一覧・重なった POI の選択メニュー
   await expect(viewer.locator(".backdrop")).toBeVisible({
     timeout: 15_000
   });
+  // 枠が開いただけでなく、画像の表示部品ができ、誤りの表示が出ていないこと
+  await expect(viewer.locator(".renderer-host > *").first()).toBeAttached({
+    timeout: 15_000
+  });
+  await expect(viewer.locator(".spinner")).toBeHidden({ timeout: 15_000 });
+  await expect(viewer.locator(".viewer-error")).toBeHidden();
   await shot(page, "9-media-viewer", testInfo);
   await viewer.locator(".nav-close").click();
   await expect(viewer.locator(".backdrop")).toBeHidden({
@@ -747,6 +753,12 @@ test("POI のテンプレートが書いた qy-swiper: 最初に開いても描�
   await expect(viewer.locator(".backdrop")).toBeVisible({
     timeout: 15_000
   });
+  // 枠が開いただけでなく、画像の表示部品ができ、誤りの表示が出ていないこと
+  await expect(viewer.locator(".renderer-host > *").first()).toBeAttached({
+    timeout: 15_000
+  });
+  await expect(viewer.locator(".spinner")).toBeHidden({ timeout: 15_000 });
+  await expect(viewer.locator(".viewer-error")).toBeHidden();
   await shot(page, "13-poi-template-viewer", testInfo);
   await viewer.locator(".nav-close").click();
   await expect(viewer.locator(".backdrop")).toBeHidden({
