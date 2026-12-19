@@ -1185,6 +1185,16 @@ export class MaplatUiElement extends BaseElement {
 
   /** POI の吹き出しを id で開く（旧 handleMarkerActionById）。地図の準備前・見つからないときは何もしない。 */
   openMarker(id: string): void {
+    this.#openMarkerById(id, false);
+  }
+
+  /**
+   * POI を id で開く。`fromStateUrl` が真（状態 URL の `om:` から開く）なら、`directgo` を持つ POI は
+   * 遷移させずに何もしない（SR-DEC26-B2-6）。URL を開いただけで、利用者が押していない遷移を起こさないため。
+   * 要素自身は `directgo` の POI を `om:` に書かない（`#openPoi` は遷移して吹き出しを開かない）ので、
+   * 要素が書いた URL の復元はこれで変わらない。
+   */
+  #openMarkerById(id: string, fromStateUrl: boolean): void {
     const app = this.#app;
     if (!app || !this.#appReady) return;
     let datum: MaplatPoi | undefined;
@@ -1193,7 +1203,9 @@ export class MaplatUiElement extends BaseElement {
     } catch {
       datum = undefined;
     }
-    if (datum) this.#openPoi(datum);
+    if (!datum) return;
+    if (fromStateUrl && datum.directgo) return;
+    this.#openPoi(datum);
   }
 
   /**
@@ -2426,6 +2438,8 @@ export class MaplatUiElement extends BaseElement {
     let showBorder = this.#showBorder;
     let hideMarker = this.#hideMarker;
     let opened: string | undefined;
+    // 開く POI が状態 URL（`om:`）から来たか（真なら directgo の POI は遷移させない）
+    let openedFromUrl = false;
     if (!this.#startupStateApplied) {
       this.#startupStateApplied = true;
       const given = (this.#urlRestore ?? this.#props.get("restore")) as
@@ -2433,8 +2447,10 @@ export class MaplatUiElement extends BaseElement {
       if (given && typeof given === "object") {
         showBorder = !!given.showBorder;
         hideMarker = !!given.hideMarker;
-        if (typeof given.openedMarker === "string" && given.openedMarker)
+        if (typeof given.openedMarker === "string" && given.openedMarker) {
           opened = given.openedMarker;
+          openedFromUrl = given === this.#urlRestore;
+        }
       } else if (app.restoreSession === true) {
         const saved = this.#readInitialRestore(app);
         showBorder = !!parseInt(String(saved.showBorder ?? "0"), 10);
@@ -2449,7 +2465,7 @@ export class MaplatUiElement extends BaseElement {
       this.setShowBorder(showBorder);
       // 隠すとき・隠れていたのを戻すときだけ呼ぶ（新しく繋いだ子は既定でマーカーを表示している）
       if (hideMarker || this.#hideMarker) this.setHideMarker(hideMarker);
-      if (opened) this.openMarker(opened);
+      if (opened) this.#openMarkerById(opened, openedFromUrl);
       this.#updateUrl();
     };
     const late = this.#urlRestore;

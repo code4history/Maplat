@@ -107,11 +107,20 @@ export function parseStateHash(hash: string): Restore | null {
   return restore.mapID ? restore : null;
 }
 
-/** 状態を URL の "#!" の後ろの文字列にする（旧 updateUrl と同じ並び・同じ省略の規則）。 */
+/**
+ * ID を区切りの 1 つとして書く（SR-DEC26-B2-6）。ID に区切りの `/`・`?`・`#`・`%` などがあっても、読み直すと
+ * 同じ ID になるように `encodeURIComponent` で書く（読む側の `decodePart` が解く。旧 UI の読み手も % を解いてから
+ * 読むので、書いた URL は旧 UI でも読める）。英数字・`_`・`-`・`.` だけの ID は書き方が変わらない。
+ */
+function encodePart(text: string): string {
+  return encodeURIComponent(text);
+}
+
+/** 状態を URL の "#!" の後ろの文字列にする（旧 updateUrl と同じ並び・同じ省略の規則）。ID は `encodePart` で書く。 */
 export function buildStatePath(v: StateUrlValues): string {
-  let path = `s:${v.mapID}`;
+  let path = `s:${encodePart(v.mapID)}`;
   if (v.backgroundID && v.backgroundID !== v.mapID)
-    path += `/b:${v.backgroundID}`;
+    path += `/b:${encodePart(v.backgroundID)}`;
   if (typeof v.transparency === "number" && v.transparency > 0)
     path += `/t:${v.transparency}`;
   if (typeof v.x === "number" && typeof v.y === "number") {
@@ -123,7 +132,9 @@ export function buildStatePath(v: StateUrlValues): string {
     path += `/r:${v.rotation}`;
   if (v.showBorder) path += `/sb:1`;
   if (v.hideMarker) path += `/hm:1`;
-  if (v.hideLayer) path += `/hl:${v.hideLayer}`;
-  if (v.openedMarker) path += `/om:${v.openedMarker}`;
+  // 隠した層は「,」でつないだ層の ID の並び（層 A の hideLayer）。区切りの「,」は残し、ID だけを書き直す
+  if (v.hideLayer)
+    path += `/hl:${v.hideLayer.split(",").map(encodePart).join(",")}`;
+  if (v.openedMarker) path += `/om:${encodePart(v.openedMarker)}`;
   return path;
 }
