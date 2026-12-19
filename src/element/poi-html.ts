@@ -34,8 +34,11 @@ export function buildPoiHtml(html: string, noScroll: boolean): HTMLElement {
 }
 
 /**
- * POI の url の iframe に付ける sandbox（SR-DEC26-B2-3）。埋め込んだページが**最上位の文書を遷移させる**
- * 権限だけを外す（`allow-top-navigation*` を入れない）。表示・スクリプト・フォーム・別タブは今までどおり。
+ * POI の url の iframe に付ける sandbox（SR-DEC26-B2-3）。主な狙いは、埋め込んだページに**最上位の文書を遷移させる**
+ * 権限を与えないこと（`allow-top-navigation*` を入れない）。表示・スクリプト・フォーム・別タブは動く。
+ * 旗を入れていないので枠の中で止まるもの: `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` の
+ * ダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示（Chrome 系は
+ * sandbox の iframe の中で PDF を出さず、旗では直せない。PDF は POI の `directgo`（`blank`）で新しいタブに開く）。
  *   - `allow-same-origin`: 外すと埋め込み先が自分の Cookie・storage を使えず、地図・動画の埋め込みが崩れる
  *   - `allow-popups-to-escape-sandbox`: 外すと埋め込みの中のリンクから開いた別タブまで sandbox を引き継ぎ、
  *     開いた先のページが表示できなかった（OpenStreetMap の埋め込みで実測）
@@ -46,8 +49,9 @@ export const POI_IFRAME_SANDBOX =
   "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
 
 /**
- * POI の url の iframe の referrerPolicy（SR-DEC26-B2-3）。埋め込み先に渡すのはアプリの**オリジンだけ**にする
- * （パス・クエリは渡さない）。ページが referrer の方針を緩めていても、この iframe はこれで固定する。
+ * POI の url の iframe の referrerPolicy（SR-DEC26-B2-3）。別オリジンの埋め込み先にはアプリの**オリジンだけ**を送る
+ * （同じオリジンへは全 URL、https から http へは送らない）。ページが referrer の方針を緩めていても、この iframe は
+ * これで固定する。
  * `no-referrer` にしないのは、YouTube の埋め込みが Referer の無い要求を「動画プレーヤーの設定エラー」で
  * 断ったため（実測）。
  */

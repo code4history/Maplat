@@ -40,15 +40,28 @@ describe("Pages に出る public/ の HTML", () => {
       return /\.html?$/i.test(entry.name) ? [path] : [];
     });
 
-  it("第三者の script・stylesheet を integrity なしで読む HTML が無い", () => {
-    const offenders = htmlFiles(root).flatMap(file => {
+  const thirdPartyTags = () =>
+    htmlFiles(root).flatMap(file => {
       const html = readFileSync(file, "utf8");
       return [...html.matchAll(TAG)]
         .map(match => match[0])
         .filter(tag => EXTERNAL.test(tag) && !PRECONNECT.test(tag))
-        .filter(tag => !INTEGRITY.test(tag))
-        .map(tag => `${relative(root, file)}: ${tag}`);
+        .map(tag => ({ file: relative(root, file), tag }));
     });
-    expect(offenders).toEqual([]);
+
+  it("第三者の script・stylesheet を integrity なしで読む HTML が無い", () => {
+    expect(
+      thirdPartyTags()
+        .filter(({ tag }) => !INTEGRITY.test(tag))
+        .map(({ file, tag }) => `${file}: ${tag}`)
+    ).toEqual([]);
+  });
+
+  it('第三者の script・stylesheet を crossorigin="anonymous" なしで読む HTML が無い', () => {
+    expect(
+      thirdPartyTags()
+        .filter(({ tag }) => !CROSSORIGIN.test(tag))
+        .map(({ file, tag }) => `${file}: ${tag}`)
+    ).toEqual([]);
   });
 });
