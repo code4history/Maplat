@@ -1,8 +1,8 @@
 // デモのページが読み込む第三者の配布物（CDN の script・stylesheet）は、中身の差し替えを
 // ブラウザが検出できるように integrity と crossorigin を持つこと。
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "fs";
-import { resolve } from "path";
+import { readFileSync, readdirSync } from "fs";
+import { join, relative, resolve } from "path";
 
 const TAG = /<(script|link)\b[^>]*>/g;
 const EXTERNAL = /\b(?:src|href)=["'](?:https?:)?\/\//;
@@ -26,5 +26,29 @@ describe("index.html の第三者の配布物", () => {
 
   it('すべてが crossorigin="anonymous" を持つ', () => {
     expect(thirdParty.filter(tag => !CROSSORIGIN.test(tag))).toEqual([]);
+  });
+});
+
+// SR-DEC26-B2-7: デモの build は public/ をそのまま写すので、public/ の HTML も Pages に出る。
+// index.html と同じ規則（第三者の配布物は integrity を持つ）を、Pages に出る HTML すべてに当てる。
+describe("Pages に出る public/ の HTML", () => {
+  const root = resolve(__dirname, "../public");
+  const htmlFiles = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return htmlFiles(path);
+      return /\.html?$/i.test(entry.name) ? [path] : [];
+    });
+
+  it("第三者の script・stylesheet を integrity なしで読む HTML が無い", () => {
+    const offenders = htmlFiles(root).flatMap(file => {
+      const html = readFileSync(file, "utf8");
+      return [...html.matchAll(TAG)]
+        .map(match => match[0])
+        .filter(tag => EXTERNAL.test(tag) && !PRECONNECT.test(tag))
+        .filter(tag => !INTEGRITY.test(tag))
+        .map(tag => `${relative(root, file)}: ${tag}`);
+    });
+    expect(offenders).toEqual([]);
   });
 });
