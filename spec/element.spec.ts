@@ -644,6 +644,30 @@ describe("POI の吹き出し（clickMarkers / clickMarker）", () => {
     expect(part(ui, "poi-iframe").hasAttribute("scrolling")).toBe(false);
   });
 
+  it("url の POI の iframe は sandbox（最上位の遷移を許さない）と referrerpolicy を持つ（SR-DEC26-B2-3）", async () => {
+    const ui = await mountUi();
+    getMockLayerAController(ui.app!)!.fire("clickMarkers", [
+      { namespaceID: "b", name: "B", url: "https://example.com/" }
+    ]);
+    const iframe = part(ui, "poi-iframe") as HTMLIFrameElement;
+    expect(iframe.getAttribute("referrerpolicy")).toBe(
+      "strict-origin-when-cross-origin"
+    );
+    const tokens = (iframe.getAttribute("sandbox") ?? "").split(/\s+/);
+    expect(tokens).toEqual(
+      expect.arrayContaining([
+        "allow-scripts",
+        "allow-same-origin",
+        "allow-forms",
+        "allow-popups",
+        "allow-popups-to-escape-sandbox"
+      ])
+    );
+    expect(tokens.filter(t => t.startsWith("allow-top-navigation"))).toEqual(
+      []
+    );
+  });
+
   it("url の POI は http/https のときだけ iframe にする", async () => {
     const ui = await mountUi();
     const ctl = getMockLayerAController(ui.app!)!;
@@ -690,7 +714,7 @@ describe("POI の吹き出し（clickMarkers / clickMarker）", () => {
       Array.from(iframe.attributes)
         .map(a => a.name)
         .sort()
-    ).toEqual(["class", "part", "src"]);
+    ).toEqual(["class", "part", "referrerpolicy", "sandbox", "src"]);
   });
 
   // 旧 UI のマーカーの url の spec: url の許可リスト（同じ一覧をそのまま使う）
@@ -1405,6 +1429,40 @@ describe("マーカー一覧（enable-marker-list・listPoiLayers / showPoiLayer
       '[part="poi-html"]'
     )!;
     expect(modalHost.shadowRoot!.innerHTML).toBe(inner.innerHTML);
+  });
+
+  it("url を持つ POI の本文の iframe も、吹き出しと同じ sandbox と referrerpolicy を持つ（SR-DEC26-T10-B-5）", async () => {
+    const { ui, app } = await mountWithLayers();
+    app.addPoiLayer("pages", {
+      name: "Pages",
+      pois: [
+        {
+          id: "u1",
+          namespaceID: "pages#u1",
+          name: "Page",
+          url: "https://example.com/"
+        }
+      ]
+    });
+    openList(ui);
+    const pages = layers(ui).find(l => l.dataset.layerKey === "pages")!;
+    click(layerLabel(pages));
+    click(poiButton(pages, "pages#u1"));
+    const iframe = poiContent(pages, "pages#u1").querySelector("iframe")!;
+    expect(iframe).not.toBeNull();
+    // 同じ POI を吹き出しで開いたときと、属性が同じ
+    click(part(ui, "marker-list-close"));
+    ui.openMarker("pages#u1");
+    const modalIframe = part(ui, "poi-iframe") as HTMLIFrameElement;
+    for (const name of ["sandbox", "referrerpolicy", "src"]) {
+      expect(iframe.getAttribute(name), name).toBe(
+        modalIframe.getAttribute(name)
+      );
+    }
+    expect(iframe.getAttribute("sandbox")).toContain("allow-scripts");
+    expect(iframe.getAttribute("referrerpolicy")).toBe(
+      "strict-origin-when-cross-origin"
+    );
   });
 
   it("言語を替えると、開いている本文も描き直す（選択はそのまま）", async () => {

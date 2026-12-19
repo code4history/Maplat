@@ -2,6 +2,16 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
+## [Unreleased]
+
+### Changed
+- POI の `url` を出す iframe（吹き出しとマーカー一覧の本文）に `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を付けた。埋め込んだページは、表示・スクリプト・フォーム・別タブで開くリンクは使えるが、アプリのページ自体（最上位）を別のページへ移すことはできなくなる。あわせて、枠の中では次のものが止まる: `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示。Chrome 系では POI の `url` に PDF を直に入れても枠の中に表示されない。PDF は `directgo`（`blank`）で新しいタブに開く。埋め込み先に送る `Referer` は、ページの referrer の方針にかかわらず、別オリジンの埋め込み先にはオリジンだけになる（同じオリジンへは全 URL、https から http へは送らない）。Wikipedia・YouTube・OpenStreetMap・Google マップの埋め込みと一般のページで、表示と別タブのリンクが変わらないことを確かめた。埋め込んだページから最上位を移す動き（`target="_top"` のリンクなど）に頼っていた POI は、`directgo` を使う
+- 状態 URL（`state-url`）を開いたとき、`om:` の POI が `directgo` を持っていても遷移しなくなった（吹き出しも開かない）。`<maplat-ui>` は `directgo` の POI を `om:` に書かないので、要素が書いた URL の復元は変わらない。`openMarker()`（旧 API の `handleMarkerActionById()`）と `restore` プロパティの `openedMarker` は今までどおり遷移する
+- 状態 URL に書く地図・背景地図・隠した層・開いた POI の ID を、`encodeURIComponent` で書くようにした。`/`・`?`・`#` などを含む ID も読み直すと同じ ID に戻る。英数字・`_`・`-`・`.` だけの ID は書き方が変わらない。POI の ID の `#` は `%23` になる（例: `om:main%23p1`）。前の版が書いた URL（`om:main#p1`）も今までどおり読める
+
+### Removed
+- デモ（Pages）に出ていた、タイル作成ツールが出した古い見本の HTML 2 本（`public/tiles/morioka_ndl_affine/googlemaps.html`・`openlayers.html`）を消した。アプリもデモも使っていない。npm の配布物には元から入っていない。Pages に出る `public/` の HTML も、`index.html` と同じく第三者の配布物に `integrity` を求める試験の対象にした
+
 ## [1.3.0] - 2026-12-07
 
 1.3.0-rc.2 と同じ内容の正式版です（版番号と、内部依存の指定を RC から正式版（^1.1.2・^1.2.0・^1.3.0）へ戻したことだけが違います）。変更点は 1.3.0-rc.2 までの各項を参照してください。

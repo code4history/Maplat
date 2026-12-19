@@ -142,7 +142,7 @@ describe("状態 URL の書式（旧 page.js の hashbang・updateUrl と同じ�
       openedMarker: "main#p1"
     });
     expect(path).toBe(
-      "s:old1/b:osm/t:30/x:1.5/y:2.5/z:14/r:-10/sb:1/hm:1/hl:main/om:main#p1"
+      "s:old1/b:osm/t:30/x:1.5/y:2.5/z:14/r:-10/sb:1/hm:1/hl:main/om:main%23p1"
     );
     expect(
       buildStatePath({
@@ -161,6 +161,40 @@ describe("状態 URL の書式（旧 page.js の hashbang・updateUrl と同じ�
       transparency: 30,
       position: { x: 1.5, y: 2.5, zoom: 14, rotation: -10 },
       showBorder: true,
+      openedMarker: "main#p1"
+    });
+  });
+});
+
+describe("状態 URL の ID の書き方（SR-DEC26-B2-6）", () => {
+  it("区切りの文字を含む ID も、書いて読み直すと同じ ID に戻る", () => {
+    const values = {
+      mapID: "a/b?c",
+      backgroundID: "bg#1",
+      hideLayer: "l/1,l%2",
+      openedMarker: "layer/x#p 1"
+    };
+    const back = parseStateHash(`#!${buildStatePath(values)}`)!;
+    expect(back.mapID).toBe("a/b?c");
+    expect(back.backgroundID).toBe("bg#1");
+    expect(back.hideLayer).toBe("l/1,l%2");
+    expect(back.openedMarker).toBe("layer/x#p 1");
+  });
+
+  it("英数字・_・-・. だけの ID は書き方が変わらず、隠した層の「,」も残る", () => {
+    expect(
+      buildStatePath({
+        mapID: "morioka_ndl",
+        backgroundID: "gsi-std.v2",
+        hideLayer: "main,sub",
+        openedMarker: "main_p1"
+      })
+    ).toBe("s:morioka_ndl/b:gsi-std.v2/hl:main,sub/om:main_p1");
+  });
+
+  it("旧の書き方（ID を % で書かない URL）も今までどおり読める", () => {
+    expect(parseStateHash("#!s:old1/om:main#p1")).toMatchObject({
+      mapID: "old1",
       openedMarker: "main#p1"
     });
   });
@@ -196,6 +230,58 @@ describe("状態 URL（state-url）", () => {
     await wait(80);
     expect(statePath()).toContain("/t:40/");
     expect(history.length).toBe(before);
+  });
+
+  describe("om: の POI が directgo を持つとき（SR-DEC26-B2-6）", () => {
+    const DIRECTGO_POI = {
+      id: "go",
+      namespaceID: "main#go",
+      name: "Go",
+      lnglat: [139.7, 35.7],
+      directgo: { href: "https://example.com/next", blank: true }
+    };
+    const mountWithDirectgo = (setup?: (ui: Ui) => void) =>
+      mountUi(ui => {
+        ui.setting = {
+          ...structuredClone(SETTING),
+          pois: [...structuredClone(SETTING.pois), DIRECTGO_POI]
+        };
+        setup?.(ui);
+      });
+
+    it("状態 URL から開くときは遷移せず、吹き出しも開かない（om: は書き直しで消える）", async () => {
+      const openSpy = vi.fn(() => null);
+      vi.stubGlobal("open", openSpy);
+      history.replaceState(null, "", `${BASE}#!s:old1/om:main%23go`);
+      const ui = await mountWithDirectgo(u => u.setAttribute("state-url", ""));
+      await wait(80);
+      expect(openSpy).not.toHaveBeenCalled();
+      expect(part(ui, "poi-modal").hidden).toBe(true);
+      expect(statePath()).not.toContain("/om:");
+    });
+
+    it("openMarker() で開くときは今までどおり遷移する", async () => {
+      const openSpy = vi.fn(() => null);
+      vi.stubGlobal("open", openSpy);
+      const ui = await mountWithDirectgo(u => u.setAttribute("state-url", ""));
+      ui.openMarker("main#go");
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(openSpy.mock.calls[0]).toEqual([
+        "https://example.com/next",
+        "_blank",
+        "noopener,noreferrer"
+      ]);
+    });
+
+    it("restore プロパティの openedMarker（ページが与えたもの）は今までどおり遷移する", async () => {
+      const openSpy = vi.fn(() => null);
+      vi.stubGlobal("open", openSpy);
+      await mountWithDirectgo(u => {
+        u.restore = { mapID: "old1", openedMarker: "main#go" } as any;
+      });
+      await wait(80);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("その URL で開き直すと同じ地図・視点・透過度になり、開いた POI と枠線も戻る", async () => {

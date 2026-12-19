@@ -207,4 +207,60 @@ test.describe("POI html の隔離（実ブラウザ）", () => {
     expect(m.hasHost).toBe(true);
     expect(m.hasIframe).toBe(false);
   });
+
+  // SR-DEC26-B2-3: url の iframe の中のページは、最上位のページを動かせない。別タブは普通のページとして開く。
+  // 埋め込む側は別のオリジンにする（page.route で返す。外のネットワークには出ない）。
+  test("url の iframe の中のページは最上位のページを動かせず、別タブは普通のページとして開く", async ({
+    page,
+    context
+  }) => {
+    const EMBED = "http://poi-embed.invalid";
+    await context.route(`${EMBED}/**`, route => {
+      const path = new URL(route.request().url()).pathname;
+      const body =
+        path === "/embed.html"
+          ? `<!doctype html><meta charset="utf-8"><body>
+<button id="top" onclick="top.location.href='${EMBED}/moved.html'">top</button>
+<a id="tab" href="${EMBED}/tab.html" target="_blank">tab</a>
+</body>`
+          : `<!doctype html><meta charset="utf-8"><title>${path}</title><body>${path}</body>`;
+      return route.fulfill({ contentType: "text/html", body });
+    });
+    await page.goto(PROBE);
+    await page.waitForFunction(() => !!(window as any).__poiHtmlProbe);
+    const probeUrl = page.url();
+    await page.evaluate(
+      url => (window as any).__poiHtmlProbe.renderUrl(url),
+      `${EMBED}/embed.html`
+    );
+    const frame = page.frameLocator("iframe");
+    await expect(frame.locator("#top")).toBeVisible();
+
+    // 押しても最上位のページは同じまま
+    await frame.locator("#top").click();
+    await page.waitForTimeout(1000);
+    expect(page.url()).toBe(probeUrl);
+    expect(await page.evaluate(() => !!(window as any).__poiHtmlProbe)).toBe(
+      true
+    );
+
+    // 別タブのリンクは開き、開いた先は sandbox を引き継がない（storage が使える）
+    const [tab] = await Promise.all([
+      context.waitForEvent("page"),
+      frame.locator("#tab").click()
+    ]);
+    await tab.waitForLoadState("load");
+    expect(tab.url()).toBe(`${EMBED}/tab.html`);
+    expect(
+      await tab.evaluate(() => {
+        try {
+          window.localStorage.getItem("x");
+          return true;
+        } catch {
+          return false;
+        }
+      })
+    ).toBe(true);
+    await tab.close();
+  });
 });

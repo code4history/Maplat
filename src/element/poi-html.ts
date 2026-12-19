@@ -34,8 +34,32 @@ export function buildPoiHtml(html: string, noScroll: boolean): HTMLElement {
 }
 
 /**
+ * POI の url の iframe に付ける sandbox（SR-DEC26-B2-3）。主な狙いは、埋め込んだページに**最上位の文書を遷移させる**
+ * 権限を与えないこと（`allow-top-navigation*` を入れない）。表示・スクリプト・フォーム・別タブは動く。
+ * 旗を入れていないので枠の中で止まるもの: `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` の
+ * ダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示（Chrome 系は
+ * sandbox の iframe の中で PDF を出さず、旗では直せない。PDF は POI の `directgo`（`blank`）で新しいタブに開く）。
+ *   - `allow-same-origin`: 外すと埋め込み先が自分の Cookie・storage を使えず、地図・動画の埋め込みが崩れる
+ *   - `allow-popups-to-escape-sandbox`: 外すと埋め込みの中のリンクから開いた別タブまで sandbox を引き継ぎ、
+ *     開いた先のページが表示できなかった（OpenStreetMap の埋め込みで実測）
+ * 相対 URL（同じオリジンのページ）は `allow-scripts` と `allow-same-origin` が揃うので境界にならない
+ * （同じオリジンの内容は信頼する前提。旧からの扱い）。
+ */
+export const POI_IFRAME_SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
+
+/**
+ * POI の url の iframe の referrerPolicy（SR-DEC26-B2-3）。別オリジンの埋め込み先にはアプリの**オリジンだけ**を送る
+ * （同じオリジンへは全 URL、https から http へは送らない）。ページが referrer の方針を緩めていても、この iframe は
+ * これで固定する。
+ * `no-referrer` にしないのは、YouTube の埋め込みが Referer の無い要求を「動画プレーヤーの設定エラー」で
+ * 断ったため（実測）。
+ */
+export const POI_IFRAME_REFERRER_POLICY = "strict-origin-when-cross-origin";
+
+/**
  * POI の url を iframe にしたものを返す。http/https（相対 URL を含む）でなければ undefined
- * （呼び出し側は何も出さない）。
+ * （呼び出し側は何も出さない）。吹き出しとマーカー一覧の本文の両方がこれを使う。
  */
 export function buildPoiIframe(
   url: string,
@@ -47,6 +71,9 @@ export function buildPoiIframe(
   iframe.className = noScroll ? "poi-iframe no-scroll" : "poi-iframe";
   iframe.setAttribute("part", "poi-iframe");
   if (noScroll) iframe.setAttribute("scrolling", "no");
+  // sandbox と referrerPolicy は src より先に付ける（最初の読み込みから効かせる）
+  iframe.setAttribute("sandbox", POI_IFRAME_SANDBOX);
+  iframe.setAttribute("referrerpolicy", POI_IFRAME_REFERRER_POLICY);
   iframe.src = safe;
   return iframe;
 }
