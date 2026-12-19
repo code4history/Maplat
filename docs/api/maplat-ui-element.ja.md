@@ -225,7 +225,7 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
 | ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧の行は、対応する `enable-*` のときに出す |
-| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。地図のマーカーを選ぶ |
+| POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。`url` の iframe（`poi-iframe`。マーカー一覧の本文も同じ）は `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を持ち、埋め込んだページはアプリのページ自体を別のページへ移せない。地図のマーカーを選ぶ |
 | POI のメニュー（`poi-menu`・`poi-menu-item`） | POI が複数の `clickMarkers` | 重なった POI から 1 つ選ぶ |
 | GPS のエラーの画面（`gps-modal`） | GPS のエラー（拒否・未取得・タイムアウト） | 題名と本文 |
 | スプラッシュ（`splash`）・読み込み失敗（`load-error`） | 起動時（`lifecycle:appdata-ready`）に 1 回だけ。状態復元（状態 URL・`restore`・`restore-session` の 2 回目・準備後の付け直し）や `map-id` 指定時は出さない | `appName`・読み込み中の文・`splash` 画像を半透明の白（`rgba(255, 255, 255, .92)`）で覆って出す。失敗時は同じ位置に `load-error` を出す（詳細は下の [スプラッシュ](#スプラッシュ)） |
@@ -489,6 +489,11 @@ UI の文言は 11 言語あります: `de`・`en`・`es`・`fr`・`id`・`ja`�
 - `hashchange`（戻る・進む・URL の書き換え）で、ビューアをその状態へ移します。
 - URL は、地図の切り替え・状態の変化・移動の終わり・枠線の切り替え・POI の開閉のたびに
   `history.replaceState` で書き直します（履歴は増やしません）。
+- 地図・背景地図・隠した層・開いた POI の ID は `encodeURIComponent` で書きます（POI の ID の
+  `#` は `%23`。英数字・`_`・`-`・`.` だけの ID はそのまま）。読むときは `%` を解くので、`%` で
+  書いていない前の版の URL も読めます。
+- URL の `om:` の POI が `directgo` を持つときは、遷移せず、吹き出しも開きません（URL を開いた
+  だけで遷移させないため）。`openMarker()` と `restore` の `openedMarker` は今までどおり遷移します。
 
 ### PWA
 

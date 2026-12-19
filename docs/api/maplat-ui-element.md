@@ -254,7 +254,7 @@ parentheses); the main parts are in the
 | Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
 | Share (`share`) + dialog (`share-modal`) | after `ready`, with `enable-share` | See [Sharing](#sharing) |
 | Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker and marker-list appear with the matching `enable-*` |
-| POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). Selects the marker on the map |
+| POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). The `url` iframe (`poi-iframe`, also in the marker list content) has `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` and `referrerpolicy="strict-origin-when-cross-origin"`, so the embedded page cannot move the app page itself to another page. Selects the marker on the map |
 | POI menu (`poi-menu`, `poi-menu-item`) | on `clickMarkers` with several POIs | Choose one of the overlapping POIs |
 | GPS error dialog (`gps-modal`) | on GPS errors (denied, unavailable, timed out) | Title and message |
 | Splash (`splash`), load error (`load-error`) | once at startup (`lifecycle:appdata-ready`); skipped when restoring (`state-url`, `restore`, 2nd `restore-session`, post-ready reattach) or when `map-id` is set | Covers `<maplat-ui>` in translucent white (`rgba(255, 255, 255, .92)`) with `appName`, loading text, and optional `splash` image; shows `load-error` in the same position if startup fails (see [Splash screen](#splash-screen)) |
@@ -562,6 +562,13 @@ other and by any Core / Core-Pro × UI combination:
 - The URL is rewritten with `history.replaceState` (no history entries) on
   every map change, state change, end of a move, border toggle, and POI open
   / close.
+- The IDs of the map, the background map, the hidden layers and the opened POI
+  are written with `encodeURIComponent` (the `#` of a POI ID becomes `%23`; an
+  ID of only letters, digits, `_`, `-` and `.` is unchanged). Reading decodes
+  `%`, so URLs written by earlier versions without `%` still open.
+- If the POI in `om:` has `directgo`, opening the URL neither navigates nor
+  opens the balloon (opening a URL alone does not navigate). `openMarker()`
+  and `openedMarker` of `restore` still navigate as before.
 
 ### PWA
 
