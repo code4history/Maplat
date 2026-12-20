@@ -3,6 +3,9 @@
 //      DOM のグローバルに届かない
 //   2. headless から <maplat-ui> の実装（src/element/**）へ届かない（純粋ロジックだけ）
 //   3. PNG は assets/parts/*.png だけ（ライセンスのアイコン 12 枚）
+//   4. package.json の入口（exports["./headless"]）の向き先と、sideEffects を置いていないこと
+// 束ねた後の検査（Rollup のモジュール ID・素の Node での読み込み）は vite.config.js の
+// maplat-headless-layer-check がビルドのたびに行う。
 // 方式は spec/element-deps.spec.ts と同じ（型だけの import・動的 import も数える）。
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "fs";
@@ -147,5 +150,21 @@ describe("@maplat/ui/headless は @maplat/core/common の型だけに依る", ()
     expect(FORBIDDEN.test("ol")).toBe(true);
     expect(FORBIDDEN.test("qrcode")).toBe(true);
     expect(FORBIDDEN.test("@maplat/core/common")).toBe(false);
+  });
+});
+
+describe("package.json の入口", () => {
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf-8"));
+
+  it('exports["./headless"] は dist/headless/index の JS と型を指す', () => {
+    expect(pkg.exports["./headless"]).toEqual({
+      types: "./dist/headless/index.d.ts",
+      import: "./dist/headless/index.js",
+      default: "./dist/headless/index.js"
+    });
+  });
+
+  it('sideEffects を置かない（置くと、束ねたときに import "@maplat/ui/element" の登録が消える）', () => {
+    expect("sideEffects" in pkg).toBe(false);
   });
 });

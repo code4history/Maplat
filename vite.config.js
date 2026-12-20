@@ -88,106 +88,127 @@ export default defineConfig(({ command }) => ({
                 insertTypesEntry: true,
                 entryRoot: 'src',
             }),
-            {
+            (() => {
                 // `@maplat/ui/headless` の層の分離を機械で確かめる（Issue #350）。
-                //   1. generateBundle: headless/index から届くチャンクのモジュール ID が
-                //      src/headless/** と assets/parts/*.png だけであること。headless のチャンクが
-                //      dist/headless/ の下に出ていること
-                //   2. closeBundle: 素の Node で dist/headless/index.js を読み込めて、PNG 12 枚が
-                //      data URL になっていること
-                name: 'maplat-headless-layer-check',
-                apply: 'build',
-                generateBundle(_options, bundle) {
-                    const chunks = Object.values(bundle).filter(c => c.type === 'chunk');
-                    const entry = chunks.find(
-                        c =>
-                            c.isEntry &&
-                            typeof c.facadeModuleId === 'string' &&
-                            c.facadeModuleId.replace(/\\/g, '/').endsWith('src/headless/index.ts')
-                    );
-                    if (!entry)
-                        throw new Error('maplat-headless-layer-check: headless/index entry chunk not found');
-                    // headless/index から届くチャンクを BFS で集める
-                    const byName = new Map(chunks.map(c => [c.fileName, c]));
-                    const seen = new Set();
-                    const queue = [entry];
-                    while (queue.length) {
-                        const chunk = queue.pop();
-                        if (seen.has(chunk.fileName)) continue;
-                        seen.add(chunk.fileName);
-                        for (const imp of chunk.imports) {
-                            const next = byName.get(imp);
-                            if (next && !seen.has(next.fileName)) queue.push(next);
-                        }
-                    }
-                    // モジュール ID は src/headless/** と assets/parts/*.png だけ
-                    const bad = [];
-                    for (const fileName of seen) {
-                        const chunk = byName.get(fileName);
-                        for (const id of Object.keys(chunk.modules)) {
-                            const norm = id.replace(/\\/g, '/');
-                            const hit =
-                                norm.endsWith('.png') && norm.includes('assets/parts/')
-                                    ? true
-                                    : norm.includes('/src/headless/') || norm.endsWith('src/headless');
-                            if (!hit) bad.push(`${fileName} <- ${norm}`);
-                        }
-                        // headless のチャンクは dist/headless/ の下
-                        if (!fileName.startsWith('headless/'))
-                            bad.push(`${fileName} is not under headless/`);
-                    }
-                    if (bad.length)
-                        throw new Error(
-                            `maplat-headless-layer-check: headless layer separation failed:\n  ${bad.join('\n  ')}`
+                //   1. generateBundle: headless/index から届くチャンク（静的な import・動的 import・
+                //      implicitlyLoadedBefore をたどる）のモジュール ID が src/headless/** と
+                //      assets/parts/*.png だけであること。届くチャンクが dist/headless/ の下に出ていること。
+                //      束ねない外部のパッケージ（ol など）への import が無いこと
+                //   2. closeBundle: 素の Node（window・document が無い）で dist/headless/index.js を
+                //      読み込めて、代表の関数が動き、PNG 12 枚が data URL になっていること
+                // generateBundle が通ったときだけ closeBundle の検査をする（失敗したビルドでも closeBundle は
+                // 呼ばれるので、そこで別の例外を投げると generateBundle の違反の文が隠れる）
+                let layerChecked = false;
+                const rel = id => path.relative(__dirname, id.split('?')[0]).replace(/\\/g, '/');
+                const isHeadlessSource = id => /^src\/headless\/[^?]+$/.test(rel(id));
+                const isLicensePng = id => /^assets\/parts\/[^/]+\.png$/.test(rel(id));
+                return {
+                    name: 'maplat-headless-layer-check',
+                    apply: 'build',
+                    buildStart() {
+                        layerChecked = false;
+                    },
+                    generateBundle(_options, bundle) {
+                        const chunks = Object.values(bundle).filter(c => c.type === 'chunk');
+                        const entry = chunks.find(
+                            c =>
+                                c.isEntry &&
+                                typeof c.facadeModuleId === 'string' &&
+                                rel(c.facadeModuleId) === 'src/headless/index.ts'
                         );
-                    const pngs = new Set();
-                    for (const fileName of seen) {
-                        for (const id of Object.keys(byName.get(fileName).modules)) {
-                            const norm = id.replace(/\\/g, '/');
-                            if (norm.includes('assets/parts/') && norm.endsWith('.png'))
-                                pngs.add(norm);
+                        if (!entry)
+                            throw new Error('maplat-headless-layer-check: headless/index entry chunk not found');
+                        // headless/index から届くチャンクを集める（静的・動的・暗黙の読み込みの全部）
+                        const byName = new Map(chunks.map(c => [c.fileName, c]));
+                        const seen = new Set();
+                        const bad = [];
+                        const queue = [entry];
+                        while (queue.length) {
+                            const chunk = queue.pop();
+                            if (seen.has(chunk.fileName)) continue;
+                            seen.add(chunk.fileName);
+                            for (const imp of [
+                                ...chunk.imports,
+                                ...chunk.dynamicImports,
+                                ...(chunk.implicitlyLoadedBefore ?? [])
+                            ]) {
+                                const next = byName.get(imp);
+                                // 束ねた中に無い import 先＝外部のパッケージ（headless は実行時に何も読まない）
+                                if (!next) bad.push(`${chunk.fileName} imports external "${imp}"`);
+                                else if (!seen.has(next.fileName)) queue.push(next);
+                            }
                         }
-                    }
-                    if (pngs.size !== 12)
-                        throw new Error(
-                            `maplat-headless-layer-check: expected 12 license PNGs in the headless graph, found ${pngs.size}`
-                        );
-                },
-                async closeBundle() {
-                    const out = path.resolve(__dirname, 'dist/headless/index.js');
-                    if (!fs.existsSync(out))
-                        throw new Error(`maplat-headless-layer-check: ${out} not found`);
-                    const { spawnSync } = await import('node:child_process');
-                    const script = `
-const m = await import(${JSON.stringify(out)});
-const icons = m.LICENSE_ICONS;
-const values = Object.values(icons);
-if (values.length !== 12) {
-  console.error('LICENSE_ICONS length', values.length);
+                        // モジュール ID は src/headless/** と assets/parts/*.png だけ
+                        const pngs = new Set();
+                        for (const fileName of seen) {
+                            for (const id of Object.keys(byName.get(fileName).modules)) {
+                                if (isLicensePng(id)) pngs.add(rel(id));
+                                else if (!isHeadlessSource(id)) bad.push(`${fileName} <- ${id}`);
+                            }
+                            // headless のチャンクは dist/headless/ の下
+                            if (!fileName.startsWith('headless/'))
+                                bad.push(`${fileName} is not under headless/`);
+                        }
+                        if (bad.length)
+                            throw new Error(
+                                `maplat-headless-layer-check: headless layer separation failed:\n  ${bad.join('\n  ')}`
+                            );
+                        if (pngs.size !== 12)
+                            throw new Error(
+                                `maplat-headless-layer-check: expected 12 license PNGs in the headless graph, found ${pngs.size}`
+                            );
+                        layerChecked = true;
+                    },
+                    async closeBundle() {
+                        if (!layerChecked) return;
+                        const dir = path.resolve(__dirname, 'dist/headless');
+                        const out = path.join(dir, 'index.js');
+                        if (!fs.existsSync(out))
+                            throw new Error(`maplat-headless-layer-check: ${out} not found`);
+                        // ライセンスの PNG は data URL で入る（外のファイルとして出さない）
+                        const strayPng = fs.readdirSync(dir).filter(f => /\.png$/i.test(f));
+                        if (strayPng.length)
+                            throw new Error(
+                                `maplat-headless-layer-check: license PNGs were emitted as files: ${strayPng.join(', ')}`
+                            );
+                        const { spawnSync } = await import('node:child_process');
+                        const { pathToFileURL } = await import('node:url');
+                        const script = `
+const fail = message => {
+  console.error(message);
   process.exit(1);
-}
+};
+if (typeof window !== 'undefined' || typeof document !== 'undefined') fail('not a plain Node');
+const m = await import(${JSON.stringify(pathToFileURL(out).href)});
+const values = Object.values(m.LICENSE_ICONS);
+if (values.length !== 12) fail('LICENSE_ICONS length ' + values.length);
 for (const v of values) {
-  if (typeof v !== 'string' || !v.startsWith('data:image/png;base64,')) {
-    console.error('not a png data url', String(v).slice(0, 40));
-    process.exit(1);
-  }
+  if (typeof v !== 'string' || !v.startsWith('data:image/png;base64,'))
+    fail('not a png data url: ' + String(v).slice(0, 40));
 }
-if (typeof m.copyText !== 'function' || typeof m.parseStateHash !== 'function') {
-  console.error('missing exports');
-  process.exit(1);
-}
+if (m.licenseIconUrl('CC BY') !== m.LICENSE_ICONS['cc_by.png']) fail('licenseIconUrl');
+const path = m.buildStatePath({ mapID: 'old1', x: 1, y: 2, zoom: 3, openedMarker: 'main#p1' });
+if (path !== 's:old1/x:1/y:2/z:3/om:main%23p1') fail('buildStatePath: ' + path);
+if (m.parseStateHash('#!' + path)?.openedMarker !== 'main#p1') fail('parseStateHash');
+const url = m.buildShareUrl('view', { currentMapId: 'old1', state: {} }, 'https://example.com/app/?x=1#old');
+if (url !== 'https://example.com/app/?x=1#!s:old1') fail('buildShareUrl: ' + url);
+if (m.pickLocalized({ ja: 'a', en: 'b' }, 'ja') !== 'a') fail('pickLocalized');
+if (m.encBytes(-1) !== '0 Bytes') fail('encBytes');
+if ((await m.copyText('x')) !== false) fail('copyText must resolve to false without a clipboard');
+if (typeof m.buildQrSvg !== 'function') fail('buildQrSvg');
 console.log('headless dist ok');
 `;
-                    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
-                        encoding: 'utf8'
-                    });
-                    if (r.status !== 0)
-                        throw new Error(
-                            `maplat-headless-layer-check: plain node cannot read dist/headless/index.js\n${r.stdout}\n${r.stderr}`
-                        );
-                    console.log(r.stdout.trim());
-                }
-            },
+                        const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+                            encoding: 'utf8'
+                        });
+                        if (r.status !== 0)
+                            throw new Error(
+                                `maplat-headless-layer-check: plain node cannot use dist/headless/index.js\n${r.stdout}\n${r.stderr}`
+                            );
+                        console.log(r.stdout.trim());
+                    }
+                };
+            })(),
             {
                 // ES は複数の入口（`.` と `./element`）を 1 回で作れるが、UMD は Vite が
                 // 「output formats に umd/iife を含むときは複数の入口を許さない」と断る。
