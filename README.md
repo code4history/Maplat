@@ -108,6 +108,21 @@ attributes, properties, methods and events and the `::part()` / CSS variables.
 The `MaplatUi` class is deprecated and stays available in 1.x; it closes in the
 next major version (2.0).
 
+### Headless logic (`@maplat/ui/headless`)
+
+The pure, DOM-free logic the viewer itself uses — state URLs, share URLs, byte
+formatting, localized string selection, clipboard copy, QR SVG assembly, and
+license icons — is published as `@maplat/ui/headless`. Use it when you build
+your own viewer UI ("layer B") without `<maplat-ui>`; the rules stay the same
+and the implementation is shared with the element.
+
+```typescript
+import { parseStateHash, stateShareUrl, copyText } from '@maplat/ui/headless';
+```
+
+See [`docs/api/maplat-ui-headless.md`](docs/api/maplat-ui-headless.md) for the
+full signature list.
+
 ### CDN (jsDelivr)
 
 For usage directly in the browser without a bundler, you must load OpenLayers

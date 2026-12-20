@@ -13,7 +13,7 @@ import { MAPLAT_UI_TAG } from "@maplat/core/common";
 // 入口の import の副作用で <maplat-ui> を登録する
 import { MaplatUiElement } from "../src/element";
 // ライセンスのアイコンの URL の表（バンドラが解いた URL と突き合わせる）
-import { LICENSE_ICONS } from "../src/element/license_images";
+import { LICENSE_ICONS } from "../src/headless/license-icons";
 
 defineMockMaplatApp();
 

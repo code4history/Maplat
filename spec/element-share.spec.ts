@@ -11,8 +11,8 @@ import {
 import { MAPLAT_UI_TAG, MAPLAT_APP_TAG } from "@maplat/core/common";
 // 入口の import の副作用で <maplat-ui> を登録する
 import { MaplatUiElement } from "../src/element";
-import { buildStatePath, parseStateHash } from "../src/element/state-url";
-import { shareUrlOf } from "../src/element/share";
+import { buildStatePath, parseStateHash } from "../src/headless/state-url";
+import { shareUrlOf } from "../src/headless/share";
 import { resetPwaRegistryForTest } from "../src/element/pwa";
 
 defineMockMaplatApp();
@@ -214,6 +214,13 @@ describe("共有の URL（getShareUrl）", () => {
     const view = ui.getShareUrl("view");
     expect(view.startsWith(`${BASE}page.html?x=1#!s:old1/`)).toBe(true);
   });
+
+  it('state-url を指定しないときの getShareUrl("view") は状態を付けない', async () => {
+    history.replaceState(null, "", `${BASE}page.html?x=1`);
+    const ui = await mountUi();
+    expect(ui.getShareUrl("view")).toBe(`${BASE}page.html?x=1`);
+    expect(location.hash).toBe("");
+  });
 });
 
 describe("状態 URL（state-url）", () => {
@@ -324,6 +331,47 @@ describe("状態 URL（state-url）", () => {
     expect(ui.app!.getTransparency()).toBe(0);
     await wait(80);
     expect(ui.app!.state.showBorder).toBe(0);
+  });
+
+  it("状態 URL の優先順: URL ＞ restore ＞ restoreSession（localStorage）", async () => {
+    const seed = () => {
+      localStorage.setItem("epoch", `${Math.floor(Date.now() / 1000)}`);
+      localStorage.setItem("showBorder", "1");
+      history.replaceState(null, "", BASE);
+    };
+    // restore が無ければ restoreSession が効く
+    seed();
+    const ui1 = await mountUi(u => {
+      u.setAttribute("state-url", "");
+      u.setAttribute("restore-session", "");
+    });
+    await wait(80);
+    expect(ui1.app!.state.showBorder).toBe(1);
+    document.body.replaceChildren();
+
+    // restore は restoreSession より強い
+    seed();
+    const ui2 = await mountUi(u => {
+      u.setAttribute("state-url", "");
+      u.setAttribute("restore-session", "");
+      u.restore = { mapID: "old1", showBorder: 0 };
+    });
+    await wait(80);
+    expect(ui2.app!.state.showBorder).toBe(0);
+    document.body.replaceChildren();
+
+    // 状態 URL が最強
+    seed();
+    history.replaceState(null, "", `${BASE}#!s:old2/sb:1`);
+    const ui3 = await mountUi(u => {
+      u.setAttribute("state-url", "");
+      u.setAttribute("restore-session", "");
+      u.restore = { mapID: "old1", showBorder: 0 };
+    });
+    await wait(80);
+    expect(ui3.app!.currentMapId).toBe("old2");
+    expect(ui3.app!.state.showBorder).toBe(1);
+    history.replaceState(null, "", BASE);
   });
 
   it("状態 URL は起動時の map-id・transparency より強く、起動後は実際の地図が map-id に書き戻される", async () => {

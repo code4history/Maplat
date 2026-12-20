@@ -1,5 +1,5 @@
-// <maplat-ui> の状態 URL（state-url）。旧 UI（src/index.ts の page.js の hashbang の処理と updateUrl）と
-// 同じ書式で、URL の "#!" の後ろに地図の状態を書く・読む。
+// 状態 URL（state-url）。旧 UI（src/index.ts の page.js の hashbang の処理と updateUrl）と
+// 同じ書式で、URL の "#!" の後ろに地図の状態を書く・読む。`@maplat/ui/headless` から公開する。
 //
 //   #!s:<地図>/b:<背景地図>/t:<透過度>/x:<x>/y:<y>/z:<zoom>/r:<回転（度）>/sb:1/hm:1/hl:<隠した層>/om:<開いた POI>
 //
@@ -7,8 +7,14 @@
 // sb（枠線）・om（開いた POI）は層 B の拡張キー（showBorder・openedMarker）。
 // 旧 UI の URL をそのまま読め、ここで書いた URL を旧 UI も読める（旧の読み手が知らない区切りは使わない）。
 //
-// import は @maplat/core/common の型だけ（<maplat-ui> の依存の規則。spec/element-deps.spec.ts）。
+// import は @maplat/core/common の型だけ（headless の依存の規則。spec/headless-deps.spec.ts）。
 import type { Restore } from "@maplat/core/common";
+
+/**
+ * 層 B の復元キー（`showBorder`・`openedMarker`）。restore から層 A（`<maplat-app>`）に流すときは
+ * これらを外す（層 A の Restore に無いキー）。起動時にだけ読む（起動後の変更は警告して無視する）。
+ */
+export const LAYER_B_RESTORE_KEYS = ["showBorder", "openedMarker"] as const;
 
 /** URL に書く状態（層 A の state・viewpoint と、層 B の拡張キー）。 */
 export interface StateUrlValues {
@@ -108,7 +114,7 @@ export function parseStateHash(hash: string): Restore | null {
 }
 
 /**
- * ID を区切りの 1 つとして書く（SR-DEC26-B2-6）。ID に区切りの `/`・`?`・`#`・`%` などがあっても、読み直すと
+ * ID を区切りの 1 つとして書く。ID に区切りの `/`・`?`・`#`・`%` などがあっても、読み直すと
  * 同じ ID になるように `encodeURIComponent` で書く（読む側の `decodePart` が解く。旧 UI の読み手も % を解いてから
  * 読むので、書いた URL は旧 UI でも読める）。英数字・`_`・`-`・`.` だけの ID は書き方が変わらない。
  */
