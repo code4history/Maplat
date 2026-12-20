@@ -5,7 +5,7 @@
 > [README](../../README.md#quick-start).
 > For the `<maplat-ui>` element see [`maplat-ui-element.md`](maplat-ui-element.md).
 
-`@maplat/ui/headless` is the public entry for the pure logic that `@maplat/ui>`
+`@maplat/ui/headless` is the public entry for the pure logic that `<maplat-ui>`
 also uses internally: state URLs, share URLs, byte formatting, localized string
 selection, clipboard copy, QR SVG assembly, and license icons. It lets you build
 your own UI ("layer B") without reimplementing the same rules.
@@ -14,13 +14,17 @@ your own UI ("layer B") without reimplementing the same rules.
   reaches `@maplat/core` itself, OpenLayers, or DOM globals at module scope.
 - Works in plain Node: importing `dist/headless/index.js` in Node does not throw.
   The 12 license PNGs are inlined as `data:` URLs, so no asset fetch is needed.
+- Only two functions use the DOM. `buildQrSvg` uses the `Document` you pass, and
+  `copyText` checks for `navigator` / `document` when it is called (and returns
+  `false` without them). Everything else runs without a DOM.
 - `<maplat-ui>` itself calls these functions (one implementation).
 
 ```typescript
 import {
   parseStateHash,
   buildStatePath,
-  stateShareUrl,
+  buildAppStatePath,
+  buildShareUrl,
   shareUrlOf,
   encBytes,
   pickLocalized,
@@ -49,6 +53,34 @@ The state URL format is the same as the legacy `#!` hashbang:
 - **`LAYER_B_RESTORE_KEYS`** — `["showBorder", "openedMarker"]`. These are the
   layer B restore keys: strip them before passing a `Restore` to layer A.
 
+### Building from the `<maplat-app>` state
+
+- **`buildAppStatePath(app, options?): string | null`** — builds the `#!` suffix
+  path from the current state of a `<maplat-app>`, with the same rules
+  `<maplat-ui>` uses when it writes the URL. Returns `null` when no map ID is
+  available.
+  - `app: ShareApp | null` — the `<maplat-app>` (only `currentMapId`, `state`,
+    `viewpoint`, `getViewpoint()` and `getTransparency()` are used).
+  - `options.overrides` — state your own UI holds: `showBorder`, `openedMarker`.
+    When a key is present it wins over the `<maplat-app>` `state`.
+    `showBorder: false` and `openedMarker: undefined` (or `null`) drop the value
+    even if `state` still has one. When a key is absent, the `state` value is
+    read (`showBorder` as a boolean, `openedMarker` as a string).
+  - `options.fallbacks` — values used only when the `<maplat-app>` does not
+    provide one: `currentMapId`, `viewpoint`, `hideMarker`.
+
+  | Value | Resolution order |
+  |---|---|
+  | Map | `app.currentMapId` → `fallbacks.currentMapId` |
+  | Background map, hidden layers | `app.state.backgroundID`, `app.state.hideLayer` (when strings) |
+  | Transparency | `app.state.transparency` (when a number) → `app.getTransparency()` (omitted when not numeric) |
+  | Viewpoint | `app.viewpoint` → `fallbacks.viewpoint` (when the key is present; `getViewpoint()` is not called even for `null`) → `app.getViewpoint()` |
+  | Hide markers | `app.state.hideMarker` (when a number; non-zero is true) → `fallbacks.hideMarker` |
+  | Border, opened POI | `overrides` (when the key is present) → `app.state` |
+
+- **`type ShareApp`**, **`interface BuildAppStatePathOptions`**,
+  **`interface StateViewpoint`** — the types of the arguments above.
+
 ## Share URLs
 
 - **`type ShareUrlType`** — `"app" | "view"`.
@@ -59,23 +91,26 @@ The state URL format is the same as the legacy `#!` hashbang:
 - **`facebookShareUrl(uri: string): string`** — the Facebook sharer URL (same
   as the legacy UI).
 - **`lineShareUrl(uri: string, text: string): string`** — the LINE share URL.
-- **`stateShareUrl(href, reserved, overrides?): string`** — builds a share URL
-  with a state URL attached (`href`'s `#` is replaced by `#!…`). The two value
-  groups are received separately:
-  - `reserved` (予備の値) — the layer A state: `currentMapId` (required),
-    `viewpoint` (`x` / `y` / `zoom` / `rotation`), `hideMarker`, and optionally
-    `backgroundID`, `transparency`, `hideLayer`.
-  - `overrides` (上書きする値) — the layer B restore keys: `showBorder`,
-    `openedMarker`. Omitted keys are not written.
+- **`buildShareUrl(type, app, href, options?): string`** — builds a share URL
+  from the current state of a `<maplat-app>`. `"app"` is the same as
+  `shareUrlOf("app", href)`. `"view"` attaches the state from
+  `buildAppStatePath(app, options)` as `#!…` (the `?…` query is kept and any
+  `#…` in `href` is replaced). When no map ID is available, `href` is returned
+  unchanged. `options` is the same as for `buildAppStatePath`.
 
 ```typescript
-const url = stateShareUrl(
-  'https://example.com/app/?x=1',
-  { currentMapId: 'old1', viewpoint: { x: 1, y: 2, zoom: 3 }, hideMarker: true },
-  { showBorder: true, openedMarker: 'main#p1' }
-);
-// → "https://example.com/app/?x=1#!s:old1/x:1/y:2/z:3/hm:1/sb:1/om:main%23p1"
+const app = document.querySelector('maplat-app');
+const url = buildShareUrl('view', app, location.href, {
+  // state held by your own UI (the opened POI, the border)
+  overrides: { showBorder: true, openedMarker: 'main#p1' }
+});
+// → "https://example.com/app/?x=1#!s:old1/x:1/y:2/z:3/sb:1/om:main%23p1"
 ```
+
+`getShareUrl("view")` of `<maplat-ui>` writes the state to the URL only when
+`state-url` is set, and then returns the current URL (without `state-url` it
+returns the current URL as-is). Use `buildShareUrl("view", …)` when your own UI
+needs a URL with the state.
 
 ## Byte formatting
 
@@ -89,8 +124,12 @@ const url = stateShareUrl(
   (`zh-hk` / `zh-hant` → `zh-TW`); anything else is returned unchanged.
 - **`pickLocalized(fragment, lang, options?): string | undefined`** — picks a
   value from a localized fragment: exact `lang` → `en` → first non-empty.
-  Empty-string entries are never candidates. With `{ matchBase: true }` the base
-  language (`en-US` → `en`) also matches when there is no exact key.
+  Empty-string entries are never candidates. A string fragment is returned
+  as-is, `null` / `undefined` gives `undefined`, and an all-empty fragment gives
+  `""`. With `{ matchBase: true }`, `lang` is first normalized with
+  `normalizeLang` (`zh-hk` → `zh-TW`) and the order becomes exact → base
+  language (`en-US` → `en`) → `en` → first non-empty. The default (`false`)
+  only looks for the exact `lang` as given (this is what `<maplat-ui>` does).
 
 ## Clipboard copy
 
@@ -104,9 +143,16 @@ const url = stateShareUrl(
 - **`interface QrModules`** — `{ size: number; get(row, col): boolean | number }`
   (the `modules` field of `qrcode`'s `create` result).
 - **`buildQrSvg(modules, text, label, doc: Document): SVGSVGElement`** — builds
-  the QR SVG (128 px, margin 1 module, dark modules merged into one `path`).
-  The `Document` is a parameter: the function never touches a DOM global.
-  Loading `qrcode` stays the caller's job.
+  the QR SVG (128 px, margin 1 module, dark modules merged into one `path`; it
+  carries `role="img"`, `aria-label` (`label`), `data-url` (`text`) and
+  `part="qr-code"`). The `Document` is a parameter: the function never touches
+  a DOM global. Loading `qrcode` stays the caller's job.
+
+```typescript
+import QRCode from 'qrcode';
+const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
+container.replaceChildren(buildQrSvg(modules, url, 'QR code', container.ownerDocument));
+```
 
 ## License icons
 

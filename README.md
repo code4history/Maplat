@@ -117,7 +117,7 @@ your own viewer UI ("layer B") without `<maplat-ui>`; the rules stay the same
 and the implementation is shared with the element.
 
 ```typescript
-import { parseStateHash, stateShareUrl, copyText } from '@maplat/ui/headless';
+import { parseStateHash, buildShareUrl, copyText } from '@maplat/ui/headless';
 ```
 
 See [`docs/api/maplat-ui-headless.md`](docs/api/maplat-ui-headless.md) for the

@@ -75,7 +75,7 @@ import {
   twitterShareUrl,
   type ShareUrlType,
   LAYER_B_RESTORE_KEYS,
-  buildStatePath,
+  buildAppStatePath,
   parseStateHash
 } from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
@@ -2489,38 +2489,20 @@ export class MaplatUiElement extends BaseElement {
     if (!this.#stateUrlOn() || this.#restoring) return;
     const app = this.#app;
     if (!app || !this.#appReady || typeof location === "undefined") return;
-    const mapID = app.currentMapId ?? this.#currentMapId;
-    if (!mapID) return;
-    let state: Readonly<Restore>;
-    try {
-      state = app.state ?? {};
-    } catch {
-      state = {};
-    }
-    const vp = app.viewpoint ?? this.#viewpoint;
-    const transparency =
-      typeof state.transparency === "number"
-        ? state.transparency
-        : this.#readTransparency(app);
+    // 値の選び方（<maplat-app> の値 → 予備の値。枠線・開いた POI は層 B の値で上書き）は headless が持つ
     const opened = this.#poi?.namespaceID;
-    const path = buildStatePath({
-      mapID,
-      backgroundID:
-        typeof state.backgroundID === "string" ? state.backgroundID : undefined,
-      transparency,
-      x: vp?.x,
-      y: vp?.y,
-      zoom: vp?.zoom,
-      rotation: vp?.rotation,
-      showBorder: this.#showBorder,
-      hideMarker:
-        typeof state.hideMarker === "number"
-          ? state.hideMarker !== 0
-          : this.#hideMarker,
-      hideLayer:
-        typeof state.hideLayer === "string" ? state.hideLayer : undefined,
-      openedMarker: typeof opened === "string" ? opened : undefined
+    const path = buildAppStatePath(app, {
+      overrides: {
+        showBorder: this.#showBorder,
+        openedMarker: typeof opened === "string" ? opened : undefined
+      },
+      fallbacks: {
+        currentMapId: this.#currentMapId,
+        viewpoint: this.#viewpoint,
+        hideMarker: this.#hideMarker
+      }
     });
+    if (path === null) return;
     if (path === this.#pathThatSet) return;
     this.#pathThatSet = path;
     try {

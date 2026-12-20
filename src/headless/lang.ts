@@ -14,8 +14,9 @@ export function normalizeLang(lang: string): string {
 /** `pickLocalized` の選択の仕方。 */
 export interface PickLocalizedOptions {
   /**
-   * 基底言語（`en-US` → `en`）にも当たるか。既定は false（完全一致だけ。今の挙動）。
-   * true のとき、完全一致が無ければ基底言語のキー、それでも無ければ en → 最初の非空へ落ちる。
+   * 基底言語（`en-US` → `en`）にも当たるか。既定は false（渡された言語のままの完全一致だけ。今の挙動）。
+   * true のとき、言語を `normalizeLang` で寄せてから（`zh-hk`・`zh-hant` → `zh-TW`）完全一致を見て、
+   * 無ければ基底言語のキー、それでも無ければ en → 最初の非空へ落ちる。
    */
   matchBase?: boolean;
 }
@@ -23,7 +24,8 @@ export interface PickLocalizedOptions {
 /**
  * 多言語の文字列（{ja: "…", en: "…"}）から lang の値を選ぶ（旧 MaplatUi.translate の選び方:
  * 現在の言語 → en → 最初の空でない言語。空文字の言語は候補にしない。全部空なら ""）。
- * `matchBase` を選ぶと基底言語（`en-US` → `en`）にも当たる（既定は完全一致のまま）。
+ * `matchBase` を選ぶと、言語を `normalizeLang` で寄せたうえで基底言語（`en-US` → `en`）にも当たる
+ * （既定は渡された言語のままの完全一致）。
  */
 export function pickLocalized(
   fragment: Localized | undefined | null,
@@ -34,13 +36,14 @@ export function pickLocalized(
   if (typeof fragment === "string") return fragment;
   if (typeof fragment !== "object") return String(fragment);
   const matchBase = options?.matchBase === true;
-  const base = matchBase ? lang.split("-")[0] : undefined;
+  const exact = matchBase ? normalizeLang(lang) : lang;
+  const base = matchBase ? exact.split("-")[0] : undefined;
   let first: string | undefined;
   let baseMatch: string | undefined;
   let en: string | undefined;
   for (const [key, value] of Object.entries(fragment)) {
     if (!value) continue;
-    if (key === lang) return value;
+    if (key === exact) return value;
     if (base !== undefined && key === base && baseMatch === undefined)
       baseMatch = value;
     if (key === "en" && en === undefined) en = value;

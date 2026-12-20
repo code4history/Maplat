@@ -3,7 +3,8 @@
 // `@maplat/ui/headless`（src/headless/）の単体テスト。DOM にも `<maplat-ui>` の内部状態にも
 // 依存しない純粋なロジックだけを公開する入口（Issue #350）。
 //   - 状態 URL: parseStateHash・buildStatePath・LAYER_B_RESTORE_KEYS
-//   - 共有: shareUrlOf・twitterShareUrl・facebookShareUrl・lineShareUrl・stateShareUrl
+//   - 共有: shareUrlOf・twitterShareUrl・facebookShareUrl・lineShareUrl・buildShareUrl
+//   - `<maplat-app>` の状態からの組み立て: buildAppStatePath（上書きする値と予備の値）
 //   - バイト数の整形: encBytes（負の値は 0 に丸める）
 //   - 多言語の文字列の選択: normalizeLang・pickLocalized（matchBase を選べる）
 //   - コピー: copyText()（navigator.clipboard と execCommand の守り付き）
@@ -19,7 +20,9 @@ import {
   twitterShareUrl,
   facebookShareUrl,
   lineShareUrl,
-  stateShareUrl,
+  buildAppStatePath,
+  buildShareUrl,
+  type ShareApp,
   encBytes,
   normalizeLang,
   pickLocalized,
@@ -112,48 +115,207 @@ describe("共有の URL", () => {
     );
   });
 
-  it("lineShareUrl は LINE の共有先（URL と文を受け取る）", () => {
-    const url = lineShareUrl("https://e.com/app", "Title");
-    expect(url.startsWith("https://")).toBe(true);
-    expect(url).toContain(encodeURIComponent("https://e.com/app"));
+  it("lineShareUrl は LINE の共有の URL（url と text を encode して渡す）", () => {
+    expect(lineShareUrl("https://e.com/app?a=1#!s:osm", "古地図 & Map")).toBe(
+      "https://social-plugins.line.me/lineit/share?url=https%3A%2F%2Fe.com%2Fapp%3Fa%3D1%23!s%3Aosm&text=%E5%8F%A4%E5%9C%B0%E5%9B%B3%20%26%20Map"
+    );
   });
 });
 
-describe("状態付きの共有 URL（stateShareUrl）", () => {
-  it("予備の値（currentMapId・viewpoint・hideMarker）から状態を組み立て、URL に付ける", () => {
-    const url = stateShareUrl("https://e.com/app/?x=1#old", {
-      currentMapId: "old1",
-      viewpoint: { x: 1.5, y: 2.5, zoom: 14, rotation: -10 },
-      hideMarker: true
+/** `<maplat-app>` の公開面のうち、状態の組み立てが読む部分だけを持つ模擬。 */
+function fakeApp(
+  over: Partial<Record<keyof ShareApp, unknown>> = {}
+): ShareApp {
+  return {
+    currentMapId: "old1",
+    state: {},
+    viewpoint: null,
+    getViewpoint: () => null,
+    getTransparency: () => 0,
+    ...over
+  } as unknown as ShareApp;
+}
+const VP = { x: 1.5, y: 2.5, zoom: 14, rotation: -10 };
+
+describe("<maplat-app> の状態からの組み立て（buildAppStatePath）", () => {
+  it("<maplat-app> の値（地図・state・視点）から書く", () => {
+    const app = fakeApp({
+      state: {
+        backgroundID: "osm",
+        transparency: 30,
+        hideMarker: 1,
+        hideLayer: "main,sub"
+      },
+      viewpoint: VP
     });
-    expect(url).toBe(
-      "https://e.com/app/?x=1#!s:old1/x:1.5/y:2.5/z:14/r:-10/hm:1"
+    expect(buildAppStatePath(app)).toBe(
+      "s:old1/b:osm/t:30/x:1.5/y:2.5/z:14/r:-10/hm:1/hl:main,sub"
     );
   });
 
-  it("上書きする値（showBorder・openedMarker）を予備の値と分けて受ける", () => {
-    const url = stateShareUrl(
-      "https://e.com/app/",
-      { currentMapId: "old1", viewpoint: { x: 1, y: 2, zoom: 3 } },
-      { showBorder: true, openedMarker: "main#p1" }
+  it("地図: <maplat-app> の値が先、無ければ予備の値。どちらも無ければ null", () => {
+    const fallbacks = { currentMapId: "spare" };
+    expect(buildAppStatePath(fakeApp(), { fallbacks })).toBe("s:old1");
+    expect(
+      buildAppStatePath(fakeApp({ currentMapId: null }), { fallbacks })
+    ).toBe("s:spare");
+    expect(buildAppStatePath(null, { fallbacks })).toBe("s:spare");
+    expect(buildAppStatePath(fakeApp({ currentMapId: null }))).toBeNull();
+    expect(
+      buildAppStatePath(fakeApp({ currentMapId: "" }), {
+        fallbacks: { currentMapId: "" }
+      })
+    ).toBeNull();
+    expect(buildAppStatePath(null)).toBeNull();
+  });
+
+  it("視点: <maplat-app> の viewpoint → 予備の値（キーがあるとき）→ getViewpoint()", () => {
+    const spare = { x: 9, y: 8, zoom: 7 };
+    const getViewpoint = vi.fn(() => ({ x: 4, y: 5, zoom: 6, rotation: 0 }));
+    // <maplat-app> の値が先
+    expect(
+      buildAppStatePath(fakeApp({ viewpoint: VP, getViewpoint }), {
+        fallbacks: { viewpoint: spare }
+      })
+    ).toBe("s:old1/x:1.5/y:2.5/z:14/r:-10");
+    // 無ければ予備の値。キーがあれば null・undefined でも getViewpoint() は呼ばない
+    expect(
+      buildAppStatePath(fakeApp({ getViewpoint }), {
+        fallbacks: { viewpoint: spare }
+      })
+    ).toBe("s:old1/x:9/y:8/z:7");
+    expect(
+      buildAppStatePath(fakeApp({ getViewpoint }), {
+        fallbacks: { viewpoint: null }
+      })
+    ).toBe("s:old1");
+    expect(
+      buildAppStatePath(fakeApp({ getViewpoint }), {
+        fallbacks: { viewpoint: undefined }
+      })
+    ).toBe("s:old1");
+    expect(getViewpoint).not.toHaveBeenCalled();
+    // 予備の値のキーが無ければ getViewpoint() に聞く（例外は視点なしとして扱う）
+    expect(buildAppStatePath(fakeApp({ getViewpoint }))).toBe(
+      "s:old1/x:4/y:5/z:6"
     );
+    expect(
+      buildAppStatePath(
+        fakeApp({
+          getViewpoint: () => {
+            throw new Error("not ready");
+          }
+        })
+      )
+    ).toBe("s:old1");
+  });
+
+  it("マーカーの非表示: state の数値が先（0 は出している）、無ければ予備の値", () => {
+    const fallbacks = { hideMarker: true };
+    expect(buildAppStatePath(fakeApp(), { fallbacks })).toBe("s:old1/hm:1");
+    expect(
+      buildAppStatePath(fakeApp({ state: { hideMarker: 0 } }), { fallbacks })
+    ).toBe("s:old1");
+    expect(
+      buildAppStatePath(fakeApp({ state: { hideMarker: 1 } }), {
+        fallbacks: { hideMarker: false }
+      })
+    ).toBe("s:old1/hm:1");
+  });
+
+  it("透過度: state の数値が先、無ければ getTransparency()（数値にならない・例外なら書かない）", () => {
+    expect(
+      buildAppStatePath(
+        fakeApp({ state: { transparency: 30 }, getTransparency: () => 70 })
+      )
+    ).toBe("s:old1/t:30");
+    expect(buildAppStatePath(fakeApp({ getTransparency: () => 70 }))).toBe(
+      "s:old1/t:70"
+    );
+    expect(buildAppStatePath(fakeApp({ getTransparency: () => NaN }))).toBe(
+      "s:old1"
+    );
+    expect(
+      buildAppStatePath(
+        fakeApp({
+          getTransparency: () => {
+            throw new Error("not ready");
+          }
+        })
+      )
+    ).toBe("s:old1");
+  });
+
+  it("枠線・開いた POI: 上書きする値のキーがあればそれが勝つ（false・undefined・null は state の値を打ち消す）", () => {
+    const app = fakeApp({
+      state: { showBorder: true, openedMarker: "main#p1" }
+    });
+    // 上書きが無ければ state の値
+    expect(buildAppStatePath(app)).toBe("s:old1/sb:1/om:main%23p1");
+    // キーがあれば上書きの値
+    expect(
+      buildAppStatePath(app, {
+        overrides: { showBorder: false, openedMarker: undefined }
+      })
+    ).toBe("s:old1");
+    expect(buildAppStatePath(app, { overrides: { openedMarker: null } })).toBe(
+      "s:old1/sb:1"
+    );
+    expect(
+      buildAppStatePath(fakeApp(), {
+        overrides: { showBorder: true, openedMarker: "sub#p2" }
+      })
+    ).toBe("s:old1/sb:1/om:sub%23p2");
+  });
+
+  it("state が無い・読むと例外になるときは空として扱う", () => {
+    expect(buildAppStatePath(fakeApp({ state: undefined }))).toBe("s:old1");
+    const app = fakeApp();
+    Object.defineProperty(app, "state", {
+      get: () => {
+        throw new Error("not ready");
+      }
+    });
+    expect(buildAppStatePath(app)).toBe("s:old1");
+  });
+});
+
+describe("<maplat-app> の状態からの共有の URL（buildShareUrl）", () => {
+  const app = fakeApp({ viewpoint: { x: 1, y: 2, zoom: 3, rotation: 0 } });
+
+  it("app は ? と # を落とす（shareUrlOf と同じ）", () => {
+    expect(buildShareUrl("app", app, "https://e.com/app/?x=1#old")).toBe(
+      "https://e.com/app/"
+    );
+  });
+
+  it("view は ? を保ち、# を状態に置き換える。読み戻せる", () => {
+    const url = buildShareUrl("view", app, "https://e.com/app/?x=1#old", {
+      overrides: { showBorder: true, openedMarker: "main#p1" }
+    });
     expect(url).toBe(
-      "https://e.com/app/#!s:old1/x:1/y:2/z:3/sb:1/om:main%23p1"
+      "https://e.com/app/?x=1#!s:old1/x:1/y:2/z:3/sb:1/om:main%23p1"
     );
-    // 読み戻せる
-    const hash = url.slice(url.indexOf("#"));
-    expect(parseStateHash(hash)).toMatchObject({
+    expect(parseStateHash(url.slice(url.indexOf("#")))).toMatchObject({
       mapID: "old1",
+      position: { x: 1, y: 2, zoom: 3 },
       showBorder: true,
       openedMarker: "main#p1"
     });
   });
 
-  it("上書きする値が無くても組み立つ（層 B のキーは書かれない）", () => {
-    const url = stateShareUrl("https://e.com/app/", {
-      currentMapId: "osm"
-    });
-    expect(url).toBe("https://e.com/app/#!s:osm");
+  it("地図の ID が得られないときは href をそのまま返す", () => {
+    const href = "https://e.com/app/?x=1#old";
+    expect(buildShareUrl("view", null, href)).toBe(href);
+    expect(buildShareUrl("view", fakeApp({ currentMapId: null }), href)).toBe(
+      href
+    );
+  });
+
+  it("URL として読めない href は、最初の # 以降を状態に置き換える", () => {
+    expect(buildShareUrl("view", app, "page.html?x=1#old")).toBe(
+      "page.html?x=1#!s:old1/x:1/y:2/z:3"
+    );
   });
 });
 
@@ -210,6 +372,16 @@ describe("多言語の文字列の選択（normalizeLang・pickLocalized）", ()
     expect(
       pickLocalized({ ja: "地図", "ja-JP": "" }, "ja-JP", { matchBase: true })
     ).toBe("地図"); // 空の完全一致は候補にしない
+  });
+
+  it("pickLocalized: matchBase は言語を normalizeLang で寄せてから選ぶ（既定は寄せない）", () => {
+    const fragment = { zh: "简体", "zh-TW": "繁體", en: "Map" };
+    expect(pickLocalized(fragment, "zh-hk", { matchBase: true })).toBe("繁體");
+    expect(pickLocalized(fragment, "zh-Hant", { matchBase: true })).toBe(
+      "繁體"
+    );
+    // 既定は渡された言語のままの完全一致（zh-hk のキーは無いので en へ落ちる）
+    expect(pickLocalized(fragment, "zh-hk")).toBe("Map");
   });
 });
 

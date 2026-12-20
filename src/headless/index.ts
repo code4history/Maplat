@@ -7,21 +7,23 @@
 export {
   LAYER_B_RESTORE_KEYS,
   parseStateHash,
-  buildStatePath
+  buildStatePath,
+  buildAppStatePath
 } from "./state-url";
-export type { StateUrlValues } from "./state-url";
+export type {
+  StateUrlValues,
+  StateViewpoint,
+  ShareApp,
+  BuildAppStatePathOptions
+} from "./state-url";
 export {
   shareUrlOf,
   twitterShareUrl,
   facebookShareUrl,
   lineShareUrl,
-  stateShareUrl
+  buildShareUrl
 } from "./share";
-export type {
-  ShareUrlType,
-  StateShareReserved,
-  StateShareOverrides
-} from "./share";
+export type { ShareUrlType } from "./share";
 export { encBytes } from "./bytes";
 export { normalizeLang, pickLocalized } from "./lang";
 export type { PickLocalizedOptions } from "./lang";

@@ -215,11 +215,17 @@ describe("共有の URL（getShareUrl）", () => {
     expect(view.startsWith(`${BASE}page.html?x=1#!s:old1/`)).toBe(true);
   });
 
-  it('state-url を指定しないときの getShareUrl("view") は状態を付けない', async () => {
-    history.replaceState(null, "", `${BASE}page.html?x=1`);
+  it('state-url を指定しないときの getShareUrl("view") は状態を付けず、今の URL（? と # 込み）をそのまま返す', async () => {
+    history.replaceState(null, "", `${BASE}page.html?x=1#frag`);
     const ui = await mountUi();
-    expect(ui.getShareUrl("view")).toBe(`${BASE}page.html?x=1`);
-    expect(location.hash).toBe("");
+    // 地図と視点を持っていても、状態は書かない
+    expect(ui.app!.currentMapId).toBe("old1");
+    expect(ui.app!.viewpoint).toBeTruthy();
+    const replaceState = vi.spyOn(history, "replaceState");
+    expect(ui.getShareUrl("view")).toBe(`${BASE}page.html?x=1#frag`);
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(location.href).toBe(`${BASE}page.html?x=1#frag`);
+    expect(ui.getShareUrl("app")).toBe(`${BASE}page.html`);
   });
 });
 
@@ -372,6 +378,75 @@ describe("状態 URL（state-url）", () => {
     expect(ui3.app!.currentMapId).toBe("old2");
     expect(ui3.app!.state.showBorder).toBe(1);
     history.replaceState(null, "", BASE);
+  });
+
+  describe("URL に書く値の選び方（<maplat-app> の値 → 要素が覚えている予備の値。枠線・開いた POI は要素の値で上書き）", () => {
+    /** <maplat-app> の公開のプロパティを、その場の値に差し替える（要素が覚えている値とずらすため）。 */
+    const override = (app: any, name: string, value: unknown) =>
+      Object.defineProperty(app, name, {
+        configurable: true,
+        get: () => value
+      });
+
+    it("地図・視点・マーカーの非表示は <maplat-app> の値を採り、無いときだけ要素の予備の値を使う", async () => {
+      const ui = await mountUi(u => u.setAttribute("state-url", ""));
+      const app = ui.app!;
+      const vp = { ...app.viewpoint! };
+      const state = { ...app.state };
+      // <maplat-app> の値を、要素が覚えている値（old1・起動時の視点・マーカーは出ている）とずらす
+      override(app, "currentMapId", "old2");
+      override(app, "viewpoint", { ...vp, x: 111, y: 222, zoom: 7 });
+      override(app, "state", { ...state, hideMarker: 1 });
+      ui.getShareUrl("view");
+      expect(statePath()).toBe("s:old2/x:111/y:222/z:7/hm:1");
+
+      // <maplat-app> から得られないとき: 要素が覚えている予備の値（getViewpoint() は呼ばない）
+      const getViewpoint = vi.spyOn(app, "getViewpoint");
+      override(app, "currentMapId", null);
+      override(app, "viewpoint", null);
+      const rest = { ...state };
+      delete rest.hideMarker;
+      override(app, "state", rest);
+      ui.getShareUrl("view");
+      expect(statePath()).toBe(`s:old1/x:${vp.x}/y:${vp.y}/z:${vp.zoom}`);
+      expect(getViewpoint).not.toHaveBeenCalled();
+    });
+
+    it("<maplat-app> の state に hideMarker が無いときは、要素が覚えている値を書く", async () => {
+      const ui = await mountUi(u => u.setAttribute("state-url", ""));
+      const app = ui.app!;
+      ui.setHideMarker(true);
+      const rest = { ...app.state };
+      delete rest.hideMarker;
+      override(app, "state", rest);
+      ui.getShareUrl("view");
+      expect(statePath()).toContain("/hm:1");
+      // state に 0 があれば、そちらが勝つ
+      override(app, "state", { ...rest, hideMarker: 0 });
+      ui.getShareUrl("view");
+      expect(statePath()).not.toContain("/hm:");
+    });
+
+    it("枠線・開いた POI は要素の値が勝ち、消した・閉じた状態は <maplat-app> の state に残った値を打ち消す", async () => {
+      const ui = await mountUi(u => u.setAttribute("state-url", ""));
+      const app = ui.app!;
+      // state に残った値（要素は枠線を出しておらず、POI も開いていない）
+      override(app, "state", {
+        ...app.state,
+        showBorder: true,
+        openedMarker: "main#p1"
+      });
+      ui.getShareUrl("view");
+      expect(statePath()).not.toContain("/sb:");
+      expect(statePath()).not.toContain("/om:");
+      // 要素で枠線を出し、POI を開くと書く
+      override(app, "state", { ...app.state, showBorder: false });
+      ui.setShowBorder(true);
+      ui.openMarker("main#p1");
+      ui.getShareUrl("view");
+      expect(statePath()).toContain("/sb:1");
+      expect(statePath()).toContain("/om:main#p1");
+    });
   });
 
   it("状態 URL は起動時の map-id・transparency より強く、起動後は実際の地図が map-id に書き戻される", async () => {

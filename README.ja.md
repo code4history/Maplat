@@ -111,7 +111,7 @@ import '@maplat/ui/element';
 （層 B）を組むときに使ってください。規則は同じで、実装も要素と共通です。
 
 ```typescript
-import { parseStateHash, stateShareUrl, copyText } from '@maplat/ui/headless';
+import { parseStateHash, buildShareUrl, copyText } from '@maplat/ui/headless';
 ```
 
 シグネチャの一覧は

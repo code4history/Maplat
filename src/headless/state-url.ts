@@ -8,7 +8,7 @@
 // 旧 UI の URL をそのまま読め、ここで書いた URL を旧 UI も読める（旧の読み手が知らない区切りは使わない）。
 //
 // import は @maplat/core/common の型だけ（headless の依存の規則。spec/headless-deps.spec.ts）。
-import type { Restore } from "@maplat/core/common";
+import type { MaplatAppElement, Restore } from "@maplat/core/common";
 
 /**
  * 層 B の復元キー（`showBorder`・`openedMarker`）。restore から層 A（`<maplat-app>`）に流すときは
@@ -143,4 +143,124 @@ export function buildStatePath(v: StateUrlValues): string {
     path += `/hl:${v.hideLayer.split(",").map(encodePart).join(",")}`;
   if (v.openedMarker) path += `/om:${encodePart(v.openedMarker)}`;
   return path;
+}
+
+/** 状態を読む相手（`<maplat-app>` の公開面のうち、状態 URL の組み立てに使う部分）。 */
+export type ShareApp = Pick<
+  MaplatAppElement,
+  "currentMapId" | "state" | "viewpoint" | "getViewpoint" | "getTransparency"
+>;
+
+/** 視点のうち状態 URL に書く値。 */
+export interface StateViewpoint {
+  x?: number;
+  y?: number;
+  zoom?: number;
+  rotation?: number;
+}
+
+/** `buildAppStatePath`・`buildShareUrl` に渡す、上書きする値と予備の値。 */
+export interface BuildAppStatePathOptions {
+  /**
+   * 上書きする値（層 B が自分で持つ状態）。キーがあれば `<maplat-app>` の state より優先する
+   * （`showBorder: false`・`openedMarker: undefined`（または null）は、state に値が残っていても書かない）。
+   * キーが無ければ state の値（`showBorder` は boolean、`openedMarker` は文字列）を読む。
+   */
+  overrides?: {
+    showBorder?: boolean;
+    openedMarker?: string | null;
+  };
+  /**
+   * 予備の値。`<maplat-app>` から値が得られないときにだけ使う。
+   * `viewpoint` はキーがあれば（null・undefined でも）`getViewpoint()` を呼ばない。
+   */
+  fallbacks?: {
+    currentMapId?: string | null;
+    viewpoint?: StateViewpoint | null;
+    hideMarker?: boolean;
+  };
+}
+
+const hasKey = (obj: object | undefined, key: string): boolean =>
+  obj !== undefined && Object.prototype.hasOwnProperty.call(obj, key);
+
+/**
+ * `<maplat-app>` の今の状態から、状態 URL の "#!" の後ろの文字列を組み立てる（`<maplat-ui>` が URL に書く規則）。
+ * 値の選び方:
+ *   - 地図: `app.currentMapId` → 予備の `currentMapId`。どちらも無ければ null（URL を作らない）
+ *   - 背景地図・隠した層: `app.state` の文字列
+ *   - 透過度: `app.state.transparency` が数値ならそれ、無ければ `app.getTransparency()`（数値にならなければ書かない）
+ *   - 視点: `app.viewpoint` → 予備の `viewpoint`（キーがあるとき）→ `app.getViewpoint()`
+ *   - マーカーを隠す: `app.state.hideMarker` が数値なら 0 以外で真、無ければ予備の `hideMarker`
+ *   - 枠線・開いた POI: 上書きの値（キーがあるとき）→ `app.state` の値
+ * `app.state` が無い・読むと例外になるときは空として扱う。
+ * @returns 地図の ID が得られないときは null
+ */
+export function buildAppStatePath(
+  app: ShareApp | null | undefined,
+  options?: BuildAppStatePathOptions
+): string | null {
+  const overrides = options?.overrides;
+  const fallbacks = options?.fallbacks;
+  const mapID = app?.currentMapId ?? fallbacks?.currentMapId;
+  if (!mapID) return null;
+  let state: Readonly<Restore>;
+  try {
+    state = app?.state ?? {};
+  } catch {
+    state = {};
+  }
+  let vp: StateViewpoint | null | undefined = app?.viewpoint;
+  if (vp == null) {
+    if (hasKey(fallbacks, "viewpoint")) vp = fallbacks?.viewpoint;
+    else if (app && typeof app.getViewpoint === "function") {
+      try {
+        vp = app.getViewpoint();
+      } catch {
+        vp = null;
+      }
+    }
+  }
+  let transparency: number | undefined =
+    typeof state.transparency === "number" ? state.transparency : undefined;
+  if (
+    transparency === undefined &&
+    app &&
+    typeof app.getTransparency === "function"
+  ) {
+    try {
+      const t = Number(app.getTransparency());
+      if (Number.isFinite(t)) transparency = t;
+    } catch {
+      // 準備前などは書かない
+    }
+  }
+  const showBorder = hasKey(overrides, "showBorder")
+    ? overrides?.showBorder
+    : typeof state.showBorder === "boolean"
+      ? state.showBorder
+      : undefined;
+  const openedMarker = hasKey(overrides, "openedMarker")
+    ? (overrides?.openedMarker ?? undefined)
+    : typeof state.openedMarker === "string"
+      ? state.openedMarker
+      : undefined;
+  return buildStatePath({
+    mapID,
+    backgroundID:
+      typeof state.backgroundID === "string" ? state.backgroundID : undefined,
+    transparency,
+    x: vp?.x,
+    y: vp?.y,
+    zoom: vp?.zoom,
+    rotation: vp?.rotation,
+    showBorder,
+    hideMarker:
+      typeof state.hideMarker === "number"
+        ? state.hideMarker !== 0
+        : fallbacks?.hideMarker,
+    hideLayer:
+      typeof state.hideLayer === "string" ? state.hideLayer : undefined,
+    openedMarker
+  });
 }
