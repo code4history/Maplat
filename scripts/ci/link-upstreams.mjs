@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CI だけで使う上流 link。ci/upstream-links.json の宣言に沿って公開上流の master を作業場所の外へ clone し、
+// CI だけで使う上流 link。ci/upstream-links.json の宣言に沿って公開上流の master（または train/YYYY-MM の枝）を作業場所の外へ clone し、
 // 上流の上流から順に必ず build してから、下流の node_modules をその clone への symlink に差し替える。
 // 5 つの下流 repo（MaplatTin・MaplatCore・Maplat・MaplatEditor・MaplatCorePro）に同一内容で置く。説明は ci/README.md。
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ const capture = (command, args, cwd) => {
   return result.stdout.trim();
 };
 
-// 宣言の検査。link するものは code4history の公開 repo の master だけ。
+// 宣言の検査。link するものは code4history の公開 repo の master か、公開前の変更を集める train/YYYY-MM の枝だけ。
 // { "package": "...", "source": "npm" } は「上流が依存しているが、意図して npm の版を使う」宣言（clone しない）。
 const names = new Set();
 const linked = [];
@@ -39,7 +39,9 @@ for (const entry of entries) {
   }
   if (entry.source !== undefined) throw new Error(`${entry.package}: unknown source ${entry.source}`);
   if (!/^code4history\/[A-Za-z0-9_.-]+$/.test(entry.repository)) throw new Error(`Only public code4history repositories are allowed: ${entry.repository}`);
-  if (entry.ref !== 'master') throw new Error(`Only the public master ref is allowed for ${entry.package}`);
+  if (entry.ref !== 'master' && !/^train\/\d{4}-(0[1-9]|1[0-2])$/.test(entry.ref)) {
+    throw new Error(`Only the public master ref or a train/YYYY-MM branch is allowed for ${entry.package}`);
+  }
   linked.push(entry);
 }
 
@@ -82,7 +84,7 @@ for (const record of records.values()) {
   }
 }
 if (undeclared.length > 0) {
-  throw new Error(`Upstream dependencies missing from ci/upstream-links.json (add a master entry, or { "package": ..., "source": "npm" }):\n  ${undeclared.join('\n  ')}`);
+  throw new Error(`Upstream dependencies missing from ci/upstream-links.json (add a master or train/YYYY-MM entry, or { "package": ..., "source": "npm" }):\n  ${undeclared.join('\n  ')}`);
 }
 
 function linkPackage(parentDir, packageName, targetDir) {
