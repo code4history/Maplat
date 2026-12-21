@@ -30,7 +30,7 @@ export interface PwaOptions {
 
 const registrations = new Map<
   string,
-  Promise<ServiceWorkerRegistration | undefined>
+  Promise<ServiceWorkerRegistration | undefined> | undefined
 >();
 const iconsAdded = new Set<string>();
 
@@ -49,17 +49,20 @@ function appendLink(head: HTMLElement, attrs: Record<string, string>) {
   head.appendChild(link);
 }
 
-/** Service Worker を登録する（失敗は console.error へ出して undefined に解決。旧と同じ文言）。 */
+/**
+ * Service Worker を登録する（失敗は console.error へ出して undefined に解決。旧と同じ文言）。
+ * @returns 登録の Promise。Service Worker が使えない環境では登録せず undefined（待つものも無い）
+ */
 function register(
   worker: string,
   scope: string
-): Promise<ServiceWorkerRegistration | undefined> {
+): Promise<ServiceWorkerRegistration | undefined> | undefined {
   if (typeof navigator === "undefined" || !navigator.serviceWorker) {
     console.error(
       "Failed to register service worker:",
       "Service worker is not supported"
     );
-    return Promise.resolve(undefined);
+    return undefined;
   }
   return navigator.serviceWorker.register(worker, { scope }).then(
     reg => reg,
@@ -78,7 +81,8 @@ export function resetPwaRegistryForTest(): void {
 
 /**
  * PWA を有効にする。
- * @returns Service Worker の登録（登録しなかった・失敗したら undefined に解決）。URL が不正なら undefined
+ * @returns Service Worker の登録の Promise（失敗は undefined に解決）。登録しないとき
+ *   （`worker: null`・Service Worker が使えない環境・URL が不正）は undefined で、待つものも無い
  */
 export function initPwa(
   options: PwaOptions
@@ -102,14 +106,15 @@ export function initPwa(
     appendLink(head, { rel: "manifest", href: manifest });
   }
 
-  let registration: Promise<ServiceWorkerRegistration | undefined>;
-  if (worker === null) {
-    registration = Promise.resolve(undefined);
-  } else {
+  let registration: Promise<ServiceWorkerRegistration | undefined> | undefined;
+  if (worker !== null) {
     const key = `${resolveKey(worker)}|${resolveKey(scope)}`;
-    const known = registrations.get(key);
-    registration = known ?? register(worker, scope);
-    if (!known) registrations.set(key, registration);
+    if (registrations.has(key)) {
+      registration = registrations.get(key);
+    } else {
+      registration = register(worker, scope);
+      registrations.set(key, registration);
+    }
   }
 
   const manifestKey = resolveKey(manifest);

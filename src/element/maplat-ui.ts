@@ -184,6 +184,8 @@ const ATTR_PRESENTATION_MODE = uiAttr("presentation-mode");
 const ATTR_TAP_DURATION = uiAttr("tap-duration");
 const ATTR_TAP_UI_VANISH = uiAttr("tap-ui-vanish");
 const ATTR_APP_ENVELOPE = uiAttr("app-envelope");
+// Service Worker の登録の完了を待つかを見分けるキー（層 A の enable-cache）
+const ATTR_ENABLE_CACHE = LAYER_A_ATTR_BY_PROP.get("enableCache")!;
 // 起動時だけ効くキー（state-url・pwa-*。起動後の変更は警告して無視する）
 const ATTR_STATE_URL = uiAttr("state-url");
 const ATTR_PWA_MANIFEST = uiAttr("pwa-manifest");
@@ -1433,19 +1435,46 @@ export class MaplatUiElement extends BaseElement {
     if (!this.isConnected) return;
     this.#start();
     const found = this.#findChild();
-    if (found) {
-      if (found !== this.#app || !this.#unsubscribe) this.#bind(found);
+    // 子が無ければ <maplat-app slot="map"> を自分の light DOM の子として作る。
+    // 層 A のキーは繋ぐ前に流す（子は繋がった拍の後で作成を始めるので、同じ拍の値を取りこぼさない）
+    const created = found
+      ? null
+      : (document.createElement(MAPLAT_APP_TAG) as MaplatAppElement);
+    if (created) created.setAttribute("slot", "map");
+    // Service Worker の登録を、Core に地図を作らせる前に始めて待つ（MaplatCore#187）。
+    // これより早く地図を作ると、登録がまだ見えない境界（実測 5〜30 ミリ秒）で Core が制御を待たず、
+    // そのページの間タイルキャッシュが効かなくなる
+    const registration = this.#startPwa(found ?? created);
+    const connect = () => {
+      if (found) {
+        if (found !== this.#app || !this.#unsubscribe) this.#bind(found);
+      } else if (created) {
+        this.#bind(created);
+        this.appendChild(created);
+      }
+      document.addEventListener("keydown", this.#onDocumentKeyDown, true);
+      document.addEventListener(
+        "pointerdown",
+        this.#onDocumentPointerDown,
+        true
+      );
+    };
+    // 待つのは enable-cache かつ Service Worker が使えるときだけ。登録の失敗でも例外で止めず進む
+    if (registration && this.#awaitSwRegistration()) {
+      registration.then(connect, connect);
     } else {
-      // 子が無ければ <maplat-app slot="map"> を自分の light DOM の子として作る。
-      // 層 A のキーは繋ぐ前に流す（子は繋がった拍の後で作成を始めるので、同じ拍の値を取りこぼさない）
-      const app = document.createElement(MAPLAT_APP_TAG) as MaplatAppElement;
-      app.setAttribute("slot", "map");
-      this.#bind(app);
-      this.appendChild(app);
+      connect();
     }
-    document.addEventListener("keydown", this.#onDocumentKeyDown, true);
-    document.addEventListener("pointerdown", this.#onDocumentPointerDown, true);
-    this.#startPwa();
+  }
+
+  /**
+   * Service Worker の登録の完了を待つか（Core に地図を作らせる前に）。
+   * 待つのは enable-cache が真で Service Worker が使えるときだけ。それ以外は登録の結果に
+   * 依らないので待たない（起動を遅らせない）
+   */
+  #awaitSwRegistration(): boolean {
+    if (this.#parseOwnAttribute(ATTR_ENABLE_CACHE) !== true) return false;
+    return typeof navigator !== "undefined" && !!navigator.serviceWorker;
   }
 
   /** 起動（最初の #setup）: 起動時だけ効く層 B のキーの値を取り、状態 URL の監視を始める。 */
@@ -1813,19 +1842,22 @@ export class MaplatUiElement extends BaseElement {
   /**
    * PWA を有効にする（pwa-manifest が起動時に与えられていたら 1 回だけ。旧 initPwa）。
    * pwa-manifest が true なら既定のパス ./pwa/${appId}_manifest.json（appId は子の app-id ＞ appOption ＞ "sample"）。
+   * @param appForId 既定の manifest の appId を読む子（この呼び出しのあとで繋ぐ子でも読める）
+   * @returns Service Worker の登録の Promise（拒否は受け止めて undefined に解決）。登録しない
+   *   とき（`pwa-manifest` が無い・`worker: null`・Service Worker が使えない・URL が不正）は undefined
    */
-  #startPwa() {
-    if (this.#pwaStarted || !this.#startup) return;
+  #startPwa(appForId?: MaplatAppElement | null): Promise<unknown> | undefined {
+    if (this.#pwaStarted || !this.#startup) return undefined;
     const manifest = this.#startup.get(ATTR_PWA_MANIFEST.prop);
-    if (manifest === undefined || manifest === false) return;
+    if (manifest === undefined || manifest === false) return undefined;
     this.#pwaStarted = true;
     let url: string;
     if (manifest === true) {
       const option = this.#ownAppOption();
       const appId =
-        this.#app?.appId ??
+        appForId?.appId ??
         // 子の登録の前（公開面がまだ無い）でも属性は読める
-        this.#app?.getAttribute("app-id") ??
+        appForId?.getAttribute("app-id") ??
         (typeof option?.appid === "string" ? option.appid : undefined) ??
         (typeof option?.appId === "string" ? option.appId : undefined) ??
         "sample";
@@ -1833,7 +1865,7 @@ export class MaplatUiElement extends BaseElement {
     } else {
       url = String(manifest);
     }
-    void initPwa({
+    return initPwa({
       manifest: url,
       worker: this.#pwaNoWorker
         ? null

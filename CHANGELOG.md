@@ -16,6 +16,10 @@
 ### Removed
 - デモ（Pages）に出ていた、タイル作成ツールが出した古い見本の HTML 2 本（`public/tiles/morioka_ndl_affine/googlemaps.html`・`openlayers.html`）を消した。アプリもデモも使っていない。npm の配布物には元から入っていない。Pages に出る `public/` の HTML も、`index.html` と同じく第三者の配布物に `integrity` を求める試験の対象にした
 
+### Fixed
+- `<maplat-ui>` が Service Worker の登録（`pwa-manifest`）の完了を待たずに地図の読み込みを進めていたのを直した。`enable-cache` かつ Service Worker が使えるときは、`navigator.serviceWorker.register` の Promise が解決するまで子 `<maplat-app>` に地図を作らせない（`enable-cache` が無いとき・Service Worker が使えない環境・`pwa-manifest` が無いときは待たない。登録の失敗でも例外で止めず今までどおり進む）。背景: Core は最初の地図の登録の前に Service Worker の制御を最大 3 秒待つが、登録がまだ見えないときは待たない（タイルキャッシュ無効）ため、register() の完了を待たないと遅い端末で初回のタイルキャッシュが効かなくなることがあった（code4history/MaplatCore#187）。e2e（Chromium・再試行なし）で、Service Worker の install を 1500 ms 遅らせて競合を強制し、初回からキャッシュが効くことと、待ちを外すと効かなくなること（陽性対照）を確かめた
+- `<maplat-ui>` used to go on loading maps without waiting for the Service Worker registration (`pwa-manifest`) to finish. When `enable-cache` is on and Service Workers are available it now holds off creating maps in the child `<maplat-app>` until the `navigator.serviceWorker.register` promise settles (it does not wait when `enable-cache` is off, Service Workers are unavailable, or there is no `pwa-manifest`, and a failed registration still does not throw). Background: MaplatCore waits up to 3 seconds for the Service Worker to take control before the first map registration, but does not wait when the registration is not visible yet (tile cache stays off), so on slow devices a first visit could end up with no tile cache (code4history/MaplatCore#187). An e2e (Chromium, no retries) forces the race by delaying the Service Worker install by 1500 ms and confirms both that the cache works on the first visit and that removing the wait breaks it (positive control)
+
 ## [1.3.0] - 2026-12-07
 
 1.3.0-rc.2 と同じ内容の正式版です（版番号と、内部依存の指定を RC から正式版（^1.1.2・^1.2.0・^1.3.0）へ戻したことだけが違います）。変更点は 1.3.0-rc.2 までの各項を参照してください。
