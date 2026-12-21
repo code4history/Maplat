@@ -13,6 +13,9 @@ The conceptual explanation and usage patterns live in the
   2.0)
 - [MaplatUi class](maplat-ui.md) — static methods, constructor, instance methods
   (**deprecated**; closes in 2.0)
+- [`@maplat/ui/headless`](maplat-ui-headless.md) — DOM-free logic (state URLs,
+  share URLs, byte formatting, localized strings, clipboard copy, QR SVG,
+  license icons) for building your own layer B
 - [MaplatAppOption](maplat-app-option.md) — option object properties
 - [Migration from the legacy UI DOM (Shadow DOM)](migration-ui-shadow-dom.md) — `::part` / CSS variables mapping
 

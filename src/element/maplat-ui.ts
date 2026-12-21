@@ -55,25 +55,29 @@ import {
   type Viewpoint
 } from "@maplat/core/common";
 import { getIcon } from "../icons";
-import { LICENSE_ICONS } from "./license_images";
+import {
+  LICENSE_WITHOUT_ICON,
+  licenseFallback,
+  licenseIconUrl
+} from "../headless/license-icons";
 import { safeImageUrl, safeWebUrl } from "../poi_safe";
 import browserLanguage from "../browserlanguage";
-import {
-  loadLanguage,
-  normalizeLang,
-  pickLocalized,
-  translateKey
-} from "./i18n";
+import { loadLanguage, translateKey } from "./i18n";
+import { normalizeLang, pickLocalized } from "../headless/lang";
 import { initPwa } from "./pwa";
 import { buildPoiBody } from "./poi-html";
+import { renderQr } from "./share";
 import {
+  copyText,
+  encBytes,
   facebookShareUrl,
-  renderQr,
   shareUrlOf,
   twitterShareUrl,
-  type ShareUrlType
-} from "./share";
-import { buildStatePath, parseStateHash } from "./state-url";
+  type ShareUrlType,
+  LAYER_B_RESTORE_KEYS,
+  buildAppStatePath,
+  parseStateHash
+} from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
 import { pointInPolygon, polygonArea } from "../shared/geo";
 import { resolveRelativeLink } from "../shared/text";
@@ -158,9 +162,6 @@ const LAYER_A_STATE_ATTRS: readonly AttrDef[] = LAYER_A_ATTRS.filter(
 // 子ごとの「層 B が流したキー」と「最初に繋いだ時点で子が自分で持っていた状態のキー」（繋ぎ直しても取り違えない）
 const FLOWED_BY_CHILD = new WeakMap<Element, Set<string>>();
 const OWNED_STATE_BY_CHILD = new WeakMap<Element, Set<string>>();
-/** restore のうち層 B が使う拡張キー（子へは流さない）。 */
-const LAYER_B_RESTORE_KEYS = ["showBorder", "openedMarker"];
-
 /** 層 B の属性の定義を共有の表（@maplat/core/common の MAPLAT_UI_ATTRIBUTES）から引く。 */
 function uiAttr(attr: string): AttrDef {
   const def = MAPLAT_UI_ATTRIBUTES.find(d => d.attr === attr);
@@ -259,8 +260,6 @@ function envelopeFill(color: string): string {
   const b = parseInt(hex.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, 0.4)`;
 }
-/** アイコンを持たないライセンスの語彙（旧 ui_utils の LICENSE_WITHOUT_ICON と同じ文字列）。 */
-const LICENSE_WITHOUT_ICON = "Custom";
 
 /**
  * 提供元の申告の出典が変わったときに Core の出典の箱から上がる DOM の事象（Core の `<maplat-app>` の
@@ -317,33 +316,6 @@ const BaseElement: typeof HTMLElement =
 function normalizeDegree(deg: number): number {
   const d = ((((deg + 180) % 360) + 360) % 360) - 180;
   return d === -180 ? 180 : d;
-}
-
-/** バイト数の表し方（旧 ui_utils.encBytes と同じ規則・同じ刻み）。 */
-function encBytes(bytes: number): string {
-  const suffixes = ["Bytes", "KBytes", "MBytes", "GBytes"];
-  let suffix = "Bytes";
-  for (const s of suffixes) {
-    suffix = s;
-    if (bytes < 1000) break;
-    bytes = bytes / 1000;
-  }
-  return `${Math.floor(bytes * 10) / 10} ${suffix}`;
-}
-
-/**
- * ライセンスが空のときの既定値（旧 ui_utils.resolveLicenseFallback と同じ規則）。
- * 旧は source の isWmts() で分けていたが、層 B には無いので listMaps() の isOldMap で代用する
- * （古地図＝Maplat の地図、それ以外＝WMTS のベースマップ。同じ分岐になる）。
- */
-function licenseFallback(
-  key: "license" | "dataLicense",
-  value: string | undefined,
-  isWmts: boolean
-): string {
-  if (value) return value;
-  if (key === "license") return "All right reserved";
-  return isWmts ? "All right reserved" : "CC BY-SA";
 }
 
 /** 帰属表記などの本文を比べる用の文字（連続する空白を 1 つにし、前後を落とす）。 */
@@ -2517,38 +2489,20 @@ export class MaplatUiElement extends BaseElement {
     if (!this.#stateUrlOn() || this.#restoring) return;
     const app = this.#app;
     if (!app || !this.#appReady || typeof location === "undefined") return;
-    const mapID = app.currentMapId ?? this.#currentMapId;
-    if (!mapID) return;
-    let state: Readonly<Restore>;
-    try {
-      state = app.state ?? {};
-    } catch {
-      state = {};
-    }
-    const vp = app.viewpoint ?? this.#viewpoint;
-    const transparency =
-      typeof state.transparency === "number"
-        ? state.transparency
-        : this.#readTransparency(app);
+    // 値の選び方（<maplat-app> の値 → 予備の値。枠線・開いた POI は層 B の値で上書き）は headless が持つ
     const opened = this.#poi?.namespaceID;
-    const path = buildStatePath({
-      mapID,
-      backgroundID:
-        typeof state.backgroundID === "string" ? state.backgroundID : undefined,
-      transparency,
-      x: vp?.x,
-      y: vp?.y,
-      zoom: vp?.zoom,
-      rotation: vp?.rotation,
-      showBorder: this.#showBorder,
-      hideMarker:
-        typeof state.hideMarker === "number"
-          ? state.hideMarker !== 0
-          : this.#hideMarker,
-      hideLayer:
-        typeof state.hideLayer === "string" ? state.hideLayer : undefined,
-      openedMarker: typeof opened === "string" ? opened : undefined
+    const path = buildAppStatePath(app, {
+      overrides: {
+        showBorder: this.#showBorder,
+        openedMarker: typeof opened === "string" ? opened : undefined
+      },
+      fallbacks: {
+        currentMapId: this.#currentMapId,
+        viewpoint: this.#viewpoint,
+        hideMarker: this.#hideMarker
+      }
     });
+    if (path === null) return;
     if (path === this.#pathThatSet) return;
     this.#pathThatSet = path;
     try {
@@ -3398,24 +3352,9 @@ export class MaplatUiElement extends BaseElement {
     }
   }
 
-  /** クリップボードへ写す（旧と同じく Clipboard API が無ければ textarea と execCommand で）。 */
+  /** クリップボードへ写す（headless の copyText。写せなかったら例外を投げて呼び手に知らせる）。 */
   async #copyText(text: string): Promise<void> {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    try {
-      area.select();
-      if (!document.execCommand("copy")) throw new Error("copy was rejected");
-    } finally {
-      area.remove();
-    }
+    if (!(await copyText(text))) throw new Error("copy was rejected");
   }
 
   // ---- 範囲外・GPS のエラー（旧 ui_init.ts:341-419 の initGpsHandlers・modal_gpsD）----
@@ -4280,21 +4219,18 @@ export class MaplatUiElement extends BaseElement {
    */
   #licenseCell(license: string, note: string): DocumentFragment {
     const fragment = document.createDocumentFragment();
-    if (license && license !== LICENSE_WITHOUT_ICON) {
-      const fileName = `${license.toLowerCase().replace(/ /g, "_")}.png`;
-      const icon = LICENSE_ICONS[fileName];
-      if (icon !== undefined) {
-        const img = document.createElement("img");
-        img.className = "license";
-        img.alt = license;
-        img.src = icon;
-        fragment.appendChild(img);
-      } else {
-        const span = document.createElement("span");
-        span.className = "license-text";
-        span.textContent = license;
-        fragment.appendChild(span);
-      }
+    const icon = licenseIconUrl(license);
+    if (icon !== undefined) {
+      const img = document.createElement("img");
+      img.className = "license";
+      img.alt = license;
+      img.src = icon;
+      fragment.appendChild(img);
+    } else if (license && license !== LICENSE_WITHOUT_ICON) {
+      const span = document.createElement("span");
+      span.className = "license-text";
+      span.textContent = license;
+      fragment.appendChild(span);
     }
     if (note) {
       const div = document.createElement("div");

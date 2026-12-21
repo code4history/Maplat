@@ -1,0 +1,38 @@
+// `@maplat/ui/headless` の入口。DOM にも `<maplat-ui>` の内部状態にも依存しない純粋なロジックだけを公開する。
+// `<maplat-ui>` を使わずに独自の UI を組む利用側（層 B を自前で書く場合）が、同じ規則の実装を写さずに使える
+// ようにするため（Issue #350）。`@maplat/ui` の公開 API として semver で守る。
+//
+// 依存は @maplat/core/common の型（import type）だけ。@maplat/core 本体・OpenLayers・DOM のグローバルに
+// 届かない（spec/headless-deps.spec.ts が機械的に確かめる）。
+export {
+  LAYER_B_RESTORE_KEYS,
+  parseStateHash,
+  buildStatePath,
+  buildAppStatePath
+} from "./state-url";
+export type {
+  StateUrlValues,
+  StateViewpoint,
+  ShareApp,
+  BuildAppStatePathOptions
+} from "./state-url";
+export {
+  shareUrlOf,
+  twitterShareUrl,
+  facebookShareUrl,
+  lineShareUrl,
+  buildShareUrl
+} from "./share";
+export type { ShareUrlType } from "./share";
+export { encBytes } from "./bytes";
+export { normalizeLang, pickLocalized } from "./lang";
+export type { PickLocalizedOptions } from "./lang";
+export { copyText } from "./copy";
+export { buildQrSvg } from "./qr";
+export type { QrModules } from "./qr";
+export {
+  LICENSE_ICONS,
+  LICENSE_WITHOUT_ICON,
+  licenseIconUrl,
+  licenseFallback
+} from "./license-icons";

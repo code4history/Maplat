@@ -103,6 +103,20 @@ import '@maplat/ui/element';
 [`docs/api/maplat-ui-element.ja.md`](docs/api/maplat-ui-element.ja.md) を参照してください。
 `MaplatUi` クラスは非推奨で、1.x の間はそのまま使え、次のメジャー版（2.0）で閉じます。
 
+### Headless ロジック（`@maplat/ui/headless`）
+
+ビューア自身が使う純粋なロジック（状態 URL・共有の URL・バイト数の整形・多言語の文字列の
+選択・クリップボードのコピー・QR の SVG の組み立て・ライセンスのアイコン）を
+`@maplat/ui/headless` として公開しています。`<maplat-ui>` を使わずに独自のビューア
+（層 B）を組むときに使ってください。規則は同じで、実装も要素と共通です。
+
+```typescript
+import { parseStateHash, buildShareUrl, copyText } from '@maplat/ui/headless';
+```
+
+シグネチャの一覧は
+[`docs/api/maplat-ui-headless.ja.md`](docs/api/maplat-ui-headless.ja.md) を参照してください。
+
 ### CDN（jsDelivr）
 
 バンドルせずにブラウザで直接利用する場合は、依存関係（OpenLayers）を先に読み込む

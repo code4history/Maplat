@@ -1,6 +1,7 @@
-// ライセンスのアイコン（地図情報のライセンスの行）の URL の表。
+// ライセンスのアイコン（地図情報のライセンスの行）。`@maplat/ui/headless` から公開する。
 // 旧 UI（src/pointer_images.ts）と同じく PNG を import してバンドラに URL を解かせる（配布物の置き場や
-// ページの基点に依らない）。ここは画像の import と表だけを持つ（地図・層 A には触れない）。
+// ページの基点に依らない）。バンドルでは PNG 12 枚が data URL になる。ここは画像の import と表・
+// 語彙の処理だけを持つ（地図・層 A には触れない）。
 // キーは旧 ui_utils.renderLicenseCell が作るファイル名（ライセンスの語彙を小文字にして空白を _ にしたもの）。
 // @ts-expect-error - PNG imports handled by Vite
 import Maplat from "../../assets/parts/Maplat.png";
@@ -42,3 +43,32 @@ export const LICENSE_ICONS: Record<string, string> = {
   "odbl.png": odbl,
   "pd.png": pd
 };
+
+/** アイコンを持たないライセンスの語彙（旧 ui_utils の LICENSE_WITHOUT_ICON と同じ文字列）。 */
+export const LICENSE_WITHOUT_ICON = "Custom";
+
+/**
+ * ライセンスの語彙からアイコンの URL（バンドルでは data URL）を引く。
+ * アイコンを持たない語彙（`LICENSE_WITHOUT_ICON`）・表にない語彙・空は undefined
+ * （相対 URL を取りに行かず、文言だけで出す）。
+ */
+export function licenseIconUrl(license: string): string | undefined {
+  if (!license || license === LICENSE_WITHOUT_ICON) return undefined;
+  const fileName = `${license.toLowerCase().replace(/ /g, "_")}.png`;
+  return LICENSE_ICONS[fileName];
+}
+
+/**
+ * ライセンスが空のときの既定値（旧 ui_utils.resolveLicenseFallback と同じ規則）。
+ * 旧は source の isWmts() で分けていたが、層 B には無いので listMaps() の isOldMap で代用する
+ * （古地図＝Maplat の地図、それ以外＝WMTS のベースマップ。同じ分岐になる）。
+ */
+export function licenseFallback(
+  key: "license" | "dataLicense",
+  value: string | undefined,
+  isWmts: boolean
+): string {
+  if (value) return value;
+  if (key === "license") return "All right reserved";
+  return isWmts ? "All right reserved" : "CC BY-SA";
+}

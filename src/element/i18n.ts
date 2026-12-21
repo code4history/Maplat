@@ -16,8 +16,8 @@
 //     引けるようにする（旧 UI と同じキーの集合）。
 //   - 無い言語（読み込みに失敗した場合を含む）は en に落ちる。zh-hk・zh-hant は zh-TW に寄せる。
 //
-// import は @maplat/core/common の型だけ（<maplat-ui> の依存の規則。spec/element-deps.spec.ts）。
-import type { Localized } from "@maplat/core/common";
+// 多言語の文字列の選択（normalizeLang・pickLocalized）は headless が持つ（実装は 1 つ）。
+import { normalizeLang } from "../headless/lang";
 
 type Dict = Record<string, string>;
 
@@ -468,12 +468,7 @@ export function loadLanguage(lang: string): Promise<Dict> {
   return task;
 }
 
-/** 旧 UI と同じ正規化（ui_init.ts の i18nLoader: zh-hk・zh-hant は zh-TW）。 */
-export function normalizeLang(lang: string): string {
-  const lower = lang.toLowerCase();
-  if (lower === "zh-hk" || lower === "zh-hant") return "zh-TW";
-  return lang;
-}
+export { normalizeLang, pickLocalized } from "../headless/lang";
 
 /** 旧の辞書の入れ子（$t(key)）を辞書の値で解く（旧 UI の言語ファイルでは未使用。念のため）。 */
 function expandNesting(text: string, dict: Dict, depth = 0): string {
@@ -514,26 +509,4 @@ export function translateKey(
   const raw = dict[key] ?? STRINGS.en[key] ?? key;
   const nested = expandNesting(raw, dict);
   return option ? interpolate(nested, option) : nested;
-}
-
-/**
- * 多言語の文字列（{ja: "…", en: "…"}）から lang の値を選ぶ（旧 MaplatUi.translate の選び方:
- * 現在の言語 → en → 最初の空でない言語。空文字の言語は候補にしない。全部空なら ""）。
- */
-export function pickLocalized(
-  fragment: Localized | undefined | null,
-  lang: string
-): string | undefined {
-  if (fragment == null) return undefined;
-  if (typeof fragment === "string") return fragment;
-  if (typeof fragment !== "object") return String(fragment);
-  let first: string | undefined;
-  let en: string | undefined;
-  for (const [key, value] of Object.entries(fragment)) {
-    if (!value) continue;
-    if (key === lang) return value;
-    if (key === "en" && en === undefined) en = value;
-    if (first === undefined) first = value;
-  }
-  return en ?? first ?? "";
 }
