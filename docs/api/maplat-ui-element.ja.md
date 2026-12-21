@@ -513,6 +513,13 @@ UI の文言は 11 言語あります: `de`・`en`・`es`・`fr`・`id`・`ja`�
 3 つの URL は `http(s)` か相対 URL でなければならず、そうでなければ警告して PWA を
 有効にしません。
 
+`enable-cache`（要素か、子の `<maplat-app>` に書いたもの）も真で Service Worker が
+使えるときは、登録（`navigator.serviceWorker.register` の Promise）が決着するまで、
+子 `<maplat-app>` を繋ぎません（地図を作らせません）。先に地図を作ると、初めて開いた
+ページでタイルキャッシュが効かないことがあるためです。登録が失敗しても、5 秒たっても
+決着しなくても、そのまま地図の読み込みへ進みます。`enable-cache` が無いとき・Service
+Worker が使えない環境・`pwa-worker="false"` では待ちません。
+
 ## `MaplatUi` クラスとの関係
 
 1.x の `@maplat/ui` は、旧 `MaplatUi` クラスと要素の両方を出します。**クラスは
