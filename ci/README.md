@@ -11,9 +11,10 @@
 ]
 ```
 
-- **clone できるのは `code4history/*` の公開 repo の `master` だけ。** それ以外の repository・ref（枝・tag・SHA・fork・`nayutainc/*`）は、script が失敗して拒みます。
+- **clone できるのは `code4history/*` の公開 repo の `master` と、`train/YYYY-MM` の形の枝だけ。** それ以外の repository・ref（ほかの枝・tag・SHA・fork・`nayutainc/*`）は、script が失敗して拒みます。
+- `train/YYYY-MM` を指すのは、上流の `master` にまだ無い変更を、同じ名前の枝の上で先に使うときです。その枝が `master` に入ったら、`ref` を `master` に戻します。
 - `{ "package": ..., "source": "npm" }` は「上流が依存しているが、意図して npm の版を使う」宣言です（clone しません）。
-- **link した上流が `dependencies`・`optionalDependencies`・`peerDependencies` に持つ `@maplat/*`・`@c4h/*` は、すべて宣言が要ります**（master で link するか、`source: "npm"` か）。宣言が無いと失敗します。黙って npm の版で上流を build させないためです。
+- **link した上流が `dependencies`・`optionalDependencies`・`peerDependencies` に持つ `@maplat/*`・`@c4h/*` は、すべて宣言が要ります**（`master` か `train/YYYY-MM` で link するか、`source: "npm"` か）。宣言が無いと失敗します。黙って npm の版で上流を build させないためです。
 - 上流同士の依存（例: Core → Transform）は、同じ clone を指す symlink でつなぎます。
 
 ## 上流の側の条件
