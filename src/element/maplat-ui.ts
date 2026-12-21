@@ -186,6 +186,8 @@ const ATTR_TAP_UI_VANISH = uiAttr("tap-ui-vanish");
 const ATTR_APP_ENVELOPE = uiAttr("app-envelope");
 // Service Worker の登録の完了を待つかを見分けるキー（層 A の enable-cache）
 const ATTR_ENABLE_CACHE = LAYER_A_ATTR_BY_PROP.get("enableCache")!;
+// Service Worker の登録の完了を待つ上限（ミリ秒）。過ぎたら待たずに地図の読み込みへ進む
+const SW_REGISTRATION_WAIT_MS = 5000;
 // 起動時だけ効くキー（state-url・pwa-*。起動後の変更は警告して無視する）
 const ATTR_STATE_URL = uiAttr("state-url");
 const ATTR_PWA_MANIFEST = uiAttr("pwa-manifest");
@@ -846,6 +848,10 @@ export class MaplatUiElement extends BaseElement {
   // 起動時の拡張キー（restore・状態 URL・restoreSession の showBorder・openedMarker）を当てたか
   #startupStateApplied = false;
   #pwaStarted = false;
+  // Service Worker の登録の待ち（決着するか上限の時間が過ぎるまで。その後は undefined）
+  #pwaPending: Promise<unknown> | undefined;
+  // #setup の印（登録の待ちの間に繋ぎ直されたら、古い待ちの続きを捨てる）
+  #setupToken = 0;
   // 最後の GPS の結果のエラー（旧 lastGPSError。alwaysGpsOn のときの GPS ボタンの再表示に使う）
   #lastGpsError: string | undefined;
   // 範囲外・GPS エラーのモーダルに出している内容（開いたまま言語を変えたら、これで題名と本文を描き直す）
@@ -1434,23 +1440,21 @@ export class MaplatUiElement extends BaseElement {
   #setup() {
     if (!this.isConnected) return;
     this.#start();
-    const found = this.#findChild();
-    // 子が無ければ <maplat-app slot="map"> を自分の light DOM の子として作る。
-    // 層 A のキーは繋ぐ前に流す（子は繋がった拍の後で作成を始めるので、同じ拍の値を取りこぼさない）
-    const created = found
-      ? null
-      : (document.createElement(MAPLAT_APP_TAG) as MaplatAppElement);
-    if (created) created.setAttribute("slot", "map");
-    // Service Worker の登録を、Core に地図を作らせる前に始めて待つ（MaplatCore#187）。
-    // これより早く地図を作ると、登録がまだ見えない境界（実測 5〜30 ミリ秒）で Core が制御を待たず、
-    // そのページの間タイルキャッシュが効かなくなる
-    const registration = this.#startPwa(found ?? created);
+    // 待ちの間に繋ぎ直された（DOM 内の移動など）ら、古い待ちの続きは捨てる（子を二重に作らない）
+    const token = ++this.#setupToken;
     const connect = () => {
+      // 待ちの間に外されたら繋がない（次に繋がったときの #setup が改めて繋ぐ）
+      if (token !== this.#setupToken || !this.isConnected) return;
+      const found = this.#findChild();
       if (found) {
         if (found !== this.#app || !this.#unsubscribe) this.#bind(found);
-      } else if (created) {
-        this.#bind(created);
-        this.appendChild(created);
+      } else {
+        // 子が無ければ <maplat-app slot="map"> を自分の light DOM の子として作る。
+        // 層 A のキーは繋ぐ前に流す（子は繋がった拍の後で作成を始めるので、同じ拍の値を取りこぼさない）
+        const app = document.createElement(MAPLAT_APP_TAG) as MaplatAppElement;
+        app.setAttribute("slot", "map");
+        this.#bind(app);
+        this.appendChild(app);
       }
       document.addEventListener("keydown", this.#onDocumentKeyDown, true);
       document.addEventListener(
@@ -1459,8 +1463,13 @@ export class MaplatUiElement extends BaseElement {
         true
       );
     };
+    // Service Worker の登録を、Core に地図を作らせる前に始めて待つ（MaplatCore#187）。
+    // これより早く地図を作ると、登録がまだ見えない境界（実測 5〜30 ミリ秒）で Core が制御を待たず、
+    // そのページの間タイルキャッシュが効かなくなる
+    const child = this.#findChild();
+    const registration = this.#startPwa(child);
     // 待つのは enable-cache かつ Service Worker が使えるときだけ。登録の失敗でも例外で止めず進む
-    if (registration && this.#awaitSwRegistration()) {
+    if (registration && this.#awaitSwRegistration(child)) {
       registration.then(connect, connect);
     } else {
       connect();
@@ -1470,10 +1479,19 @@ export class MaplatUiElement extends BaseElement {
   /**
    * Service Worker の登録の完了を待つか（Core に地図を作らせる前に）。
    * 待つのは enable-cache が真で Service Worker が使えるときだけ。それ以外は登録の結果に
-   * 依らないので待たない（起動を遅らせない）
+   * 依らないので待たない（起動を遅らせない）。enable-cache は子が自分で持っていれば子の値
+   * （子へ流すときと同じ優先順位）
    */
-  #awaitSwRegistration(): boolean {
-    if (this.#parseOwnAttribute(ATTR_ENABLE_CACHE) !== true) return false;
+  #awaitSwRegistration(child: MaplatAppElement | null): boolean {
+    const enabled = child?.hasAttribute(ATTR_ENABLE_CACHE.attr)
+      ? parseAttributeValue(
+          ATTR_ENABLE_CACHE,
+          child.getAttribute(ATTR_ENABLE_CACHE.attr),
+          () => {},
+          MAPLAT_APP_TAG
+        )
+      : this.#parseOwnAttribute(ATTR_ENABLE_CACHE);
+    if (enabled !== true) return false;
     return typeof navigator !== "undefined" && !!navigator.serviceWorker;
   }
 
@@ -1841,23 +1859,28 @@ export class MaplatUiElement extends BaseElement {
 
   /**
    * PWA を有効にする（pwa-manifest が起動時に与えられていたら 1 回だけ。旧 initPwa）。
-   * pwa-manifest が true なら既定のパス ./pwa/${appId}_manifest.json（appId は子の app-id ＞ appOption ＞ "sample"）。
-   * @param appForId 既定の manifest の appId を読む子（この呼び出しのあとで繋ぐ子でも読める）
-   * @returns Service Worker の登録の Promise（拒否は受け止めて undefined に解決）。登録しない
-   *   とき（`pwa-manifest` が無い・`worker: null`・Service Worker が使えない・URL が不正）は undefined
+   * pwa-manifest が true なら既定のパス ./pwa/${appId}_manifest.json。
+   * appId は、子が自分で持つ app-id ＞ 層 B の app-id（子へ流す値）＞ appOption ＞ "sample"。
+   * @param child 既定の manifest の appId を読む子（まだ繋いでいない子でも読める）
+   * @returns Service Worker の登録の待ち（拒否は受け止めて undefined に解決。上限の時間が過ぎても
+   *   解決する）。登録しないとき（`pwa-manifest` が無い・`worker: null`・Service Worker が使えない・
+   *   URL が不正）と、待ちが決着した後は undefined
    */
-  #startPwa(appForId?: MaplatAppElement | null): Promise<unknown> | undefined {
-    if (this.#pwaStarted || !this.#startup) return undefined;
+  #startPwa(child?: MaplatAppElement | null): Promise<unknown> | undefined {
+    if (this.#pwaStarted || !this.#startup) return this.#pwaPending;
     const manifest = this.#startup.get(ATTR_PWA_MANIFEST.prop);
     if (manifest === undefined || manifest === false) return undefined;
     this.#pwaStarted = true;
     let url: string;
     if (manifest === true) {
       const option = this.#ownAppOption();
+      const ownAppId = this.#layerAValue("appId");
       const appId =
-        appForId?.appId ??
+        child?.appId ??
         // 子の登録の前（公開面がまだ無い）でも属性は読める
-        appForId?.getAttribute("app-id") ??
+        child?.getAttribute("app-id") ??
+        // 子が自分で持たなければ、繋ぐときに層 B の app-id が子へ流れる
+        (typeof ownAppId === "string" ? ownAppId : undefined) ??
         (typeof option?.appid === "string" ? option.appid : undefined) ??
         (typeof option?.appId === "string" ? option.appId : undefined) ??
         "sample";
@@ -1865,13 +1888,28 @@ export class MaplatUiElement extends BaseElement {
     } else {
       url = String(manifest);
     }
-    return initPwa({
+    const registration = initPwa({
       manifest: url,
       worker: this.#pwaNoWorker
         ? null
         : (this.#startup.get(ATTR_PWA_WORKER.prop) as string | undefined),
       scope: this.#startup.get(ATTR_PWA_SCOPE.prop) as string | undefined
     });
+    if (!registration) return undefined;
+    // 登録が決着しない（Service Worker のスクリプトの取得が止まった等）ときも、上限の時間で地図の
+    // 読み込みへ進む（そのときは今までどおりで、初回のタイルキャッシュが効かないことがある）
+    const pending: Promise<unknown> = new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, SW_REGISTRATION_WAIT_MS);
+      const settle = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      registration.then(settle, settle);
+    }).then(() => {
+      if (this.#pwaPending === pending) this.#pwaPending = undefined;
+    });
+    this.#pwaPending = pending;
+    return pending;
   }
 
   #findChild(): MaplatAppElement | null {

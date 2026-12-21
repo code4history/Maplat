@@ -179,6 +179,120 @@ describe("Service Worker の登録の完了を、Core に地図を作らせる�
     expect(opened(app)).toBe(true);
   });
 
+  it("enable-cache を子が自分で持つときも待つ", async () => {
+    const sw = deferredRegister();
+    stubServiceWorker({ register: sw.register });
+    const ui = document.createElement(MAPLAT_UI_TAG) as any;
+    const child = document.createElement(MAPLAT_APP_TAG) as any;
+    child.setAttribute("slot", "map");
+    child.setAttribute("enable-cache", "");
+    ui.appendChild(child);
+    ui.setAttribute("pwa-manifest", "");
+    ui.setting = structuredClone(SETTING);
+    document.body.appendChild(ui);
+    await tick();
+    await tick();
+    expect(opened(child)).toBe(false);
+
+    sw.resolve({});
+    await tick();
+    await tick();
+    expect(opened(child)).toBe(true);
+  });
+
+  it("待ちの間に DOM 内で移動されても、子 <maplat-app> を二重に作らない", async () => {
+    const sw = deferredRegister();
+    stubServiceWorker({ register: sw.register });
+    const ui = document.createElement(MAPLAT_UI_TAG) as any;
+    ui.setAttribute("pwa-manifest", "");
+    ui.setAttribute("enable-cache", "");
+    ui.setting = structuredClone(SETTING);
+    document.body.appendChild(ui);
+    await tick();
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    box.appendChild(ui);
+    await tick();
+    // 移動の後も、登録の解決までは子を作らない
+    expect(ui.querySelectorAll(MAPLAT_APP_TAG)).toHaveLength(0);
+
+    sw.resolve({});
+    await tick();
+    await tick();
+    expect(sw.calls).toHaveLength(1);
+    expect(ui.querySelectorAll(MAPLAT_APP_TAG)).toHaveLength(1);
+    expect(opened(ui.querySelector(MAPLAT_APP_TAG))).toBe(true);
+  });
+
+  it("待ちの間に外されたら繋がず、繋ぎ直したときに子を 1 つだけ作る", async () => {
+    const sw = deferredRegister();
+    stubServiceWorker({ register: sw.register });
+    const ui = document.createElement(MAPLAT_UI_TAG) as any;
+    ui.setAttribute("pwa-manifest", "");
+    ui.setAttribute("enable-cache", "");
+    ui.setting = structuredClone(SETTING);
+    document.body.appendChild(ui);
+    await tick();
+    ui.remove();
+    await tick();
+    const added = vi.spyOn(document, "addEventListener");
+    sw.resolve({});
+    await tick();
+    await tick();
+    // 外れている間は子を作らず、document にも聞き手を足さない
+    expect(ui.querySelectorAll(MAPLAT_APP_TAG)).toHaveLength(0);
+    expect(added.mock.calls.filter(c => c[0] === "keydown")).toHaveLength(0);
+
+    document.body.appendChild(ui);
+    await tick();
+    await tick();
+    expect(ui.querySelectorAll(MAPLAT_APP_TAG)).toHaveLength(1);
+    expect(opened(ui.querySelector(MAPLAT_APP_TAG))).toBe(true);
+  });
+
+  it("register() が決着しなくても、上限の時間（5 秒）で子へ流す", async () => {
+    vi.useFakeTimers();
+    try {
+      const sw = deferredRegister();
+      stubServiceWorker({ register: sw.register });
+      const { app } = mountWithChild(ui => {
+        ui.setAttribute("pwa-manifest", "");
+        ui.setAttribute("enable-cache", "");
+        ui.setting = structuredClone(SETTING);
+      });
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(opened(app)).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(opened(app)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("既定の manifest の appId は、子が持たなければ <maplat-ui> の app-id（子の有無に依らない）", async () => {
+    stubServiceWorker(undefined);
+    const manifests = () =>
+      Array.from(document.head.querySelectorAll('link[rel="manifest"]')).map(
+        link => link.getAttribute("href")
+      );
+    const ui = document.createElement(MAPLAT_UI_TAG) as any;
+    ui.setAttribute("app-id", "foo");
+    ui.setAttribute("pwa-manifest", "");
+    document.body.appendChild(ui);
+    await tick();
+    expect(manifests()).toEqual(["./pwa/foo_manifest.json"]);
+
+    document.head.innerHTML = "";
+    document.body.innerHTML = "";
+    resetPwaRegistryForTest();
+    mountWithChild(el => {
+      el.setAttribute("app-id", "bar");
+      el.setAttribute("pwa-manifest", "");
+    });
+    await tick();
+    expect(manifests()).toEqual(["./pwa/bar_manifest.json"]);
+  });
+
   it("initPwa は登録しないとき（worker: null・Service Worker なし）に undefined を返す", async () => {
     stubServiceWorker({ register: vi.fn() });
     expect(

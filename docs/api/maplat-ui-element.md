@@ -591,6 +591,15 @@ links and the registration are not duplicated):
 The three URLs must be `http(s)` or relative; otherwise the PWA is not
 enabled, with a warning.
 
+When `enable-cache` is also on (on the element, or written on the child
+`<maplat-app>`) and Service Workers are available, the element does not
+connect the child `<maplat-app>` (no map is created) until the registration
+(the `navigator.serviceWorker.register` promise) settles. Creating maps
+earlier could leave the tile cache off on a first visit. If the registration
+fails, or has not settled after 5 seconds, the element goes on loading the
+maps anyway. It does not wait without `enable-cache`, where Service Workers
+are unavailable, or with `pwa-worker="false"`.
+
 ## Relationship to the `MaplatUi` class
 
 In the 1.x releases `@maplat/ui` exposes both the legacy `MaplatUi` class and
