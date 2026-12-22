@@ -7,7 +7,8 @@
 
 `@maplat/ui/headless` is the public entry for the pure logic that `<maplat-ui>`
 also uses internally: state URLs, share URLs, byte formatting, localized string
-selection, clipboard copy, QR SVG assembly, and license icons. It lets you build
+selection, clipboard copy, QR SVG assembly, license icons, location providers
+(search and routes), and on-device marker search. It lets you build
 your own UI ("layer B") without reimplementing the same rules.
 
 - Depends only on **types** from `@maplat/core/common` (`import type`). It never
@@ -17,6 +18,9 @@ your own UI ("layer B") without reimplementing the same rules.
 - Only two functions use the DOM. `buildQrSvg` uses the `Document` you pass, and
   `copyText` checks for `navigator` / `document` when it is called (and returns
   `false` without them). Everything else runs without a DOM.
+- Importing it never talks to the network. Network traffic happens only when a
+  method of a [location provider](#location-providers-search-and-routes) is
+  called.
 - `<maplat-ui>` itself calls these functions (one implementation).
 
 ```typescript
@@ -166,6 +170,301 @@ container.replaceChildren(buildQrSvg(modules, url, 'QR code', container.ownerDoc
 - **`licenseFallback(key, value, isWmts): string`** — the default when a license
   is empty: `"All right reserved"` for `license` and for `dataLicense` on a WMTS
   base map, `"CC BY-SA"` for `dataLicense` on a Maplat map.
+
+## Location providers (search and routes)
+
+Types for a "location provider" — the object that answers place search, routes
+and reverse geocoding — and the functions that call it. A provider is **a bundle
+of functions that take longitude/latitude and return longitude/latitude**; it
+knows nothing about map coordinates, historical-map transformation, or the DOM.
+Wrap your own location API in this type and your UI gets the same rules (warm
+once, cancel the previous search, receive failures by kind). This is not the
+"map provider" that declares a map's attribution.
+
+Nothing here talks to the network when it is created or imported. Network
+traffic happens only when a provider method is called. `AbortController`,
+`navigator` and `fetch` are used at call time.
+
+```typescript
+import {
+  createLocationSession,
+  searchPois,
+  groupSearchResults,
+  type MaplatLocationProvider
+} from '@maplat/ui/headless';
+
+const myGeocoder: MaplatLocationProvider = {
+  id: 'my-geocoder',
+  async search(query, { signal, lang }) {
+    const res = await fetch(`https://example.org/search?q=${encodeURIComponent(query.text)}`, { signal });
+    const items = await res.json();
+    return {
+      results: items.map(item => ({
+        name: item.title,
+        group: 'poi',
+        lnglat: [item.lng, item.lat]
+      }))
+    };
+  }
+};
+
+const session = createLocationSession([myGeocoder], { lang: () => 'en' });
+const app = document.querySelector('maplat-app');
+
+// Markers are searched on the device only (nothing is sent anywhere)
+const hits = searchPois(app.listPoiLayers(), 'sample temple', 'en');
+// Providers receive only the typed text and the map centre
+const parts = await session.search({ text: 'sample temple', near: [141.15, 39.7] });
+for (const part of parts) {
+  if (part.ok) console.log(groupSearchResults(part.response.results, part.response.groups));
+  else console.warn(part.providerId, part.error.code);
+}
+```
+
+### Types
+
+- **`type LocationLngLat`** — `[longitude, latitude]`. Every coordinate in the
+  provider types has this shape (the same order as `MaplatPoi.lnglat` and the
+  `lnglats` of `addLine`). It is not the `LngLat` (`{ longitude, latitude }`) of
+  `@maplat/core/common`.
+- **`interface MaplatLocationProvider`** — a provider. Everything except `id` is
+  optional.
+
+  | Member | Type | Meaning |
+  |---|---|---|
+  | `id` | `string` | `^[a-z][a-z0-9-]*$`. Unique within a session |
+  | `name` | `Localized` | Display name. Without it, callers word their messages without a name |
+  | `timeoutMs` | `number` | Limit for one call, in milliseconds. Defaults to the session's limit (30 s) |
+  | `search(query, context)` | `Promise<LocationSearchResponse>` | Place search |
+  | `route(query, context)` | `Promise<LocationRouteResponse>` | Routes |
+  | `routeModes` | `readonly LocationRouteMode[]` | Modes `route` accepts. Defaults to `["walk"]` |
+  | `reverse(point, context)` | `Promise<LocationReverseResult \| null>` | Reverse geocoding |
+  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | Wakes a sleeping service. `session.warm()` calls it once per provider; the session does not call it by itself before `search` / `route`, so your UI calls `session.warm()` (for example, when the search box first gets focus) |
+  | `attributions` | `readonly string[]` | Attributions that always apply |
+
+- **`interface LocationCallContext`** — what a call receives: `signal` (the
+  `AbortSignal` for cancellation and timeout; pass it to `fetch`) and `lang` (the
+  UI language).
+- **`interface LocationSearchQuery`** — `text` (the trimmed input), `near?` (the
+  map centre) and `view?` (the visible range `[west, south, east, north]`).
+- **`interface LocationSearchResult`** — `name`, `group`, `lnglat`, and optional
+  `id`, `detail` (an address, for example), `attribution`, `best` (the single
+  most likely hit) and `extra` (`openingHours`, `phone`, `website`, …). The
+  `group` values `"address"`, `"landmark"` and `"poi"` are well known. Name any
+  other value with the response's `groups`. A provider without kinds uses
+  `"other"`.
+- **`interface LocationSearchResponse`** — `results`, and optional `groups`
+  (names and order for kinds that are not well known; an array of
+  `{ id, label }`) and `attributions` (attributions for the whole response).
+- **`type LocationRouteMode`** — `"walk" | "transit"`.
+- **`interface LocationRouteQuery`** — `from`, `to`, `mode`, and optional
+  `departAt` (ISO 8601; now when omitted).
+- **`interface LocationRouteResponse`** — `routes` (candidates; an array of
+  `LocationRoute`) and optional `attributions`.
+- **`interface LocationRoute`** — `legs`, and optional `minutes`, `km`, `start`,
+  `end` (ISO 8601) and `steps` (turn-by-turn text; an array of `{ text }`).
+- **`interface LocationRouteLeg`** — `mode` (`"walk"`, `"bus"` and `"rail"` are
+  well known; anything else is treated as `"other"`), `line` (an array of
+  `[longitude, latitude]`), and optional `label` (a line name, for example),
+  `from`, `to`, `minutes` and `color` (`#rrggbb`).
+- **`interface LocationReverseResult`** — `label` (one display line) and optional
+  `parts` (a table of components).
+- **`type LocationWarmState`** — `"ready" | "warming"`.
+
+Treat everything a provider returns as untrusted. Insert `name`, `detail`,
+`label` and `steps[].text` as text, sanitize `attribution` before showing it as
+HTML, and link `website` only when it is an `http` / `https` URL.
+
+### Failures
+
+- **`class LocationProviderError extends Error`** — the failure a provider
+  throws. `new LocationProviderError(code, message?, { retryAfterSec?, reason? })`.
+  Its `name` is `"LocationProviderError"`.
+
+  | `code` | When |
+  |---|---|
+  | `unauthorized` | The key is missing or invalid (HTTP 401) |
+  | `forbidden` | Not allowed from this site (HTTP 403) |
+  | `rate-limited` | The usage limit was reached (HTTP 429) |
+  | `unreachable` | No connection (offline, CORS, DNS) |
+  | `timeout` | The call timed out |
+  | `failed` | Anything else (5xx, a malformed response) |
+
+  - `retryAfterSec` — for `rate-limited`, the seconds to wait before the next
+    request (only when the provider says so).
+  - `reason` — the kind of `rate-limited` (`"daily-limit"` or `"monthly-limit"`;
+    only when the provider says so).
+  - `message` is for logs. It may carry the provider's own response text, so do
+    not show it on screen; choose the wording from `code` (and `reason`).
+- **`type LocationErrorCode`**, **`type LocationErrorReason`**,
+  **`LOCATION_ERROR_CODES`** — the types of `code` and `reason` above, and the
+  list of codes.
+- **`isLocationProviderError(error): boolean`** — tells a provider failure by its
+  `name` and `code` (it does not rely on `instanceof`, so a failure created by
+  another bundle or another version is treated the same).
+- **`isLocationAbortError(error): boolean`** — whether a rejection is a call the
+  session cancelled (`name` is `"AbortError"`). A cancellation does not need to
+  be reported as a failure.
+
+### `createLocationSession`
+
+- **`createLocationSession(providers, options?): LocationSession`** — creates a
+  session that calls the providers together. Creating it calls nothing.
+  - `providers` — an array of `MaplatLocationProvider`. A provider whose `id` is
+    malformed or duplicated is skipped with a `console.warn` (the earlier one
+    stays).
+  - `options.lang` — a function that returns the UI language (`"en"` when
+    omitted).
+  - `options.timeoutMs` — the limit for providers without their own `timeoutMs`
+    (defaults to `LOCATION_DEFAULT_TIMEOUT_MS`, 30000).
+
+- **`interface LocationSession`**
+
+  | Member | Meaning |
+  |---|---|
+  | `providers` | The accepted providers |
+  | `warm(): Promise<ReadonlyMap<string, LocationWarmState>>` | Warms the providers that have `warm`. Each provider is called only once; later calls return the same result without calling the provider. The result maps provider id → warm state (providers without `warm`, and providers whose warm failed, are absent). It never throws |
+  | `search(query, onPart?): Promise<LocationSearchPart[]>` | Calls every provider that has `search` in parallel and returns a result or a failure per provider (one failure does not stop the others). `onPart` is called each time a provider settles. Empty input calls nothing |
+  | `route(providerId, query): Promise<LocationRouteResponse>` | Looks up routes with the given provider |
+  | `reverse(point): Promise<LocationReverseResult \| null>` | Reverse-geocodes with the first provider that has `reverse` (`null` when there is none) |
+  | `cancel(): void` | Cancels every search, route and reverse call in flight |
+  | `disabled: ReadonlyMap<string, LocationErrorCode>` | Providers stopped by `unauthorized` / `forbidden` |
+
+- **`type LocationSearchPart`** — `{ providerId, ok: true, response }` or
+  `{ providerId, ok: false, error }`.
+
+Rules:
+
+- **Cancellation** — each `search`, `route` or `reverse` cancels the previous
+  call of the same kind (the `signal` passed to the provider is aborted). A
+  cancelled search returns nothing for that provider (it is not a failure). A
+  cancelled `route` / `reverse` rejects with an `"AbortError"`. `cancel()` does
+  not cancel `warm`.
+- **Timeout** — after the provider's `timeoutMs` (or the default 30 s) the
+  session aborts the `signal` and reports a `timeout` failure. The session, not
+  whatever the provider throws, decides whether an abort was a timeout or a
+  cancellation. A provider that ignores `signal` still settles on timeout.
+  `signal.reason` is the string `"timeout"` or `"cancel"`, so a `fetch` that is
+  aborted rejects with that string, not with a `DOMException` named
+  `"AbortError"`. The session ignores whatever a provider throws after an abort,
+  so do not map it to a failure of your own.
+- **Stopping** — a provider that returns `unauthorized` or `forbidden` goes into
+  `disabled` and is not called again in this session (no retries with a wrong
+  key). Its part is returned as the same failure without a call.
+  `rate-limited`, `timeout`, `unreachable` and `failed` do not stop a provider.
+- **Offline** — when `navigator.onLine === false`, providers are not called and
+  the result is `unreachable`.
+- **Other exceptions** — anything a provider throws that is not a
+  `LocationProviderError` becomes `failed`.
+- **Response shape** — a response whose `results` / `routes` is not an array is
+  `failed`. Results without a name or coordinates, legs whose line has fewer
+  than two points, and candidates without legs are dropped.
+
+### Marker search on the device
+
+- **`searchPois(layers: PoiLayer[], text: string, lang: string): PoiSearchHit[]`**
+  — searches the markers (POIs) on the map **on the device only**. It is a pure
+  function with no network access and sends nothing anywhere.
+  - Target: the name, address and description (with tags stripped) in `lang` of
+    every POI in the given layers, hidden layers included. The language is
+    chosen the same way as `pickLocalized`.
+  - Matching: the input and the targets are normalized to NFKC and lower-cased,
+    and the input is split into words on whitespace. A POI matches when **every
+    word** appears in its name, address or description.
+  - Order: name matches → address → description; within each, layer order then
+    POI order. At most `POI_SEARCH_LIMIT` (50) hits.
+- **`interface PoiSearchHit`** — `poi`, `layer`, `name` (the name in `lang`) and
+  `detail?` (the address in `lang`).
+
+In a UI that calls `searchPois` and the providers with the same input, **marker
+data never leaves the device, but the typed text is sent to the providers**. Do
+not pass providers on a page that handles non-public marker names. Positions —
+the map centre, the visible range, a route origin — are also sent to the
+providers, so mention it in the notice for the users of the embedding page.
+
+### Reference location provider
+
+- **`createInoProvider(options: InoProviderOptions): MaplatLocationProvider`** —
+  one implementation of a provider (the reference location provider). It calls
+  HTTP endpoints and maps the responses to the provider types. Creating it does
+  not talk to the network.
+  - `options.apiKey` — the key. **Anyone who views the page can read it.** Pass
+    only a publishable key that has registered allowed sites (origins) and a
+    usage limit.
+  - `options.origin` — the endpoint origin (defaults to the value of
+    `INO_DEFAULT_ORIGIN`). Anything that is not an absolute `http(s)`
+    URL falls back to the default with a `console.warn`.
+  - `options.fetch` — a `fetch` replacement (for tests). Defaults to
+    `globalThis.fetch` at call time.
+
+  | Provider member | Endpoint / value | Mapping |
+  |---|---|---|
+  | (all) | Header `X-Ino-Key: <apiKey>` (`INO_KEY_HEADER`) | The key is never put in the URL |
+  | `warm` | `POST /api/warm` | `"ready"` or `"warming"` |
+  | `search` | `GET /api/search?q=&near=lat,lon&view=west,south,east,north` | `name`, `group`, `detail`, `attribution`, `extra` and `best` of `results[]` as they are; `lat` / `lon` → `lnglat: [lon, lat]`; `extra.opening_hours` → `openingHours` |
+  | `route` (`walk`) | `GET /api/walk?from=lat,lon&to=lat,lon` | One route. `minutes`, `km` and `steps[].text` as they are; `line` becomes a single `mode: "walk"` leg |
+  | `route` (`transit`) | `GET /api/transit?from=&to=&time=ISO8601` | `itineraries[]` → `routes[]`. The `mode` of `legs[]` is folded into `walk`, `bus`, `rail` or `other`; `route` → `label`; `from`, `to`, `line` and `minutes` as they are |
+  | `reverse` | `GET /api/reverse?lat=&lon=` | `pref`, `city` and `chome` joined into `label`; the original values in `parts` |
+  | `id` | `"ino"` | — |
+  | `routeModes` | `["walk", "transit"]` | — |
+  | `timeoutMs` | `90000` | The first response of a service that was asleep can take a while |
+  | `name` | none | It has no display name |
+
+  - Attribution: search returns the per-result `attribution`. Route responses
+    carry `© OpenStreetMap contributors`.
+  - Failures (the body is `{ error, reason }`): 401 → `unauthorized`, 403 →
+    `forbidden`, 429 → `rate-limited` (the `reason` values `daily_limit` /
+    `monthly_limit` become `"daily-limit"` / `"monthly-limit"`, and `Retry-After`,
+    when present, becomes `retryAfterSec`; a browser exposes `Retry-After` of a
+    cross-origin response only when the server lists it in
+    `Access-Control-Expose-Headers`, so `reason` is the dependable hint), a
+    `fetch` `TypeError` →
+    `unreachable`, any other status, a body `{ error }`, or a non-JSON body →
+    `failed`. The response's `error` goes into `message`.
+  - When the page's CSP has `connect-src`, add the endpoint origin. A blocked
+    request shows up as `unreachable`.
+- **`interface InoProviderOptions`**, **`INO_DEFAULT_ORIGIN`**,
+  **`INO_KEY_HEADER`** — the option type and the values above.
+
+```typescript
+import { createInoProvider, createLocationSession } from '@maplat/ui/headless';
+
+const session = createLocationSession([createInoProvider({ apiKey: '<publishable key>' })]);
+await session.warm();
+const parts = await session.search({ text: 'sample station' });
+```
+
+### Display helpers
+
+- **`LOCATION_GROUP_IDS`** — `["address", "landmark", "poi"]`. The well-known
+  kinds (listed first, in this order).
+- **`groupSearchResults(results, groups?): LocationResultGroup[]`** — groups
+  search results by kind. The order is: well-known kinds → the order of the
+  response's `groups` → the rest (in order of first appearance). Results keep
+  their given order within a kind, and kinds without results are omitted. A
+  result with an empty `group` goes into `"other"`.
+- **`interface LocationResultGroup`** — `id`, `results`, and the `label?` given
+  by the response's `groups` (well-known kinds have none; the UI uses its own
+  translation).
+- **`collectAttributions(items): string[]`** — collects attributions without
+  duplicates, in order of appearance. Strings, arrays of strings, `null` and
+  `undefined` can be mixed (a provider's `attributions`, a response's
+  `attributions`, per-result `attribution`).
+- **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`**
+  — turns the four screen corners (the return value of `<maplat-app>`'s
+  `getViewExtent()`) into the visible range `[west, south, east, north]`.
+  `undefined` when there are no corners or a value is not a number.
+- **`routeLegStroke(leg): LocationLegStroke`** — the line style of a route leg
+  (`{ color, width, lineDash? }`, ready for the `stroke` of `<maplat-app>`'s
+  `addLine`). Walking is dotted so the distinction does not rely on colour
+  alone. A leg's `color` (`#rrggbb`) wins when present (walking stays dotted).
+
+  | `mode` | Colour | Width | Line |
+  |---|---|---|---|
+  | `walk` | `#1a5fd0` | 5 | Dotted (`lineDash: [1, 9]`) |
+  | `bus` | `#d96b00` | 5 | Solid |
+  | `rail` | `#1c8f4a` | 5 | Solid |
+  | anything else | `#7a4fc9` | 5 | Solid |
 
 ## See also
 

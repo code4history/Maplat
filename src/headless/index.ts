@@ -36,3 +36,44 @@ export {
   licenseIconUrl,
   licenseFallback
 } from "./license-icons";
+// 検索・経路の提供元（location provider）。マーカーの端末内検索は通信の口を持たない。
+export {
+  LocationProviderError,
+  LOCATION_ERROR_CODES,
+  LOCATION_DEFAULT_TIMEOUT_MS,
+  LOCATION_GROUP_IDS,
+  isLocationProviderError,
+  isLocationAbortError,
+  createLocationSession,
+  groupSearchResults,
+  collectAttributions,
+  viewBounds,
+  routeLegStroke
+} from "./location";
+export type {
+  LocationLngLat,
+  LocationCallContext,
+  LocationSearchQuery,
+  LocationSearchResult,
+  LocationSearchResponse,
+  LocationRouteMode,
+  LocationRouteQuery,
+  LocationRouteLeg,
+  LocationRoute,
+  LocationRouteResponse,
+  LocationReverseResult,
+  LocationWarmState,
+  MaplatLocationProvider,
+  LocationErrorCode,
+  LocationErrorReason,
+  LocationProviderErrorOptions,
+  LocationSessionOptions,
+  LocationSession,
+  LocationSearchPart,
+  LocationResultGroup,
+  LocationLegStroke
+} from "./location";
+export { searchPois, POI_SEARCH_LIMIT } from "./poi-search";
+export type { PoiSearchHit } from "./poi-search";
+export { createInoProvider, INO_DEFAULT_ORIGIN, INO_KEY_HEADER } from "./ino";
+export type { InoProviderOptions } from "./ino";
