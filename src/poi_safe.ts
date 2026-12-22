@@ -37,7 +37,7 @@ export function safeWebUrl(value: unknown): string | undefined {
  * **画像の文脈（`<img src>`・CSS の `background-image`）専用。** `data:image/svg+xml` を通すので、
  * 遷移・埋め込み（`<a href>`・`<iframe src>`・`<object data>`・`window.open`・`location`）には
  * 使ってはならない。そちらは safeWebUrl を使う。
- * Web Components 化の試作（wc-work/Maplat d7c61e0d:src/element/maplat-ui.ts:166-173）の非公開 safeImageUrl と同じ意味。
+ * Web Components 化の試作の非公開 safeImageUrl と同じ意味。
  */
 export function safeImageUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
