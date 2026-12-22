@@ -29,7 +29,7 @@ describe("index.html の第三者の配布物", () => {
   });
 });
 
-// SR-DEC26-B2-7: デモの build は public/ をそのまま写すので、public/ の HTML も Pages に出る。
+// デモの build は public/ をそのまま写すので、public/ の HTML も Pages に出る。
 // index.html と同じ規則（第三者の配布物は integrity を持つ）を、Pages に出る HTML すべてに当てる。
 describe("Pages に出る public/ の HTML", () => {
   const root = resolve(__dirname, "../public");

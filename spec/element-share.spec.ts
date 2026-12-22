@@ -166,7 +166,7 @@ describe("状態 URL の書式（旧 page.js の hashbang・updateUrl と同じ�
   });
 });
 
-describe("状態 URL の ID の書き方（SR-DEC26-B2-6）", () => {
+describe("状態 URL の ID の書き方", () => {
   it("区切りの文字を含む ID も、書いて読み直すと同じ ID に戻る", () => {
     const values = {
       mapID: "a/b?c",
@@ -245,7 +245,7 @@ describe("状態 URL（state-url）", () => {
     expect(history.length).toBe(before);
   });
 
-  describe("om: の POI が directgo を持つとき（SR-DEC26-B2-6）", () => {
+  describe("om: の POI が directgo を持つとき", () => {
     const DIRECTGO_POI = {
       id: "go",
       namespaceID: "main#go",

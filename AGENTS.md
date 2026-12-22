@@ -15,7 +15,6 @@ This document (`AGENTS.md`) itself is written in English, independent of princip
 
 ## Operational Rules & History
 
-- Repository-specific operating rules for AI coding agents are recorded under `docs/superpowers/rules/`.
 - A translated index of this repository's pre-2026 development history (proposals and records originally written in the OpenSpec workflow) is available at `docs/history/openspec-legacy-index.md`, with original documents preserved under `docs/history/openspec-legacy/`.
 
 ## Project Structure & Module Organization
