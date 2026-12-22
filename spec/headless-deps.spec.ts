@@ -136,8 +136,11 @@ describe("@maplat/ui/headless は @maplat/core/common の型だけに依る", ()
       "src/headless/bytes.ts",
       "src/headless/copy.ts",
       "src/headless/index.ts",
+      "src/headless/ino.ts",
       "src/headless/lang.ts",
       "src/headless/license-icons.ts",
+      "src/headless/location.ts",
+      "src/headless/poi-search.ts",
       "src/headless/qr.ts",
       "src/headless/share.ts",
       "src/headless/state-url.ts"

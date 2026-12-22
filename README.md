@@ -111,8 +111,9 @@ next major version (2.0).
 ### Headless logic (`@maplat/ui/headless`)
 
 The pure, DOM-free logic the viewer itself uses — state URLs, share URLs, byte
-formatting, localized string selection, clipboard copy, QR SVG assembly, and
-license icons — is published as `@maplat/ui/headless`. Use it when you build
+formatting, localized string selection, clipboard copy, QR SVG assembly,
+license icons, the location provider types (search and routes) with their
+session, and on-device marker search — is published as `@maplat/ui/headless`. Use it when you build
 your own viewer UI ("layer B") without `<maplat-ui>`; the rules stay the same
 and the implementation is shared with the element.
 

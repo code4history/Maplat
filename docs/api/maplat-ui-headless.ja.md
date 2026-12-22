@@ -6,7 +6,7 @@
 
 `@maplat/ui/headless` は、`<maplat-ui>` 自身も中で使う純粋なロジックの公開の入口です
 （状態 URL・共有の URL・バイト数の整形・多言語の文字列の選択・クリップボードのコピー・
-QR の SVG の組み立て・ライセンスのアイコン）。独自の UI（層 B）を組む利用側が、同じ規則の実装を
+QR の SVG の組み立て・ライセンスのアイコン・検索と経路の提供元・マーカーの端末内検索）。独自の UI（層 B）を組む利用側が、同じ規則の実装を
 写さずに使えるようにします。
 
 - 依存は `@maplat/core/common` の**型**（`import type`）だけです。`@maplat/core` 本体・
@@ -15,6 +15,8 @@ QR の SVG の組み立て・ライセンスのアイコン）。独自の UI（
   ライセンスの PNG 12 枚は `data:` URL で同梱されるため、画像の取得は不要です。
 - DOM を使うのは 2 つだけです。`buildQrSvg` は引数の `Document` を使い、`copyText` は呼ばれたときに
   `navigator`・`document` があるかを確かめます（無ければ `false`）。ほかの関数は DOM なしで動きます。
+- 読み込むだけでは通信しません。通信が起きるのは、[検索・経路の提供元](#検索経路の提供元location-provider)の
+  メソッドが呼ばれたときだけです。
 - `<maplat-ui>` 自身もこの関数を使います（実装は 1 つ）。
 
 ```typescript
@@ -151,6 +153,248 @@ container.replaceChildren(buildQrSvg(modules, url, 'QR code', container.ownerDoc
 - **`licenseFallback(key, value, isWmts): string`** — ライセンスが空のときの既定値:
   `license` と、WMTS のベースマップの `dataLicense` は `"All right reserved"`、
   Maplat の地図の `dataLicense` は `"CC BY-SA"`。
+
+## 検索・経路の提供元（location provider）
+
+場所の検索・経路・逆ジオコーディングを答える「検索・経路の提供元」の型と、それを呼ぶための関数です。
+提供元は**経緯度を受けて経緯度を返す関数の束**で、地図の座標・古地図の変換・DOM を知りません。
+自分の位置情報 API をこの型で包めば、独自の UI から同じ規則（起こしは 1 回・前の検索を取り消す・
+失敗を種類で受ける）で使えます。地図の帰属表記を申告する「地図の提供元」とは別のものです。
+
+ここの関数は、作る・読み込むだけでは通信しません。通信が起きるのは、提供元のメソッドが呼ばれた
+ときだけです。`AbortController`・`navigator`・`fetch` は呼ばれたときに使います。
+
+```typescript
+import {
+  createLocationSession,
+  searchPois,
+  groupSearchResults,
+  type MaplatLocationProvider
+} from '@maplat/ui/headless';
+
+const myGeocoder: MaplatLocationProvider = {
+  id: 'my-geocoder',
+  async search(query, { signal, lang }) {
+    const res = await fetch(`https://example.org/search?q=${encodeURIComponent(query.text)}`, { signal });
+    const items = await res.json();
+    return {
+      results: items.map(item => ({
+        name: item.title,
+        group: 'poi',
+        lnglat: [item.lng, item.lat]
+      }))
+    };
+  }
+};
+
+const session = createLocationSession([myGeocoder], { lang: () => 'ja' });
+const app = document.querySelector('maplat-app');
+
+// マーカーは端末の中だけで探す（外へは何も送らない）
+const hits = searchPois(app.listPoiLayers(), '見本寺', 'ja');
+// 提供元へは、入れた語と地図の中心だけを送る
+const parts = await session.search({ text: '見本寺', near: [141.15, 39.7] });
+for (const part of parts) {
+  if (part.ok) console.log(groupSearchResults(part.response.results, part.response.groups));
+  else console.warn(part.providerId, part.error.code);
+}
+```
+
+### 型
+
+- **`type LocationLngLat`** — `[経度, 緯度]`。提供元の型の座標はすべてこの形です（`MaplatPoi.lnglat`・
+  `addLine` の `lnglats` と同じ並び）。`@maplat/core/common` の `LngLat`（`{ longitude, latitude }`）とは
+  別の形です。
+- **`interface MaplatLocationProvider`** — 提供元。`id` のほかはどれも任意です。
+
+  | メンバ | 型 | 中身 |
+  |---|---|---|
+  | `id` | `string` | `^[a-z][a-z0-9-]*$`。同じセッションの中で重ねない |
+  | `name` | `Localized` | 画面に出す名前。無ければ、呼び手は名前を出さない言い方にする |
+  | `timeoutMs` | `number` | 1 回の呼び出しの上限（ミリ秒）。無ければセッションの既定（30 秒） |
+  | `search(query, context)` | `Promise<LocationSearchResponse>` | 場所の検索 |
+  | `route(query, context)` | `Promise<LocationRouteResponse>` | 経路 |
+  | `routeModes` | `readonly LocationRouteMode[]` | `route` が受ける手段。無ければ `["walk"]` |
+  | `reverse(point, context)` | `Promise<LocationReverseResult \| null>` | 逆ジオコーディング |
+  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | 最初の検索・経路の前に 1 回だけ呼ぶ（止まっているサービスを起こす） |
+  | `attributions` | `readonly string[]` | いつも付ける帰属表記 |
+
+- **`interface LocationCallContext`** — 呼び出しに渡すもの: `signal`（取り消し・時間切れの
+  `AbortSignal`。`fetch` にそのまま渡す）と `lang`（画面の言語）。
+- **`interface LocationSearchQuery`** — `text`（前後の空白を除いた入力）・`near?`（地図の中心）・
+  `view?`（表示範囲 `[西, 南, 東, 北]`）。
+- **`interface LocationSearchResult`** — `name`・`group`・`lnglat` と、任意の `id`・`detail`（住所など）・
+  `attribution`・`best`（いちばん確からしい 1 件）・`extra`（`openingHours`・`phone`・`website` ほか）。
+  `group` の `"address"`・`"landmark"`・`"poi"` は既知の呼び名です。ほかの値を使うときは、応答の
+  `groups` で名前を付けます。種類を持たない提供元は `"other"` を使います。
+- **`interface LocationSearchResponse`** — `results` と、任意の `groups`（既知でない種類の名前と並び。
+  `{ id, label }` の配列）・`attributions`（応答全体の帰属表記）。
+- **`type LocationRouteMode`** — `"walk" | "transit"`。
+- **`interface LocationRouteQuery`** — `from`・`to`・`mode` と、任意の `departAt`（ISO 8601。無ければ今）。
+- **`interface LocationRouteResponse`** — `routes`（候補。`LocationRoute` の配列）と任意の `attributions`。
+- **`interface LocationRoute`** — `legs` と、任意の `minutes`・`km`・`start`・`end`（ISO 8601）・
+  `steps`（道順の文。`{ text }` の配列）。
+- **`interface LocationRouteLeg`** — `mode`（`"walk"`・`"bus"`・`"rail"` は既知の手段。ほかは `"other"` の
+  扱い）・`line`（`[経度, 緯度]` の並び）と、任意の `label`（路線の名前など）・`from`・`to`・`minutes`・
+  `color`（`#rrggbb`）。
+- **`interface LocationReverseResult`** — `label`（表示用の 1 行）と任意の `parts`（部品の表）。
+- **`type LocationWarmState`** — `"ready" | "warming"`。
+
+提供元が返す値は信頼できない値として扱ってください。`name`・`detail`・`label`・`steps[].text` は文字として
+入れ、`attribution` を HTML として出すなら洗ってから出します。`website` は `http`・`https` の URL だけを
+リンクにします。
+
+### 失敗
+
+- **`class LocationProviderError extends Error`** — 提供元が投げる失敗です。
+  `new LocationProviderError(code, message?, { retryAfterSec?, reason? })`。`name` は
+  `"LocationProviderError"`。
+
+  | `code` | 場合 |
+  |---|---|
+  | `unauthorized` | 鍵が無い・無効（HTTP 401） |
+  | `forbidden` | このサイトでは使えない（HTTP 403） |
+  | `rate-limited` | 利用量の上限（HTTP 429） |
+  | `unreachable` | 通信できない（オフライン・CORS・DNS） |
+  | `timeout` | 時間切れ |
+  | `failed` | そのほか（5xx・形の違う応答） |
+
+  - `retryAfterSec` — `rate-limited` のとき、次に送れるまでの待ち秒数（知らされたときだけ）。
+  - `reason` — `rate-limited` の内訳（`"daily-limit"` か `"monthly-limit"`。知らされたときだけ）。
+  - `message` は記録用です。提供元の応答の文をそのまま含むことがあるので、画面には出さず、
+    `code`（と `reason`）で文を出し分けます。
+- **`type LocationErrorCode`**・**`type LocationErrorReason`**・**`LOCATION_ERROR_CODES`** —
+  上の `code`・`reason` の型と、`code` の一覧。
+- **`isLocationProviderError(error): boolean`** — 提供元の失敗かを、`name` と `code` で見分けます
+  （`instanceof` に頼りません。別の束・別の版で作られた失敗も同じに扱えます）。
+- **`isLocationAbortError(error): boolean`** — セッションが取り消した呼び出しの拒否か
+  （`name` が `"AbortError"`）。取り消しは失敗として知らせる必要がありません。
+
+### `createLocationSession`
+
+- **`createLocationSession(providers, options?): LocationSession`** — 提供元をまとめて呼ぶ
+  セッションを作ります。作るだけでは何も呼びません。
+  - `providers` — `MaplatLocationProvider` の配列。`id` の形が違うもの・重なったものは、
+    `console.warn` を出して読み飛ばします（先に書かれた方が残ります）。
+  - `options.lang` — 画面の言語を返す関数（無ければ `"en"`）。
+  - `options.timeoutMs` — 提供元が `timeoutMs` を持たないときの上限（既定は
+    `LOCATION_DEFAULT_TIMEOUT_MS`＝30000）。
+
+- **`interface LocationSession`**
+
+  | メンバ | 中身 |
+  |---|---|
+  | `providers` | 受け付けた提供元 |
+  | `warm(): Promise<ReadonlyMap<string, LocationWarmState>>` | `warm` を持つ提供元を起こす。提供元ごとに 1 回だけ呼び、2 回目からは提供元を呼ばずに同じ結果を返す。戻り値は提供元の id → 起こしの結果（`warm` を持たない提供元・失敗した提供元は載らない）。失敗は投げない |
+  | `search(query, onPart?): Promise<LocationSearchPart[]>` | `search` を持つ提供元を並べて呼び、提供元ごとに結果か失敗を返す（1 つの失敗でほかを止めない）。`onPart` は提供元が 1 つ決着するたびに呼ばれる。空の入力では呼ばない |
+  | `route(providerId, query): Promise<LocationRouteResponse>` | 指定した提供元で経路を調べる |
+  | `reverse(point): Promise<LocationReverseResult \| null>` | `reverse` を持つ最初の提供元で逆ジオコーディングする（無ければ `null`） |
+  | `cancel(): void` | 進行中の検索・経路・逆ジオコーディングを全部取り消す |
+  | `disabled: ReadonlyMap<string, LocationErrorCode>` | `unauthorized`・`forbidden` で止めた提供元 |
+
+- **`type LocationSearchPart`** — `{ providerId, ok: true, response }` か
+  `{ providerId, ok: false, error }`。
+
+決まり:
+
+- **取り消し** — `search`・`route`・`reverse` は、始めるたびに前の同じ種類の呼び出しを取り消します
+  （提供元に渡した `signal` が中止されます）。取り消された検索は、その提供元のぶんを返しません
+  （失敗にもしません）。取り消された `route`・`reverse` は `"AbortError"` で拒否します。
+  `cancel()` は起こし（`warm`）を取り消しません。
+- **時間切れ** — 提供元の `timeoutMs`（無ければ既定の 30 秒）を過ぎると、`signal` を中止して
+  `timeout` の失敗にします。時間切れか取り消しかはセッションが決め、提供元が投げたものからは
+  決めません。`signal` を見ない提供元でも、時間切れで決着します。
+- **止める** — `unauthorized`・`forbidden` を返した提供元は `disabled` に入り、このセッションでは
+  もう呼びません（鍵が違うのに送り続けない）。その提供元のぶんは、呼ばずに同じ種類の失敗で返します。
+  `rate-limited`・`timeout`・`unreachable`・`failed` では止めません。
+- **オフライン** — `navigator.onLine === false` のときは、提供元を呼ばずに `unreachable` にします。
+- **ほかの例外** — 提供元が `LocationProviderError` でないものを投げたら `failed` にします。
+- **応答の形** — `results`・`routes` が配列でない応答は `failed`。名前か座標の無い結果、
+  線が 2 点に満たない区間、区間の無い候補は捨てます。
+
+### マーカーの端末内検索
+
+- **`searchPois(layers: PoiLayer[], text: string, lang: string): PoiSearchHit[]`** — 地図に載っている
+  マーカー（POI）を、**端末の中だけで**検索します。通信の口を持たない純関数で、外へは何も送りません。
+  - 対象: 渡したレイヤーの全部（非表示のレイヤーも含む）の POI の、`lang` の名前・住所・説明
+    （説明はタグを落とした文字）。言語の選び方は `pickLocalized` と同じです。
+  - 照合: 入力と対象を NFKC にそろえて小文字にし、入力を空白で語に分けます。**全部の語**が、
+    名前・住所・説明のどれかに含まれる POI が当たりです。
+  - 並び: 名前に当たったもの → 住所 → 説明。同じ中はレイヤーの順・POI の順。上限は
+    `POI_SEARCH_LIMIT`（50）件。
+- **`interface PoiSearchHit`** — `poi`・`layer`・`name`（`lang` の名前）・`detail?`（`lang` の住所）。
+
+`searchPois` と提供元の検索を同じ入力で呼ぶ UI では、**マーカーの中身は外へ出ませんが、入れた語は
+提供元へ送られます**。非公開のマーカーの名前を扱うページでは、提供元を渡さないでください。
+地図の中心・表示範囲・出発地などの位置の情報も提供元へ送られるので、組み込むページの利用者向けの
+案内に書いてください。
+
+### 位置検索の提供元の参照実装
+
+- **`createInoProvider(options: InoProviderOptions): MaplatLocationProvider`** — 提供元の実装の 1 つ
+  （位置検索の提供元の参照実装）です。HTTP の口を呼び、応答を提供元の型へ写します。作るだけでは
+  通信しません。
+  - `options.apiKey` — 鍵。**ページを見た人に読める値**です。許可するサイト（Origin）の登録と
+    利用量の上限がある、公開用の鍵だけを渡してください。
+  - `options.origin` — 口の起点（既定は `INO_DEFAULT_ORIGIN` の値）。
+    `http(s)` の絶対 URL でなければ、`console.warn` を出して既定に戻します。
+  - `options.fetch` — `fetch` の差し替え（試験用）。既定は呼ばれたときの `globalThis.fetch`。
+
+  | 提供元のメンバ | 呼ぶ口・値 | 写し方 |
+  |---|---|---|
+  | （全部） | ヘッダ `X-Ino-Key: <apiKey>`（`INO_KEY_HEADER`） | 鍵は URL に載せない |
+  | `warm` | `POST /api/warm` | `"ready"` か `"warming"` |
+  | `search` | `GET /api/search?q=&near=緯度,経度&view=西,南,東,北` | `results[]` の `name`・`group`・`detail`・`attribution`・`extra`・`best` はそのまま。`lat`・`lon` → `lnglat: [lon, lat]`。`extra.opening_hours` → `openingHours` |
+  | `route`（`walk`） | `GET /api/walk?from=緯度,経度&to=緯度,経度` | 1 件の経路。`minutes`・`km`・`steps[].text` はそのまま、`line` を `mode: "walk"` の区間 1 つに |
+  | `route`（`transit`） | `GET /api/transit?from=&to=&time=ISO8601` | `itineraries[]` → `routes[]`。`legs[]` の `mode` を `walk`・`bus`・`rail`・`other` に寄せ、`route` → `label`。`from`・`to`・`line`・`minutes` はそのまま |
+  | `reverse` | `GET /api/reverse?lat=&lon=` | `pref`・`city`・`chome` をつないで `label`、元の値を `parts` に |
+  | `id` | `"ino"` | — |
+  | `routeModes` | `["walk", "transit"]` | — |
+  | `timeoutMs` | `90000` | 止まっていたサービスの最初の応答は時間がかかることがある |
+  | `name` | 無し | 画面に出す名前を持たない |
+
+  - 帰属表記: 検索は結果ごとの `attribution` を返します。経路の応答には
+    `© OpenStreetMap contributors` を付けます。
+  - 失敗（本文は `{ error, reason }`）: 401 → `unauthorized`、403 → `forbidden`、429 → `rate-limited`
+    （`reason` の `daily_limit`・`monthly_limit` を `"daily-limit"`・`"monthly-limit"` に、`Retry-After` が
+    あれば `retryAfterSec` に写します）、`fetch` の `TypeError` → `unreachable`、ほかの状態・
+    本文の `{ error }`・JSON でない本文 → `failed`。応答の `error` は `message` に入ります。
+  - ページの CSP に `connect-src` があるときは、口の起点を足してください。拒まれると
+    `unreachable` になります。
+- **`interface InoProviderOptions`**・**`INO_DEFAULT_ORIGIN`**・**`INO_KEY_HEADER`** — 上の引数の型と値。
+
+```typescript
+import { createInoProvider, createLocationSession } from '@maplat/ui/headless';
+
+const session = createLocationSession([createInoProvider({ apiKey: '<公開用の鍵>' })]);
+await session.warm();
+const parts = await session.search({ text: '見本駅' });
+```
+
+### 表示用の関数
+
+- **`LOCATION_GROUP_IDS`** — `["address", "landmark", "poi"]`。既知の種類（この並びで先に出します）。
+- **`groupSearchResults(results, groups?): LocationResultGroup[]`** — 検索の結果を種類ごとにまとめます。
+  並びは、既知の種類 → 応答の `groups` の順 → 残り（最初に現れた順）。同じ種類の中は渡された順の
+  ままで、結果の無い種類は出しません。`group` が空の結果は `"other"` に入ります。
+- **`interface LocationResultGroup`** — `id`・`results` と、応答の `groups` が付けた `label?`
+  （既知の種類には付きません。UI が自分の訳を使います）。
+- **`collectAttributions(items): string[]`** — 帰属表記を、重ねずに、現れた順に集めます。
+  文字列・文字列の配列・`null`・`undefined` を混ぜて渡せます（提供元の `attributions`・応答の
+  `attributions`・結果ごとの `attribution`）。
+- **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`** —
+  画面の 4 隅（`<maplat-app>` の `getViewExtent()` の戻り値）から、表示範囲 `[西, 南, 東, 北]` を
+  作ります。隅が無い・数にならないときは `undefined`。
+- **`routeLegStroke(leg): LocationLegStroke`** — 経路の区間の線の様式（`<maplat-app>` の `addLine` の
+  `stroke` に渡せる `{ color, width, lineDash? }`）。色だけに頼らないよう、徒歩は点線です。
+  区間が `color`（`#rrggbb`）を持てばその色を使います（徒歩は色によらず点線）。
+
+  | `mode` | 色 | 太さ | 線 |
+  |---|---|---|---|
+  | `walk` | `#1a5fd0` | 5 | 点線（`lineDash: [1, 9]`） |
+  | `bus` | `#d96b00` | 5 | 実線 |
+  | `rail` | `#1c8f4a` | 5 | 実線 |
+  | そのほか | `#7a4fc9` | 5 | 実線 |
 
 ## 関連
 

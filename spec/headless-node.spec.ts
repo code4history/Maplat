@@ -9,14 +9,21 @@ import {
   buildAppStatePath,
   buildShareUrl,
   buildStatePath,
+  collectAttributions,
   copyText,
+  createInoProvider,
+  createLocationSession,
   encBytes,
+  groupSearchResults,
   licenseFallback,
   licenseIconUrl,
   LICENSE_ICONS,
   parseStateHash,
   pickLocalized,
-  shareUrlOf
+  routeLegStroke,
+  searchPois,
+  shareUrlOf,
+  viewBounds
 } from "../src/headless";
 
 describe("@maplat/ui/headless は DOM の無い環境で動く", () => {
@@ -44,5 +51,29 @@ describe("@maplat/ui/headless は DOM の無い環境で動く", () => {
 
   it("copyText は写す手段が無ければ false（例外を投げない）", async () => {
     await expect(copyText("hello")).resolves.toBe(false);
+  });
+
+  it("検索・経路の提供元の関数は DOM なしで動く（作るだけでは通信しない）", async () => {
+    const layers = [
+      {
+        id: "main",
+        namespaceID: "main",
+        pois: [{ id: "p1", namespaceID: "p1", name: { ja: "見本寺" } }]
+      }
+    ];
+    expect(searchPois(layers, "見本", "ja").map(h => h.poi.id)).toEqual(["p1"]);
+    expect(
+      groupSearchResults([{ name: "a", group: "poi", lnglat: [1, 2] }])[0].id
+    ).toBe("poi");
+    expect(collectAttributions(["© A", ["© A", "© B"]])).toEqual([
+      "© A",
+      "© B"
+    ]);
+    expect(viewBounds([{ longitude: 1, latitude: 2 }])).toEqual([1, 2, 1, 2]);
+    expect(routeLegStroke({ mode: "walk" }).lineDash).toEqual([1, 9]);
+    const provider = createInoProvider({ apiKey: "test-key" });
+    const session = createLocationSession([provider]);
+    expect(session.providers.map(p => p.id)).toEqual(["ino"]);
+    expect(await session.search({ text: "" })).toEqual([]);
   });
 });
