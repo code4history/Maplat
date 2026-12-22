@@ -208,7 +208,7 @@ test.describe("POI html の隔離（実ブラウザ）", () => {
     expect(m.hasIframe).toBe(false);
   });
 
-  // SR-DEC26-B2-3: url の iframe の中のページは、最上位のページを動かせない。別タブは普通のページとして開く。
+  // url の iframe の中のページは、最上位のページを動かせない。別タブは普通のページとして開く。
   // 埋め込む側は別のオリジンにする（page.route で返す。外のネットワークには出ない）。
   test("url の iframe の中のページは最上位のページを動かせず、別タブは普通のページとして開く", async ({
     page,

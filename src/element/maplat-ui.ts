@@ -1170,7 +1170,7 @@ export class MaplatUiElement extends BaseElement {
 
   /**
    * POI を id で開く。`fromStateUrl` が真（状態 URL の `om:` から開く）なら、`directgo` を持つ POI は
-   * 遷移させずに何もしない（SR-DEC26-B2-6）。URL を開いただけで、利用者が押していない遷移を起こさないため。
+   * 遷移させずに何もしない。URL を開いただけで、利用者が押していない遷移を起こさないため。
    * 要素自身は `directgo` の POI を `om:` に書かない（`#openPoi` は遷移して吹き出しを開かない）ので、
    * 要素が書いた URL の復元はこれで変わらない。
    */

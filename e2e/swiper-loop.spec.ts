@@ -383,7 +383,7 @@ async function clickPeekAndJudge(page: Page, k: Kind, side: Side, n: number) {
     centerOk,
     selectedOk,
     // 動きの判定は transitionrun 軸と rAF 軸のどちらかで成立すればよい（一方の観測の取りこぼしで偽の FAIL にしない）。
-    // 逆向き・アニメーション無しの跳躍・移動量の誤りは、両軸とも FAIL になる（実装記録の H-6 計測・設計逸脱として記録）。
+    // 逆向き・アニメーション無しの跳躍・移動量の誤りは、両軸とも FAIL になる。
     ok: (transitionOk || rafOk) && centerOk && selectedOk && wait.reached && wait.stable
   };
 }

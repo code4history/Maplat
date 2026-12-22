@@ -11,7 +11,7 @@
 ]
 ```
 
-- **clone できるのは `code4history/*` の公開 repo の `master` と、`train/YYYY-MM` の形の枝だけ。** それ以外の repository・ref（ほかの枝・tag・SHA・fork・`nayutainc/*`）は、script が失敗して拒みます。
+- **clone できるのは `code4history/*` の公開 repo の `master` と、`train/YYYY-MM` の形の枝だけ。** それ以外の repository・ref（ほかの枝・tag・SHA・fork・非公開の組織の repo）は、script が失敗して拒みます。
 - `train/YYYY-MM` を指すのは、上流の `master` にまだ無い変更を、同じ名前の枝の上で先に使うときです。その枝が `master` に入ったら、`ref` を `master` に戻します。
 - `{ "package": ..., "source": "npm" }` は「上流が依存しているが、意図して npm の版を使う」宣言です（clone しません）。
 - **link した上流が `dependencies`・`optionalDependencies`・`peerDependencies` に持つ `@maplat/*`・`@c4h/*` は、すべて宣言が要ります**（`master` か `train/YYYY-MM` で link するか、`source: "npm"` か）。宣言が無いと失敗します。黙って npm の版で上流を build させないためです。
@@ -49,7 +49,7 @@ link する上流の repo は、次を満たす必要があります。満たさ
 
 ## 手元の試験と link の関係
 
-- **e2e の一部は、link した上流 master（未公開）の形に合わせてあります。** たとえば 2027-01 トレインでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ています（この例は RC で依存を引き上げたら消します）。**upstream をつながない手元（npm の Quyuan 1.x のまま）では、これらの e2e は赤になります。**
+- **e2e の一部は、link した上流 master（未公開）の形に合わせてあります。** たとえば 2027-01 のリリースでは、Quyuan 2.0・Chuci 2.0（Swiper を使わない版）の DOM（`.cc-slide img.viewer`・`qy-viewer qy-viewer-inner` など）を見ています（この例は RC で依存を引き上げたら消します）。**upstream をつながない手元（npm の Quyuan 1.x のまま）では、これらの e2e は赤になります。**
 - **NayutaProducts の outer workspace では `link-upstreams.mjs` を打たないでください。** script は root で `pnpm rebuild --pending` を回し、`node_modules/@maplat/*`・`@c4h/*` を一時 clone への symlink に差し替えるので、outer の兄弟の link が壊れます。outer では、兄弟の Quyuan・Chuci が 2.0 の checkout なら、link なしでそのまま緑になります。
 - **CI と同じ形で流すのは、outer の外の単独 clone でだけ**にします。手順は CI と同じです。
   1. `cp ci/pnpm-workspace.ci.yaml pnpm-workspace.yaml`
@@ -61,7 +61,7 @@ link する上流の repo は、次を満たす必要があります。満たさ
 
 - **上流ごとに 1 行ずつ外せます。** その上流の npm の版が公開され、`package.json` と lock をその版へ引き上げたら、その上流の行を消します。ただし、まだ link している別の上流がその上流に依存している場合（例: Core を link したまま Transform を外す）は、行を消す代わりに `{ "package": "@maplat/transform", "source": "npm" }` に書き換えます。
 - **全部外す（`[]` にする）と、通常の npm の版に戻ります。** clone も symlink もしません（`pnpm rebuild --pending` だけ回します）。
-- **次のトレインで足し直すとき**は、開発中の上流の行を `{ "package": ..., "repository": "code4history/<Repo>", "ref": "master" }` で足し、その上流が依存する `@maplat/*`・`@c4h/*` の宣言（master か npm）も足します。宣言の漏れは CI が失敗で教えます。足したら、CI の Step summary で SHA と build の順序を確かめます。
+- **次のリリースで足し直すとき**は、開発中の上流の行を `{ "package": ..., "repository": "code4history/<Repo>", "ref": "master" }` で足し、その上流が依存する `@maplat/*`・`@c4h/*` の宣言（master か npm）も足します。宣言の漏れは CI が失敗で教えます。足したら、CI の Step summary で SHA と build の順序を確かめます。
 
 ## script の同期
 
