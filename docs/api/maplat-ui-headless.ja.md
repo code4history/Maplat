@@ -216,7 +216,7 @@ for (const part of parts) {
   | `route(query, context)` | `Promise<LocationRouteResponse>` | 経路 |
   | `routeModes` | `readonly LocationRouteMode[]` | `route` が受ける手段。無ければ `["walk"]` |
   | `reverse(point, context)` | `Promise<LocationReverseResult \| null>` | 逆ジオコーディング |
-  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | 最初の検索・経路の前に 1 回だけ呼ぶ（止まっているサービスを起こす） |
+  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | 止まっているサービスを起こす。`session.warm()` が提供元ごとに 1 回だけ呼ぶ。セッションは `search`・`route` の前に自分では呼ばないので、画面の側で `session.warm()` を呼ぶ（例: 検索の欄に最初にフォーカスが入ったとき） |
   | `attributions` | `readonly string[]` | いつも付ける帰属表記 |
 
 - **`interface LocationCallContext`** — 呼び出しに渡すもの: `signal`（取り消し・時間切れの
@@ -303,7 +303,9 @@ for (const part of parts) {
   `cancel()` は起こし（`warm`）を取り消しません。
 - **時間切れ** — 提供元の `timeoutMs`（無ければ既定の 30 秒）を過ぎると、`signal` を中止して
   `timeout` の失敗にします。時間切れか取り消しかはセッションが決め、提供元が投げたものからは
-  決めません。`signal` を見ない提供元でも、時間切れで決着します。
+  決めません。`signal` を見ない提供元でも、時間切れで決着します。`signal.reason` は文字列の
+  `"timeout"` か `"cancel"` です。中止された `fetch` は、名前が `"AbortError"` の `DOMException` ではなく
+  その文字列で拒否します。中止の後に提供元が投げたものはセッションが無視するので、自前の失敗に写さないでください。
 - **止める** — `unauthorized`・`forbidden` を返した提供元は `disabled` に入り、このセッションでは
   もう呼びません（鍵が違うのに送り続けない）。その提供元のぶんは、呼ばずに同じ種類の失敗で返します。
   `rate-limited`・`timeout`・`unreachable`・`failed` では止めません。
@@ -357,7 +359,8 @@ for (const part of parts) {
     `© OpenStreetMap contributors` を付けます。
   - 失敗（本文は `{ error, reason }`）: 401 → `unauthorized`、403 → `forbidden`、429 → `rate-limited`
     （`reason` の `daily_limit`・`monthly_limit` を `"daily-limit"`・`"monthly-limit"` に、`Retry-After` が
-    あれば `retryAfterSec` に写します）、`fetch` の `TypeError` → `unreachable`、ほかの状態・
+    あれば `retryAfterSec` に写します。別のオリジンの応答の `Retry-After` をブラウザが読めるのは、サーバーが
+    `Access-Control-Expose-Headers` に挙げたときだけなので、頼りになるのは `reason` です）、`fetch` の `TypeError` → `unreachable`、ほかの状態・
     本文の `{ error }`・JSON でない本文 → `failed`。応答の `error` は `message` に入ります。
   - ページの CSP に `connect-src` があるときは、口の起点を足してください。拒まれると
     `unreachable` になります。

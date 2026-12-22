@@ -170,7 +170,16 @@ describe("searchPois は外へ送らない", () => {
     /\blocalStorage\b/,
     /\bdocument\b/,
     /\bwindow\b/,
-    /\bglobalThis\b/
+    /\bglobalThis\b/,
+    // 文字列から API を取り出す・別の入口から届く道
+    /\beval\b/,
+    /\bFunction\b/,
+    /\bself\b/,
+    /\blocation\b/,
+    /\bSharedWorker\b/,
+    /\bBroadcastChannel\b/,
+    /\bWebTransport\b/,
+    /\bRTCPeerConnection\b/
   ];
   const CANARY = {
     name: "CANARY-NAME-7f3a91",

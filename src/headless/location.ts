@@ -264,6 +264,16 @@ export interface LocationSession {
 /** セッションの既定の時間切れ（ミリ秒）。 */
 export const LOCATION_DEFAULT_TIMEOUT_MS = 30000;
 
+/** `setTimeout` が受けられる最大の待ち（これを超えると、すぐ発火してしまう）。 */
+const MAX_TIMER_MS = 2147483647;
+
+/** 時間切れの指定を使える値にする（正の数だけ。`Infinity` や大きすぎる値は上限に丸める）。 */
+function timeoutValue(value: unknown): number | undefined {
+  return typeof value === "number" && value > 0
+    ? Math.min(value, MAX_TIMER_MS)
+    : undefined;
+}
+
 const PROVIDER_ID = /^[a-z][a-z0-9-]*$/;
 
 type CallKind = "warm" | "search" | "route" | "reverse";
@@ -286,6 +296,14 @@ function isOffline(): boolean {
     typeof navigator !== "undefined" &&
     (navigator as { onLine?: boolean }).onLine === false
   );
+}
+
+/** 検索の問い合わせの写し（near・view の配列も別にする。提供元どうしで書き換えが伝わらないように）。 */
+function copyQuery(query: LocationSearchQuery): LocationSearchQuery {
+  const copy: LocationSearchQuery = { text: query.text };
+  if (query.near) copy.near = [query.near[0], query.near[1]];
+  if (query.view) copy.view = [...query.view];
+  return copy;
 }
 
 function isLngLat(value: unknown): value is LocationLngLat {
@@ -390,9 +408,7 @@ export function createLocationSession(
   }
   const frozen: readonly MaplatLocationProvider[] = Object.freeze(accepted);
   const defaultTimeout =
-    typeof options?.timeoutMs === "number" && options.timeoutMs > 0
-      ? options.timeoutMs
-      : LOCATION_DEFAULT_TIMEOUT_MS;
+    timeoutValue(options?.timeoutMs) ?? LOCATION_DEFAULT_TIMEOUT_MS;
   const disabled = new Map<string, LocationErrorCode>();
   const active = new Set<ActiveCall>();
   const warmed = new Map<string, Promise<LocationWarmState | undefined>>();
@@ -406,9 +422,7 @@ export function createLocationSession(
   };
 
   const timeoutOf = (provider: MaplatLocationProvider): number =>
-    typeof provider.timeoutMs === "number" && provider.timeoutMs > 0
-      ? provider.timeoutMs
-      : defaultTimeout;
+    timeoutValue(provider.timeoutMs) ?? defaultTimeout;
 
   const cancelKind = (kind?: CallKind) => {
     for (const call of [...active]) {
@@ -522,7 +536,7 @@ export function createLocationSession(
           try {
             const response = checkSearchResponse(
               await invoke(provider, "search", context =>
-                provider.search!({ ...sent }, context)
+                provider.search!(copyQuery(sent), context)
               )
             );
             part = { providerId: provider.id, ok: true, response };
@@ -552,6 +566,13 @@ export function createLocationSession(
           "failed",
           `location provider ${JSON.stringify(providerId)} has no route`
         );
+      if (
+        !isLngLat(query?.from) ||
+        !isLngLat(query?.to) ||
+        typeof query.mode !== "string" ||
+        !query.mode
+      )
+        throw new LocationProviderError("failed", "malformed route query");
       const sent: LocationRouteQuery = {
         from: [query.from[0], query.from[1]],
         to: [query.to[0], query.to[1]],
@@ -566,6 +587,8 @@ export function createLocationSession(
     },
     async reverse(point) {
       cancelKind("reverse");
+      if (!isLngLat(point))
+        throw new LocationProviderError("failed", "malformed point");
       const provider = frozen.find(
         p => typeof p.reverse === "function" && !disabled.has(p.id)
       );

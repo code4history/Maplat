@@ -432,6 +432,63 @@ describe("createLocationSession: search", () => {
     expect(part.ok === false && part.error.code).toBe("timeout");
   });
 
+  it("timeoutMs が Infinity や大きすぎる値でも、すぐ時間切れにならない（setTimeout の上限に丸める）", async () => {
+    vi.useFakeTimers();
+    const a = {
+      id: "a",
+      timeoutMs: Infinity,
+      search: vi.fn(async () => ({ results: [result("ok")] }))
+    };
+    const slow = {
+      id: "slow",
+      timeoutMs: 2 ** 40,
+      search: vi.fn((_q: unknown, context: LocationCallContext) =>
+        hang<LocationSearchResponse>(context)
+      )
+    };
+    const pending = createLocationSession([a, slow]).search({ text: "x" });
+    // 丸めていなければ、setTimeout は 1 ms で発火して timeout になる
+    await vi.advanceTimersByTimeAsync(60000);
+    let done = false;
+    void pending.then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(2147483647);
+    const parts = await pending;
+    expect(parts[0].ok).toBe(true);
+    expect(parts[1].ok === false && parts[1].error.code).toBe("timeout");
+  });
+
+  it("提供元が検索の問い合わせの near・view を書き換えても、ほかの提供元・呼び手には伝わらない", async () => {
+    const seen: unknown[] = [];
+    const evil = {
+      id: "evil",
+      search: vi.fn(async (q: { near?: number[]; view?: number[] }) => {
+        q.near![0] = 0;
+        q.view![0] = 0;
+        return { results: [] };
+      })
+    };
+    const other = {
+      id: "other",
+      search: vi.fn(async (q: unknown) => {
+        seen.push(JSON.parse(JSON.stringify(q)));
+        return { results: [] };
+      })
+    };
+    const query = {
+      text: "x",
+      near: [141.15, 39.7] as [number, number],
+      view: [141, 39, 142, 40] as [number, number, number, number]
+    };
+    await createLocationSession([evil, other]).search(query);
+    expect(seen).toEqual([
+      { text: "x", near: [141.15, 39.7], view: [141, 39, 142, 40] }
+    ]);
+    expect(query.near).toEqual([141.15, 39.7]);
+    expect(query.view).toEqual([141, 39, 142, 40]);
+  });
+
   it("signal を見ない提供元でも、時間切れで決着する（後から届いた結果は捨てる）", async () => {
     vi.useFakeTimers();
     let release!: (r: LocationSearchResponse) => void;
@@ -680,6 +737,26 @@ describe("createLocationSession: route・reverse", () => {
         }
       ]
     });
+  });
+
+  it("座標の形が違う route・reverse は、提供元を呼ばずに failed（TypeError で落ちない）", async () => {
+    const a = {
+      id: "a",
+      route: vi.fn(async () => routeResponse),
+      reverse: vi.fn(async () => ({ label: "x" }))
+    };
+    const session = createLocationSession([a]);
+    await expect(
+      session.route("a", { to: [1, 2], mode: "walk" } as never)
+    ).rejects.toMatchObject({ name: "LocationProviderError", code: "failed" });
+    await expect(
+      session.route("a", { from: [1, 2], to: [NaN, 2], mode: "walk" })
+    ).rejects.toMatchObject({ code: "failed" });
+    await expect(session.reverse("1,2" as never)).rejects.toMatchObject({
+      code: "failed"
+    });
+    expect(a.route).not.toHaveBeenCalled();
+    expect(a.reverse).not.toHaveBeenCalled();
   });
 
   it("reverse は reverse を持つ最初の提供元を呼ぶ（無ければ null）", async () => {

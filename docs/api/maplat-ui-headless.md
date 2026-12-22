@@ -239,7 +239,7 @@ for (const part of parts) {
   | `route(query, context)` | `Promise<LocationRouteResponse>` | Routes |
   | `routeModes` | `readonly LocationRouteMode[]` | Modes `route` accepts. Defaults to `["walk"]` |
   | `reverse(point, context)` | `Promise<LocationReverseResult \| null>` | Reverse geocoding |
-  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | Called once before the first search or route (wakes a sleeping service) |
+  | `warm(context)` | `Promise<"ready" \| "warming" \| void>` | Wakes a sleeping service. `session.warm()` calls it once per provider; the session does not call it by itself before `search` / `route`, so your UI calls `session.warm()` (for example, when the search box first gets focus) |
   | `attributions` | `readonly string[]` | Attributions that always apply |
 
 - **`interface LocationCallContext`** — what a call receives: `signal` (the
@@ -344,6 +344,10 @@ Rules:
   session aborts the `signal` and reports a `timeout` failure. The session, not
   whatever the provider throws, decides whether an abort was a timeout or a
   cancellation. A provider that ignores `signal` still settles on timeout.
+  `signal.reason` is the string `"timeout"` or `"cancel"`, so a `fetch` that is
+  aborted rejects with that string, not with a `DOMException` named
+  `"AbortError"`. The session ignores whatever a provider throws after an abort,
+  so do not map it to a failure of your own.
 - **Stopping** — a provider that returns `unauthorized` or `forbidden` goes into
   `disabled` and is not called again in this session (no retries with a wrong
   key). Its part is returned as the same failure without a call.
@@ -411,7 +415,10 @@ providers, so mention it in the notice for the users of the embedding page.
   - Failures (the body is `{ error, reason }`): 401 → `unauthorized`, 403 →
     `forbidden`, 429 → `rate-limited` (the `reason` values `daily_limit` /
     `monthly_limit` become `"daily-limit"` / `"monthly-limit"`, and `Retry-After`,
-    when present, becomes `retryAfterSec`), a `fetch` `TypeError` →
+    when present, becomes `retryAfterSec`; a browser exposes `Retry-After` of a
+    cross-origin response only when the server lists it in
+    `Access-Control-Expose-Headers`, so `reason` is the dependable hint), a
+    `fetch` `TypeError` →
     `unreachable`, any other status, a body `{ error }`, or a non-JSON body →
     `failed`. The response's `error` goes into `message`.
   - When the page's CSP has `connect-src`, add the endpoint origin. A blocked
