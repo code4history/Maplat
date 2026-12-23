@@ -878,6 +878,8 @@ export class MaplatUiElement extends BaseElement {
   #showBorder = false;
   // マーカーの非表示（旧 setHideMarker。層 A の hideAllMarkers / showAllMarkers が真実を持つ）
   #hideMarker = false;
+  // 最後に見た、隠しているマーカーのレイヤーの並び（層 A の hideLayer）。替わったら、検索の輪を描き直す
+  #hideLayerSeen: string | undefined;
   // タイルキャッシュ（地図情報の画面）: 一括取得の実行中か・取得中の地図・最後に読んだ統計・描画のまとめ
   #cacheFetching = false;
   // 取得中の地図（取得を始めたときの mapID。表示は今の地図と同じときだけ「取得中」にする）
@@ -2414,7 +2416,11 @@ export class MaplatUiElement extends BaseElement {
       case "updateState": {
         const state =
           detail && typeof detail === "object"
-            ? (detail as { transparency?: unknown; hideMarker?: unknown })
+            ? (detail as {
+                transparency?: unknown;
+                hideMarker?: unknown;
+                hideLayer?: unknown;
+              })
             : undefined;
         const transparency = state?.transparency;
         if (typeof transparency === "number" && !this.#sliderDragging) {
@@ -2425,6 +2431,15 @@ export class MaplatUiElement extends BaseElement {
           this.#hideMarker = state.hideMarker !== 0;
           this.#renderHideMarkerButton();
           this.#search.syncMarkersHidden();
+        }
+        // マーカーのレイヤーを隠す・出すと、検索に当たったマーカーを囲む輪も合わせる（隠したレイヤーに輪だけ残さない）
+        const hideLayer = state?.hideLayer;
+        if (
+          typeof hideLayer === "string" &&
+          hideLayer !== this.#hideLayerSeen
+        ) {
+          this.#hideLayerSeen = hideLayer;
+          if (this.#appReady) this.#search.refresh();
         }
         this.#updateUrl();
         break;

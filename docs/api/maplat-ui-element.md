@@ -325,7 +325,8 @@ field (`search-input`).
   the map and offers "Show markers" (`search-show-markers`).
 - **Marks on the map**: the markers that matched are ringed in blue on the map
   so that they can be told apart (the markers themselves are not changed; no
-  ring is drawn for markers on hidden layers or without coordinates). Pressing
+  ring is drawn for markers on hidden layers or without coordinates, and the
+  rings follow when a layer is hidden or shown). Pressing
   a ring opens the popup of the marker it surrounds.
 - **After a map or language switch**: the same term is searched again on the
   current map in the current language.

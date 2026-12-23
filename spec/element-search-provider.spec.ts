@@ -682,6 +682,21 @@ describe("結果の一覧と地図の印", () => {
     expect(searchLayer(ui)).toBeUndefined();
   });
 
+  it("マーカーのレイヤーを隠すと輪も外し、出すと輪を戻す（隠したレイヤーに輪だけ残さない）", async () => {
+    const ui = await mountUi(u => u.setAttribute("enable-search", ""));
+    await search(ui, "castle");
+    expect(searchLayer(ui)!.pois).toHaveLength(1);
+    const wait = () => new Promise(resolve => setTimeout(resolve, 120));
+    (ui.app as any).hidePoiLayer("main");
+    await wait();
+    expect(searchLayer(ui)).toBeUndefined();
+    // 当たりは残る（行に「非表示のレイヤー」と出る）
+    expect(rows(ui)).toHaveLength(1);
+    (ui.app as any).showPoiLayer("main");
+    await wait();
+    expect(searchLayer(ui)!.pois).toHaveLength(1);
+  });
+
   it("マーカー一覧・マーカーの検索は、検索のレイヤーを除く（検索の結果だけでマーカー一覧のボタンが出ない）", async () => {
     const fake = fakeProvider();
     const ui = await mountUi(u => {
