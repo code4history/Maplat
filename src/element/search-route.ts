@@ -134,7 +134,10 @@ function isLngLat(value: unknown): value is LocationLngLat {
     typeof value[0] === "number" &&
     typeof value[1] === "number" &&
     Number.isFinite(value[0]) &&
-    Number.isFinite(value[1])
+    Number.isFinite(value[1]) &&
+    // [経度, 緯度] の範囲（並びが逆の点は、緯度が範囲を超えるので描かない）
+    Math.abs(value[0]) <= 180 &&
+    Math.abs(value[1]) <= 90
   );
 }
 
@@ -143,11 +146,20 @@ function legKind(leg: LocationRouteLeg): "walk" | "bus" | "rail" | "other" {
   return mode === "walk" || mode === "bus" || mode === "rail" ? mode : "other";
 }
 
-/** 時刻（ISO 8601）を「時:分」にする。読めなければ undefined。 */
+/**
+ * 時刻（ISO 8601）を「時:分」にする。読めなければ undefined。
+ * 「+09:00」のように時差が書いてあるときは、書いてある時刻をそのまま使う（経路の土地の時刻。見ている人の
+ * 端末の時間帯に直すと、国外から見たときに駅の時刻表とずれる）。時差が無い・「Z」のときは、端末の時間帯で読む。
+ */
 function clock(value: unknown): string | undefined {
   if (typeof value !== "string" || !value) return undefined;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return undefined;
+  const wall =
+    /T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?[+-]\d{2}(?::?\d{2})?$/.exec(
+      value.trim()
+    );
+  if (wall) return `${Number(wall[1])}:${wall[2]}`;
   return `${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}`;
 }
 
@@ -178,6 +190,8 @@ export class RouteView {
   #error: LocationProviderError | null = null;
   #attributions: string[] = [];
   #seq = 0;
+  /** 出発地の切り替えを描いたときの「現在地が分かるか」。 */
+  #gpsShown = false;
   #slow = false;
   #slowTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -451,7 +465,10 @@ export class RouteView {
 
   /** 現在地が分かった・分からなくなった（出発地の切り替えを合わせる。勝手に調べ直さない）。 */
   gpsChanged() {
-    if (this.#dest) this.render();
+    // 位置の更新は数秒ごとに届く。「現在地が分かる／分からない」が変わったときだけ描き直す
+    // （切り替えのボタンを毎回作り直すと、押している途中のボタンが消えて、押したことにならない）
+    if (this.#dest && (this.#host.gpsLngLat() !== null) !== this.#gpsShown)
+      this.render();
   }
 
   /** 地図が動いた（地図の中心が出発地のとき、「いまの地図の中心で調べ直す」を出す）。 */
@@ -651,6 +668,7 @@ export class RouteView {
 
     // 出発地: 現在地（分かっているときだけ押せる）と、地図の中心
     const gps = this.#host.gpsLngLat() !== null;
+    this.#gpsShown = gps;
     this.#radios<Origin>(
       el.origin,
       [
@@ -665,8 +683,19 @@ export class RouteView {
       this.#origin,
       value => {
         this.#origin = value;
-        // 「地図の中心」は、選んだ時点の中心を使う
-        if (value === "center") this.#centerFrom = this.#host.center();
+        // 「地図の中心」は、選んだ時点の中心を使う。ただし、行を開くと地図は目的地へ寄っているので、
+        // 目的地の上にあるだけの中心は使わない（出発地と目的地が同じ点になる）。その間は、最初に決めた
+        // 中心（検索を送ったときの中心）のまま
+        if (value === "center") {
+          const now = this.#host.center();
+          const to = this.#dest?.lnglat;
+          const atDestination =
+            !!now &&
+            !!to &&
+            Math.abs(now[0] - to[0]) <= MOVED_DEG &&
+            Math.abs(now[1] - to[1]) <= MOVED_DEG;
+          if (now && !atDestination) this.#centerFrom = now;
+        }
         this.#query();
       }
     );

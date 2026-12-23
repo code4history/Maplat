@@ -610,6 +610,60 @@ describe("手段の切り替え（バス・電車）", () => {
   });
 });
 
+describe("時刻と線の座標", () => {
+  it("時差の付いた時刻は、書いてある時刻のまま出す（見ている人の時間帯に直さない）", async () => {
+    const fake = fakeProvider();
+    fake.reply = async query => {
+      const response =
+        query.mode === "transit" ? transitResponse() : walkResponse();
+      if (query.mode === "transit") {
+        response.routes = [
+          {
+            ...response.routes[0],
+            start: "2027-02-01T10:05:00+09:00",
+            end: "2027-02-01T10:39:00+09:00"
+          }
+        ];
+      }
+      return response;
+    };
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    await openRoute(ui);
+    radios(ui, "route-mode")[1].click();
+    await settle();
+    expect(text(ui, "route-summary")).toBe(
+      "Bus / train 34 min · 10:05 → 10:39"
+    );
+  });
+
+  it("[緯度, 経度] の並びの点（緯度が範囲を超える）は描かない", async () => {
+    const fake = fakeProvider();
+    fake.reply = async () => ({
+      routes: [
+        {
+          minutes: 5,
+          legs: [
+            {
+              mode: "walk",
+              line: [
+                [35.7, 139.7],
+                [35.705, 139.705]
+              ] as Array<[number, number]>
+            }
+          ]
+        }
+      ]
+    });
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    await openRoute(ui);
+    expect(routeLines(ui)).toEqual([]);
+  });
+});
+
 describe("出発地（現在地・地図の中心）", () => {
   it("現在地が分からない間は「現在地」を押せない形で出し、理由をすぐ下に書く。既定は地図の中心", async () => {
     const fake = fakeProvider();
@@ -643,6 +697,22 @@ describe("出発地（現在地・地図の中心）", () => {
     expect(checked(ui, "route-origin")).toBe("Current location");
   });
 
+  it("位置の更新が届くたびに、出発地の切り替えを作り直さない（押している途中のボタンが消えるため）", async () => {
+    const fake = fakeProvider();
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    fixGps(ui, [139.69, 35.69]);
+    await openRoute(ui);
+    const before = radios(ui, "route-origin")[0];
+    getMockLayerAController(ui.app as HTMLElement)!.fire("gps_result", {
+      lnglat: [139.6901, 35.6901],
+      acc: 5
+    });
+    expect(radios(ui, "route-origin")[0]).toBe(before);
+    expect(fake.routes).toHaveLength(1);
+  });
+
   it("現在地が分かっていれば、既定は現在地", async () => {
     const fake = fakeProvider();
     const ui = await mountUi(u => {
@@ -659,6 +729,34 @@ describe("出発地（現在地・地図の中心）", () => {
     expect(routeLines(ui)).toHaveLength(1);
     // Tab で入る先は、押せる選択肢（地図の中心）に移る
     expect(radios(ui, "route-origin").map(r => r.tabIndex)).toEqual([-1, 0]);
+  });
+
+  it("現在地から「地図の中心」へ戻したとき、地図が目的地に寄っているだけなら、出発地を目的地にしない（最初の中心のまま）。動かした後なら、今の中心", async () => {
+    const fake = fakeProvider();
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    await openRoute(ui);
+    const first = fake.routes[0].query.from;
+    // 行を開くと、地図は目的地へ寄る
+    (ui.app as any).setViewpoint({ longitude: BAKERY[0], latitude: BAKERY[1] });
+    fixGps(ui, [139.69, 35.69]);
+    radios(ui, "route-origin")[0].click();
+    await settle();
+    expect(fake.routes[1].query.from).toEqual([139.69, 35.69]);
+    radios(ui, "route-origin")[1].click();
+    await settle();
+    expect(fake.routes).toHaveLength(3);
+    expect(fake.routes[2].query.from).toEqual(first);
+    expect(fake.routes[2].query.from).not.toEqual(fake.routes[2].query.to);
+    // 地図を動かした後なら、今の中心
+    radios(ui, "route-origin")[0].click();
+    await settle();
+    (ui.app as any).setViewpoint({ longitude: 139.65, latitude: 35.66 });
+    radios(ui, "route-origin")[1].click();
+    await settle();
+    expect(fake.routes[4].query.from[0]).toBeCloseTo(139.65, 6);
+    expect(fake.routes[4].query.from[1]).toBeCloseTo(35.66, 6);
   });
 
   it("地図を動かした後は「いまの地図の中心で調べ直す」を出す（勝手に調べ直さない）。押すと、押した時点の中心から調べる", async () => {

@@ -494,7 +494,9 @@ When a provider has `route`, you can get directions to a search result.
   - The default is the current location when known, otherwise the map center.
     Opening a row moves the map to the destination, so the first "Map center"
     is **the center at the time the search was submitted**. Choosing "Map
-    center" again later uses the center at that moment.
+    center" again later uses the center at that moment (unless the map is
+    still just sitting on the destination, in which case the first center is
+    kept so that the origin never equals the destination).
   - After the map is moved, "Recalculate from the current map center"
     (`route-recenter`) appears (nothing is recalculated on its own).
 - **Mode** (`route-mode`): "Walk" (default) and "Bus / train". Only the modes
