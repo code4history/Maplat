@@ -21,7 +21,7 @@
   - ビューアがモーダルになる（Tab はビューアの中で回り、裏のページはスクロールしない）
   - パノラマ・3D モデル・Gaussian の表示に WebGL 2 が要る
   - `type: "youtube"` は YouTube の動画だけを表示する（前は YouTube と判定できない HTTPS のページもそのまま枠に表示していた）
-  - 配布物の Quyuan の chunk（`dist/quyuan-*.js`）は three.js を同梱して大きくなり、Gaussian の描画は必要なときに別の chunk を読む。ES モジュール版を自分で配信するときは `dist/` をまとめて置く
+  - 配布物の Quyuan の chunk（`dist/quyuan-*.js`）は three.js を同梱して大きくなり、Gaussian の描画は必要なときに別の chunk を読む。UMD 版（`dist/maplat_ui.umd.js`）も Quyuan を同梱するので大きくなる。ES モジュール版を自分で配信するときは `dist/` をまとめて置く
   - Maplat が登録する Chuci の要素も 2.0 になる。ページから `cc-viewer-*` や `qy-viewer.open()` を直接使っていた場合は、[Quyuan の移行の手順](https://github.com/code4history/Quyuan/blob/master/docs/api/quyuan.ja.md#20-への移行) を参照
   - CSP を掛けているページで足すものと、ブラウザの条件は README の「動作環境」の節。そのほかの変更は [Quyuan の CHANGELOG](https://github.com/code4history/Quyuan/blob/master/CHANGELOG.md) を参照
 - 地図を切り替えたときの縮尺と方角の引き継ぎが 1.3.0 と変わることがある（`@maplat/core` 1.4.0・`@maplat/transform` 1.2.0 の視点の変換による。[MaplatCore の CHANGELOG](https://github.com/code4history/MaplatCore/blob/master/CHANGELOG.md) を参照）
