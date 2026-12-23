@@ -205,7 +205,8 @@ test.describe("search panel (wide)", () => {
   }) => {
     const strayHits = await guardNetwork(page);
     const requests: string[] = [];
-    page.on("request", request => requests.push(request.url()));
+    // ページの要求に加えて、Service Worker・Worker の要求も受けるため、文脈（context）の側で記録する
+    page.context().on("request", request => requests.push(request.url()));
     await openPage(page);
     await waitViewSettled(page);
     // 起動の通信（タイル・画像）が止むのを待つ
@@ -247,6 +248,8 @@ test.describe("search panel (wide)", () => {
         };
       }
     });
+    // 記録が働いていること（空のままなら、下の「増えない」は何も確かめていない）
+    expect(requests.length).toBeGreaterThan(0);
     const mark = requests.length;
 
     await searchButton(page).click();
@@ -270,6 +273,53 @@ test.describe("search panel (wide)", () => {
 
     expect(requests.slice(mark)).toEqual([]);
     expect(await page.evaluate(() => (window as any).__netCalls)).toEqual([]);
+    expect(strayHits).toEqual([]);
+  });
+
+  test("行を開いて地図が寄っても、入れた語とマーカーの名前はどの要求にも現れない（外のホストへの要求も 0 件）", async ({
+    page
+  }) => {
+    const strayHits = await guardNetwork(page);
+    const seen: string[] = [];
+    // 文脈の側で記録する（Service Worker・Worker・iframe の要求も受ける）。URL と本文を残す
+    page
+      .context()
+      .on("request", request =>
+        seen.push(`${request.url()}\n${request.postData() ?? ""}`)
+      );
+    await openPage(page);
+    await waitViewSettled(page);
+    // 記録が働いていること（起動の要求が入っている）
+    expect(seen.length).toBeGreaterThan(0);
+    await searchButton(page).click();
+    await page.keyboard.type("寺");
+    await page.keyboard.press("Enter");
+    await expect(rows(page)).toHaveCount(10);
+    const names = await rows(page).evaluateAll(list =>
+      list.map(el => el.querySelector(".name")?.textContent ?? "")
+    );
+    await rows(page).nth(2).click();
+    await expect(rows(page).nth(2)).toHaveAttribute("aria-expanded", "true");
+    await waitViewSettled(page);
+    await page.locator('[part="search-open-marker"]').click();
+    await expect(page.locator('[part="poi-modal"]')).toBeVisible();
+    await page.locator('[part="poi-close"]').click();
+    await page.waitForTimeout(1000);
+    const joined = seen.join("\n");
+    const decoded = (() => {
+      try {
+        return decodeURIComponent(joined);
+      } catch {
+        return joined;
+      }
+    })();
+    for (const word of ["寺", ...names.filter(Boolean)]) {
+      expect(joined.includes(word), `未変換: ${word}`).toBe(false);
+      expect(joined.includes(encodeURIComponent(word)), `変換: ${word}`).toBe(
+        false
+      );
+      expect(decoded.includes(word), `復号: ${word}`).toBe(false);
+    }
     expect(strayHits).toEqual([]);
   });
 

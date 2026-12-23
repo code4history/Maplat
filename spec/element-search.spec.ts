@@ -735,7 +735,16 @@ describe("外へ送らない（マーカーの検索は端末の中だけ）", (
       'createElement("script")',
       'createElement("iframe")',
       "import(",
-      ".src ="
+      ".src =",
+      "Worker",
+      "postMessage",
+      "BroadcastChannel",
+      "localStorage",
+      "sessionStorage",
+      "indexedDB",
+      "document.cookie",
+      "window.open",
+      "location"
     ])
       expect(source.includes(word), word).toBe(false);
     // import は型と、同じく通信の口を持たない headless のマーカーの検索だけ
