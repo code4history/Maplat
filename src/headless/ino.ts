@@ -106,8 +106,10 @@ function errorOf(response: Response, body: unknown): LocationProviderError {
   }
 }
 
+/** 口へ送る点の形（「緯度,経度」）。提供元の型の [経度, 緯度] を並べ替える。 */
 const latLng = (point: LocationLngLat): string => `${point[1]},${point[0]}`;
 
+/** 口が返す線（[[経度, 緯度], …]）を写す。並びは提供元の型と同じなので、並べ替えない。 */
 function toLine(value: unknown): LocationLngLat[] {
   if (!Array.isArray(value)) return [];
   const line: LocationLngLat[] = [];
@@ -183,6 +185,8 @@ function toItinerary(value: unknown): LocationRoute | null {
   };
   const minutes = num(value.minutes);
   if (minutes !== undefined) route.minutes = minutes;
+  const km = num(value.km);
+  if (km !== undefined) route.km = km;
   const start = text(value.start);
   if (start !== undefined) route.start = start;
   const end = text(value.end);
@@ -214,8 +218,18 @@ function isAwake(body: unknown): boolean {
  * | `warm` | `POST /api/warm` |
  * | `search` | `GET /api/search?q=&near=緯度,経度&view=西,南,東,北` |
  * | `route`（`walk`） | `GET /api/walk?from=緯度,経度&to=緯度,経度` |
- * | `route`（`transit`） | `GET /api/transit?from=&to=&time=ISO8601` |
- * | `reverse` | `GET /api/reverse?lat=&lon=` |
+ * | `route`（`transit`） | `GET /api/transit?from=緯度,経度&to=緯度,経度&time=ISO8601` |
+ * | `reverse` | `GET /api/reverse?lat=緯度&lon=経度` |
+ *
+ * 座標の並びは、向きで違う:
+ *   - 口へ送る点（`near`・`from`・`to`）は「緯度,経度」の文字列。`reverse` は `lat` と `lon` を別の引数で送る。
+ *     提供元の型（`LocationLngLat`）は [経度, 緯度] なので、ここで並べ替えて送る。
+ *   - 口が返す線（徒歩の `line`、乗り換えの `itineraries[].legs[].line`・`direct[].legs[].line`）は
+ *     [[経度, 緯度], …]（GeoJSON と同じ順）。並べ替えずに `LocationRouteLeg.line` へ写す。
+ *   - 検索の結果の点は、名前の付いた欄（`lat`・`lon`）で返る。`lnglat: [lon, lat]` に写す。
+ *
+ * 乗り換えの応答は、乗り換えの案（`itineraries[]`）と、乗り物を使わない直行の案（`direct[]`）を持つ。
+ * どちらも `routes[]` に入れる（乗り換えの案が先）。
  *
  * どの要求にもヘッダ `X-Ino-Key` で鍵を付ける。失敗は `LocationProviderError` で投げる:
  * 401 → `unauthorized`・403 → `forbidden`・429 → `rate-limited`・通信できない → `unreachable`・
@@ -323,10 +337,18 @@ export function createInoProvider(
           },
           context
         );
-        if (!isObject(body) || !Array.isArray(body.itineraries))
+        // 候補は、乗り換えの案（itineraries）と、乗り物を使わない直行の案（direct）。どちらも同じ形
+        if (
+          !isObject(body) ||
+          !(Array.isArray(body.itineraries) || Array.isArray(body.direct))
+        )
           throw new LocationProviderError("failed", "malformed response");
+        const plans = [
+          ...(Array.isArray(body.itineraries) ? body.itineraries : []),
+          ...(Array.isArray(body.direct) ? body.direct : [])
+        ];
         return {
-          routes: body.itineraries
+          routes: plans
             .map(toItinerary)
             .filter((r): r is LocationRoute => r !== null),
           attributions: attributionsOf(body, [OSM_ATTRIBUTION])

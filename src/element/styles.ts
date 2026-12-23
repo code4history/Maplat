@@ -146,6 +146,25 @@ export const MAPLAT_UI_CSS = `
 .ctl button[aria-pressed="true"] { background-color: rgba(120, 5, 8, .9); }
 /* 検索のパネルを閉じても結果が残っている間は、検索のボタンを濃くして示す */
 .ctl-search[data-has-results] button { background-color: rgba(120, 5, 8, .9); }
+/* 件数の印（結果が地図に残っていることを、色だけに頼らず数でも示す） */
+.ctl-search button { position: relative; overflow: visible; }
+.ctl-search .search-count {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid rgba(120, 5, 8, .9);
+  border-radius: 9px;
+  background: #fff;
+  color: rgb(120, 5, 8);
+  font: bold 11px/16px sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.ctl-search .search-count[hidden] { display: none; }
 /* 操作ボタンの自動非表示（旧 .ol-control.fade / .ol-slidercommon.fade） */
 .ctl.fade,
 .slider.fade,
@@ -546,6 +565,42 @@ export const MAPLAT_UI_CSS = `
 .search-clear { min-height: 32px; margin-bottom: 8px; padding: 3px 8px; }
 .search-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 6px 8px; flex: none; background: #fff8e1; border-top: 1px solid #f0e0a8; }
 .search-show-markers { min-height: 32px; padding: 3px 8px; }
+/* 提供元の失敗の理由（結果の一覧のすぐ上。一覧が長くても送らずに見える） */
+.search-errors { flex: none; border-top: 1px solid #f0c8c8; background: #fdf0f0; }
+.search-errors[hidden] { display: none; }
+.search-error { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 6px 8px; color: #7a1010; }
+.search-error + .search-error { border-top: 1px solid #f0c8c8; }
+.search-error-text { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.search-error-wait { color: #333; font-size: 12px; }
+.search-retry {
+  appearance: none;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid #a3a3a3;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #333;
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .search-retry:hover { background-color: #e2e6ea; }
+}
+.search-retry:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+/* 開いた行の、提供元の結果の詳しい情報 */
+.search-detail-extra { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 8px; }
+.search-detail-extra dt { color: #555; }
+.search-detail-extra dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.search-detail-attribution { color: #555; font-size: 12px; overflow-wrap: anywhere; }
+.search-detail-attribution p { margin: 0; }
+.search-result-detail a { color: #0b4fa8; }
+.search-result-detail a:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+/* パネルの下端の帰属表記（提供元の結果を出している間だけ） */
+.search-attribution { flex: none; padding: 4px 10px; border-top: 1px solid #ddd; background: #fafafa; color: #555; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.search-attribution[hidden] { display: none; }
+.search-attribution p { margin: 0; }
+.search-attribution a { color: inherit; }
 .search-results { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid #ddd; }
 .search-results:empty { display: none; }
 .search-results ul { list-style: none; margin: 0; padding: 0; }

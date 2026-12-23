@@ -309,6 +309,10 @@ for (const part of parts) {
 - **止める** — `unauthorized`・`forbidden` を返した提供元は `disabled` に入り、このセッションでは
   もう呼びません（鍵が違うのに送り続けない）。その提供元のぶんは、呼ばずに同じ種類の失敗で返します。
   `rate-limited`・`timeout`・`unreachable`・`failed` では止めません。
+- **利用量の上限の待ち** — `rate-limited` で待ち秒数（`retryAfterSec`）を知らされた提供元は、その時間が
+  過ぎるまで呼びません。その間の呼び出しは、提供元を呼ばずに、残りの秒数を `retryAfterSec` に持つ
+  `rate-limited`（`reason` は同じ）で失敗します。過ぎたら、また呼びます。待ち秒数を知らされない
+  `rate-limited` は、次の呼び出しでまた呼びます。
 - **オフライン** — `navigator.onLine === false` のときは、提供元を呼ばずに `unreachable` にします。
 - **ほかの例外** — 提供元が `LocationProviderError` でないものを投げたら `failed` にします。
 - **応答の形** — `results`・`routes` が配列でない応答は `failed`。名前か座標の無い結果、
@@ -348,13 +352,18 @@ for (const part of parts) {
   | `warm` | `POST /api/warm` | `"ready"` か `"warming"` |
   | `search` | `GET /api/search?q=&near=緯度,経度&view=西,南,東,北` | `results[]` の `name`・`group`・`detail`・`attribution`・`extra`・`best` はそのまま。`lat`・`lon` → `lnglat: [lon, lat]`。`extra.opening_hours` → `openingHours` |
   | `route`（`walk`） | `GET /api/walk?from=緯度,経度&to=緯度,経度` | 1 件の経路。`minutes`・`km`・`steps[].text` はそのまま、`line` を `mode: "walk"` の区間 1 つに |
-  | `route`（`transit`） | `GET /api/transit?from=&to=&time=ISO8601` | `itineraries[]` → `routes[]`。`legs[]` の `mode` を `walk`・`bus`・`rail`・`other` に寄せ、`route` → `label`。`from`・`to`・`line`・`minutes` はそのまま |
-  | `reverse` | `GET /api/reverse?lat=&lon=` | `pref`・`city`・`chome` をつないで `label`、元の値を `parts` に |
+  | `route`（`transit`） | `GET /api/transit?from=緯度,経度&to=緯度,経度&time=ISO8601` | 乗り換えの案 `itineraries[]` と、乗り物を使わない直行の案 `direct[]` を、この順に `routes[]` へ。`legs[]` の `mode` を `walk`・`bus`・`rail`・`other` に寄せ、`route` → `label`。`from`・`to`・`line`・`minutes`（候補の `minutes`・`km`・`start`・`end` も）はそのまま |
+  | `reverse` | `GET /api/reverse?lat=緯度&lon=経度` | `pref`・`city`・`chome` をつないで `label`、元の値を `parts` に |
   | `id` | `"ino"` | — |
   | `routeModes` | `["walk", "transit"]` | — |
   | `timeoutMs` | `90000` | 止まっていたサービスの最初の応答は時間がかかることがある |
   | `name` | 無し | 画面に出す名前を持たない |
 
+  - **座標の並び**は、向きで違います。口へ送る点（`near`・`from`・`to`）は**「緯度,経度」**の文字列です
+    （`reverse` は `lat` と `lon` を別の引数で送ります）。口が返す線（徒歩の `line`、乗り換えの
+    `itineraries[].legs[].line`・`direct[].legs[].line`）は **`[[経度, 緯度], …]`**（GeoJSON と同じ順）で、
+    検索の結果の点は名前の付いた欄（`lat`・`lon`）です。提供元の型（`LocationLngLat`）はどれも
+    `[経度, 緯度]` なので、参照実装は送る点だけを並べ替え、線は並べ替えずに写します。
   - 帰属表記: 検索は結果ごとの `attribution` を返します。経路の応答には
     `© OpenStreetMap contributors` を付けます。
   - 失敗（本文は `{ error, reason }`）: 401 → `unauthorized`、403 → `forbidden`、429 → `rate-limited`

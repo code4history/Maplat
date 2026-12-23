@@ -115,7 +115,7 @@ import '@maplat/ui/element';      // 層 B: <maplat-ui> を登録する（副作
 | `enable-border` | `enableBorder` | boolean | `false` | いいえ | 枠線のボタンを出し入れする（子が `supports("envelopes")` のときだけ）。偽にすると描いた枠線も消す（`setShowBorder(false)`） |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | いいえ | マーカー非表示のボタンを出し入れする |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | いいえ | マーカー一覧のボタンを出し入れする（地図に POI がある間だけ出す）。偽にすると一覧も閉じる |
-| `enable-search` | `enableSearch` | boolean | 未指定（出さない） | いいえ | 検索のボタンとパネルを出し入れする（[マーカーの検索](#マーカーの検索)）。偽にすると、パネルを閉じて検索の結果も消す |
+| `enable-search` | `enableSearch` | boolean | 未指定（検索・経路の提供元が 1 つ以上あれば出す） | いいえ | 検索のボタンとパネルを出し入れする（[マーカーの検索](#マーカーの検索)・[場所の検索](#場所の検索検索経路の提供元)）。真なら常に出す（提供元が無ければマーカーだけを検索）。偽にすると、パネルを閉じて検索の結果も消す |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | いいえ | 次に開く POI から、`html`・`url` の本文に内部のスクロールを持たせない |
 | `presentation-mode` | `presentationMode` | boolean | `false` | いいえ | `true` は `outOfMap` と、`always-gps-on` の GPS ボタンで出すトーストを止める（`gps_out` の結果のトーストと、GPS のエラーの画面は止めない） |
 | `compass-action` | `compassAction` | `"auto"` \| `"north"` \| `"rotation"` | `"auto"` | いいえ | コンパスのボタンを押したときの動き: `north`＝`resetDirection()`（北を上に）、`rotation`＝`resetRotation()`（画面の回転を 0 に）、`auto`＝子の `north-up` が `true` なら `north`、そうでなければ `rotation`。ほかの値は 1 回警告して `auto` として扱う |
@@ -140,6 +140,13 @@ import '@maplat/ui/element';      // 層 B: <maplat-ui> を登録する（副作
 |---|---|---|---|
 | `restore` | `Restore` ＋ `showBorder?: boolean`・`openedMarker?: string` | はい | `Restore` の層 A のキー（`mapID`・`backgroundID`・`position`・`transparency`・`hideMarker`・`hideLayer`）は子へ渡します。`showBorder` と `openedMarker` は要素が起動時に当てます（`restore-session` で `restore` が無いときは、保存された `showBorder`・`hideMarker` を使います）。起動後に拡張キーを代入すると 1 回警告して無視します（`… are read only at startup; the change was ignored (use setShowBorder() / openMarker()).`）。層 A のぶんはそのまま渡り、子自身の規則に従います。`state-url` のときは、URL の状態が `restore` を**丸ごと置き換えます** |
 | `appOption` | object | はい | 移行用の口: 旧オプションのオブジェクトを丸ごと。子の `appOption`（層 A のキー）へ**そのまま**渡します。要素自身が読むのは `lang`（言語の解決）と `appid`・`appId`（`pwa-manifest` の既定のパス）だけです。中の UI のキー（`enableShare`・`tapDuration` など）は**効きません**。属性で与えてください。次のメジャー版で閉じます |
+
+| `locationProviders` | `MaplatLocationProvider[]` | いいえ | 検索・経路の提供元（[場所の検索](#場所の検索検索経路の提供元)）。既定は `[]`。起動後に替えるとすぐ効き、出ている検索の結果は消えます。子（層 A）へは流しません |
+| `inoApiKey` | string | いいえ | 同梱の、位置検索の提供元の参照実装の鍵。値があるときだけ、参照実装を `locationProviders` の後ろに足します。**ページを見た人に読める値**なので、公開用の鍵だけを渡してください。子（層 A）へは流しません |
+| `inoApiOrigin` | string | いいえ | 参照実装の口の起点。既定は `https://lbs.nayuta-inc.co.jp`。`http(s)` の絶対 URL でなければ、警告して既定に戻します |
+
+`appOption` の中の `locationProviders`・`inoApiKey`・`inoApiOrigin` は効きません（ほかの UI の
+キーと同じです）。
 
 ### 子へ流す層 A のキー
 
@@ -224,7 +231,7 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色）。塗るのは、重ねる地図のスライダーの正面（中央）に来ている地図の範囲だけ（背景の地図を見ているときも、古地図を見ているときも同じ。地図を切り替えると正面は今の地図に合い、スライダーを送ると塗りも正面の地図へ移る） |
 | マーカー非表示（`hide-marker`） | `ready` の後、`enable-hide-marker` | `setHideMarker()` |
 | マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
-| 検索（`search`）＋パネル（`search-panel`） | `ready` の後、`enable-search` | 地図に載っているマーカーを、名前・住所・説明から探す（端末の中だけ。[マーカーの検索](#マーカーの検索)）。ボタンは左上の列のホームの下。パネルはモーダルではなく、地図と一覧を見比べられる |
+| 検索（`search`）＋パネル（`search-panel`） | `ready` の後、`enable-search`（未指定なら、検索・経路の提供元があるとき） | 地図に載っているマーカーを、名前・住所・説明から探す（端末の中だけ。[マーカーの検索](#マーカーの検索)）。提供元があれば、場所も探す（[場所の検索](#場所の検索検索経路の提供元)）。ボタンは左上の列のホームの下。パネルはモーダルではなく、地図と一覧を見比べられる |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
 | ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧・検索の行は、対応する `enable-*` のときに出す |
 | POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。`url` の iframe（`poi-iframe`。マーカー一覧の本文も同じ）は `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を持ち、埋め込んだページはアプリのページ自体を別のページへ移せない。枠の中では `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示が止まる。Chrome 系では `url` に PDF を直に入れても枠の中に表示されないので、PDF は `directgo`（`blank`）で新しいタブに開く。同じオリジン（相対 URL）のページには sandbox は境界にならない。`Referer` は別オリジンの埋め込み先にはオリジンだけを送る（同じオリジンへは全 URL、https から http へは送らない）。地図のマーカーを選ぶ |
@@ -257,8 +264,9 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
   届いたときは状態の行に「50 件以上」と出します
 - **送り方**: Enter か「検索」ボタン（`search-submit`）で探します。打つたびには探しません。
   IME の変換を確定する Enter では探しません。空のまま送ると、入力を促す文を出します
-- **外へ送るもの**: ありません。検索は端末の中だけで行い、入れた語もマーカーの中身も、
-  どこにも送りません。状態 URL（`om:` など）・`restore-session` にも書きません。一覧の行に
+- **外へ送るもの**: 検索・経路の提供元を渡していなければ、ありません。検索は端末の中だけで行い、
+  入れた語もマーカーの中身も、どこにも送りません（提供元を渡しているときは、入れた語が提供元へ
+  送られます。マーカーの中身は送られません。[場所の検索](#場所の検索検索経路の提供元)）。状態 URL（`om:` など）・`restore-session` にも書きません。一覧の行に
   マーカーの画像は置きません（画像の取得が、当たったマーカーを画像の置き場所へ知らせる
   ことになるためです）
 - **結果**: 状態の行（`search-status`。`role="status"`）に件数を、その下に一覧
@@ -270,10 +278,14 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
   `openMarker()` と同じく POI の吹き出しを開きます。非表示のレイヤーのマーカーは選んでも
   地図に出ないので、行に「非表示のレイヤ」と書きます
 - **閉じる・消す**: 閉じるボタン（`search-close`）・Esc・検索のボタンでパネルを閉じても、
-  結果は残ります（検索のボタンに `data-has-results` が付き、色が濃くなります）。
+  結果は残ります（検索のボタンに `data-has-results` が付いて色が濃くなり、出ている結果の件数の印
+  `search-count` が重なります。ボタンの `title` にも件数を書きます）。
   「検索結果を消す」（`search-clear`）は状態の行の右にあります
 - **マーカーを隠しているとき**: マーカー非表示（`setHideMarker(true)`）の間は、結果が
   地図に見えない理由と「マーカーを表示する」（`search-show-markers`）を出します
+- **地図の印**: 当たったマーカーは、地図で青い輪に囲んで見分けられるようにします（マーカー
+  そのものは変えません。非表示のレイヤーのマーカー・座標の無いマーカーには描きません。レイヤーを隠す・出すと、輪も外れる・戻ります）。輪を
+  押すと、囲んでいるマーカーの吹き出しが開きます
 - **地図・言語を替えたとき**: 同じ語で、今の地図のマーカーを今の言語で探し直します
 - **狭い画面**: 幅 600px 未満では、パネルは下から出る板になります（高さは中身に合わせ、
   枠の 45% まで）。開いている間は、重なる下の部品（地図の切り替えスライダー・透過度の
@@ -282,7 +294,107 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
   `prefers-reduced-motion: reduce` で止めます
 - 広い画面でパネルが地図の題名と重なる間は、題名を隠します
 
-検索は地図にレイヤーもマーカーも足しません（`poi_number`・マーカー一覧は変わりません）。
+検索は、当たったマーカーを輪の印で囲むために、予約の POI のレイヤー（id は
+`maplat-ui-search`）を地図に足します（結果を消すとレイヤーも消えます）。マーカー一覧と
+マーカーの検索は、このレイヤーを対象にしません。層 A の `poi_number` は、この印も数えます。
+
+### 場所の検索（検索・経路の提供元）
+
+検索・経路の提供元（location provider。`@maplat/ui/headless` の
+[`MaplatLocationProvider`](maplat-ui-headless.ja.md#検索経路の提供元location-provider)）を
+渡すと、同じ検索の欄で、住所・店舗・施設などの場所も探せます。提供元は「経緯度を受けて
+経緯度を返す関数の束」で、自分の位置情報 API をこの型で差し込めます。地図の帰属表記を
+申告する「地図の提供元」とは別のものです。
+
+```javascript
+const ui = document.querySelector('maplat-ui');
+// 自分の位置情報 API（id と search だけあれば動く）
+ui.locationProviders = [
+  {
+    id: 'my-geocoder',
+    async search(query, context) {
+      // query: { text, near?: [経度, 緯度], view?: [西, 南, 東, 北] }・context: { signal, lang }
+      return { results: [{ name: '見本駅', group: 'landmark', lnglat: [139.53, 36.25] }] };
+    }
+  }
+];
+// 同梱の、位置検索の提供元の参照実装（鍵があるときだけ足される）
+ui.inoApiKey = '<公開用の鍵>';
+```
+
+- **登録**: `locationProviders`（配列）・`inoApiKey`・`inoApiOrigin` は**プロパティのみ**です
+  （属性にはなりません）。起動後に替えるとすぐ効き、出ている検索の結果は消えます。
+  `inoApiKey` があるときだけ、要素が同梱の参照実装（`@maplat/ui/headless` の
+  `createInoProvider`）を作り、`locationProviders` の**後ろ**に足します。`id` の形が違う・
+  重なる提供元は、1 回警告して読み飛ばします（先に書かれた方が残ります）
+- **欄を出す条件**: `enable-search` が未指定なら、提供元が 1 つ以上あるときに検索を出します。
+  真なら常に出し（提供元が無ければマーカーだけを検索）、偽なら出しません。`search` を持つ
+  提供元があるとき、ボタンと欄の文言は「場所を検索」になります
+- **送り方**: 提供元を呼ぶのも、Enter か「検索」ボタンのときだけです。打つたび・IME の変換を
+  確定する Enter では呼びません。前の検索は取り消します
+- **結果**: まず「この地図のマーカー」の当たりをすぐ出し、提供元の答えを届いた順に、種類ごと
+  （住所 → 著名な場所 → 店舗・施設 → 提供元が名付けた種類 → そのほか）に足します。状態の行に
+  種類ごとの件数を書きます。`best` の結果があれば、地図の中心をそこへ寄せます（ズームは
+  変えません）。行には「最有力」と、今の地図の範囲の外なら「地図の範囲外」の印を付けます
+- **詳しい情報**: 行を押すと、補足・営業時間・電話・ウェブサイト・その結果の帰属表記が下に開き、
+  地図の印を選びます（地図が寄ります）。値の無い項目は出しません。提供元の値は信頼しません:
+  名前・補足は文字として入れ、ウェブサイトは `http(s)` の絶対 URL のときだけ新しいタブのリンクに、
+  電話は数字と記号だけのときだけ `tel:` のリンクにし、帰属表記は狭い許可表で洗います
+- **地図の印**: 結果は、予約のレイヤー（`maplat-ui-search`）に、接頭辞つきの id
+  （`maplat-ui-search-<連番>`）の POI として足します（青い印。当たったマーカーを囲む輪は
+  `maplat-ui-search-hit-<連番>`）。座標の変換と、古地図の範囲の外の扱いは層 A がそのまま行います
+  （[地図の範囲外の POI](#地図の範囲外の-poi)。`hide-outside-pois` が真・`overlay="false"` で
+  地図に描かれない結果は、行に「地図には表示されません」と書きます）。地図で結果の印を押すと、
+  POI の吹き出しではなく、検索のパネルでその行が開きます（イベント `clickMarker` は、この印でも
+  届きます。`namespaceID` の接頭辞で見分けてください）
+- **閉じる・消す**: パネルを閉じても、結果と印は残ります。検索のボタンに、出ている結果の
+  件数の印（`search-count`）が付きます。「検索結果を消す」で、一覧・印・帰属表記を消します
+- **帰属表記**: 提供元の `attributions`・応答の `attributions`・出している結果の `attribution` を
+  重ねずに集め、(1) パネルの下端（`location-attribution`）、(2) 地図の右下の帰属表記の欄
+  （層 A の `setExtraAttributions`。持ち主の名前は `maplat-ui-location`）、(3) 地図情報の画面の
+  帰属表記の行（見出し「検索結果の帰属表記」）に出します。地図の帰属表記の欄に足せない層 A
+  （`supports("attribution-extras")` が偽）では、(1) と (3) にだけ出し、**パネルを閉じたら
+  提供元の結果を地図から消します**（帰属表記なしで地図に残さないためです）
+- **最初の検索**: 検索の欄に最初にフォーカスが入ったときに、`warm` を持つ提供元を 1 回だけ
+  起こします（それまで、検索のための通信は 1 回もしません）。答えを 2 秒を超えて待つと、
+  「検索中…」を、`warm` を持つ提供元では「検索サービスを準備しています。最初の検索は 1 分ほど
+  かかることがあります」に、持たない提供元では「検索に時間がかかっています」に替えます。
+  待っている間も、マーカーの当たり・地図は使えます
+- **失敗**: 理由を、パネルの結果の一覧のすぐ上（`search-errors`・`search-error`。
+  `role="alert"`）に出します。地図・マーカーの検索・ほかの提供元は止めません
+
+  | 失敗（`LocationProviderError` の `code`） | 出す文 | 次の検索 |
+  |---|---|---|
+  | `unauthorized`（401） | 使えません（鍵が無いか、無効です） | その提供元はもう呼ばない |
+  | `forbidden`（403） | このサイトでは使えません | 同上 |
+  | `rate-limited`（429） | 利用量の上限に達しました（`reason` があれば、1 日の上限・1 か月の上限と書き分ける） | 待ち秒数（`retryAfterSec`）を知らされたら、その間は呼ばずに残りの秒数を出す。ほかは「もう一度検索する」（`search-retry`）か次の Enter |
+  | `unreachable`（オフラインなど） | 通信できません。この地図のマーカーだけを検索しました | 「もう一度検索する」か次の Enter |
+  | `timeout`・`failed` | 検索できませんでした | 同上 |
+
+  文の頭には提供元の `name`（今の言語）を入れます。`name` の無い提供元（同梱の参照実装を含む）は
+  「検索サービス」と書きます。提供元の言い分（`message`）は画面に出さず、`console.warn` にだけ
+  出します
+- **外へ送るもの**:
+
+  | 送るもの | いつ | 送らないもの |
+  |---|---|---|
+  | 入れた語・地図の中心・表示範囲 | Enter か「検索」ボタンで検索したとき（提供元があるとき） | 地図のマーカー（POI）の中身・設定ファイル |
+  | 鍵（参照実装。ヘッダ `X-Ino-Key`） | 上の検索と、最初のフォーカスの起こし | —（鍵は URL に載せません） |
+
+  欄は 1 つなので、**マーカーの名前を探すつもりで打った語も、提供元があれば提供元へ送られます**
+  （マーカーのデータは送られません）。非公開のマーカー名を扱う公開サイトでは、提供元を渡さないか、
+  `enable-search` を偽にしてください。地図の中心・表示範囲は位置の情報なので、提供元へ送ることを、
+  ページの利用者向けの案内（プライバシーの記載）に入れてください。検索の語・結果は、状態 URL・
+  `restore-session` に書きません
+- **鍵**: `inoApiKey` は HTML を見た人に読める値です。許可するサイト（Origin）の登録と利用量の
+  上限がある、公開用の鍵だけを使ってください。許可していないサイトからは 403、上限を超えると
+  429 になります
+- **CSP**: ページの CSP に `connect-src` があるときは、提供元の起点を足してください。拒まれると
+  `unreachable`（「通信できません」）になります
+- **オフライン**: 欄は出ます。マーカーの検索は働き、提供元の所には「通信できません」を出します。
+  同梱の参照実装は要素の束に入っていて、動的 import も外の画像も使いません（印は `data:` URL）
+
+経路（そこへの行き方）は、まだ画面にありません。
 
 ### POI のメディアとテンプレート
 
@@ -466,7 +578,7 @@ MaplatCore-Pro と組んだときは、ページは `ui.app` を通して子の 
 `maplat-ui::part(name)` と CSS 変数で当ててください。旧の class 名からの対応・部品の
 一覧・CSS 変数は [移行ガイド](migration-ui-shadow-dom.ja.md) にあります（主な部品だけです）。
 `part` 名の正本は `src/element/maplat-ui.ts`・`src/element/slider.ts`・
-`src/element/search.ts`（`search-*`）・
+`src/element/search.ts`・`src/element/search-places.ts`（`search-*`・`location-attribution`）・
 `src/element/share.ts`（`qr-code`）・`src/element/poi-html.ts`（`poi-html`・`poi-iframe`）
 です。CSS 変数は
 `--maplat-poi-media-theme-color`・`--maplat-poi-media-navigation-color`（POI のメディアの

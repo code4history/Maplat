@@ -368,7 +368,10 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
     const start = source.indexOf("const STRINGS");
     const jaBlock = source.slice(start, source.indexOf("\n  en: {", start));
     return Array.from(jaBlock.matchAll(/^ {4}"([\w.]+)":/gm), m => m[1]).filter(
-      key => /^(search\.|control\.search|html\.help_etc_search)/.test(key)
+      key =>
+        /^(search\.|control\.search|html\.help_etc_search|html\.attr_location)/.test(
+          key
+        )
     );
   })();
   /** 差し込み（{{name}}・${name.png}）の並び。 */
@@ -393,8 +396,36 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       .locales[lang].acceptedForms.map(f => f.toLowerCase());
 
   it("キーを機械で取れている（検索のボタン・欄・一覧・ヘルプ）", () => {
-    expect(KEYS.length).toBeGreaterThanOrEqual(15);
+    expect(KEYS.length).toBeGreaterThanOrEqual(42);
     for (const key of [
+      // 検索・経路の提供元があるときの文言（「場所」向け）と、結果・失敗の文言
+      "control.search",
+      "search.placeholder",
+      "search.searching",
+      "search.slow",
+      "search.preparing",
+      "search.group_address",
+      "search.group_landmark",
+      "search.group_poi",
+      "search.group_other",
+      "search.best",
+      "search.outside",
+      "search.outside_hidden",
+      "search.opening_hours",
+      "search.phone",
+      "search.website",
+      "search.service",
+      "search.err_unauthorized",
+      "search.err_forbidden",
+      "search.err_rate_limited",
+      "search.err_daily_limit",
+      "search.err_monthly_limit",
+      "search.err_unreachable",
+      "search.err_failed",
+      "search.retry",
+      "search.retry_in",
+      "html.attr_location",
+      "html.help_etc_search",
       "control.search_markers",
       "search.placeholder_markers",
       "search.submit",
@@ -429,7 +460,8 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       const pairs: Array<[string, string]> = [
         ["マーカー", "marker"],
         ["地図", "map"],
-        ["レイヤ", "layer"]
+        ["レイヤ", "layer"],
+        ["帰属表記", "attribution"]
       ];
       for (const key of KEYS) {
         const text = ui.t(key).toLowerCase();
@@ -461,5 +493,19 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       "見つかりませんでした: 寺"
     );
     expect(ja.t("search.more", { count: 3 })).toBe("さらに表示（残り 3 件）");
+  });
+
+  it("提供元の名前・待ちの秒数は差し込まれる。名前の無い提供元は「検索サービス」と書く", async () => {
+    const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+    expect(ja.t("search.err_forbidden", { name: ja.t("search.service") })).toBe(
+      "検索サービスは、このサイトでは使えません"
+    );
+    expect(ja.t("search.retry_in", { count: 12 })).toBe(
+      "あと 12 秒で、もう一度検索できます"
+    );
+    const en = await mountUi(u => u.setAttribute("lang", "en"));
+    expect(
+      en.t("search.err_unauthorized", { name: en.t("search.service") })
+    ).toBe("The search service is unavailable (missing or invalid key)");
   });
 });

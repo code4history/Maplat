@@ -76,10 +76,20 @@ import {
   type ShareUrlType,
   LAYER_B_RESTORE_KEYS,
   buildAppStatePath,
-  parseStateHash
+  parseStateHash,
+  createInoProvider,
+  createLocationSession,
+  viewBounds,
+  type LocationSession,
+  type MaplatLocationProvider
 } from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
-import { SearchPanel, searchPanelTemplate } from "./search";
+import { SearchPanel, searchPanelTemplate, type SearchMark } from "./search";
+import {
+  SEARCH_HIT_ICON,
+  SEARCH_PLACE_ICON,
+  SEARCH_PLACE_ICON_SELECTED
+} from "./search-icons";
 import { pointInPolygon, polygonArea } from "../shared/geo";
 import { resolveRelativeLink } from "../shared/text";
 import { MAPLAT_UI_CSS } from "./styles";
@@ -460,6 +470,19 @@ const HELP_ICONS: Record<string, string> = {
 
 /** 検索のボタンと、その右隣に開くパネルの間（px）。 */
 const SEARCH_PANEL_GAP_PX = 6;
+/**
+ * 検索の印（提供元の結果のマーカー・当たったマーカーを囲む輪）を描く、予約の POI のレイヤーの id。
+ * マーカー一覧・マーカーの検索の対象からは除く。
+ */
+const SEARCH_LAYER_ID = "maplat-ui-search";
+/** 地図の帰属表記の欄に足すときの持ち主の名前（setExtraAttributions の owner）。 */
+const LOCATION_ATTRIBUTION_OWNER = "maplat-ui-location";
+/** プロパティのみで、層 B 自身が持つキー（層 A へは流さない）。 */
+const UI_ONLY_PROPS = [
+  "locationProviders",
+  "inoApiKey",
+  "inoApiOrigin"
+] as const;
 /** showToast() のトーストの長さ。 */
 const TOAST_MS = 1500;
 /**
@@ -560,7 +583,7 @@ const TEMPLATE = `
     </div>
     <div class="ctl ctl-gps disable" part="gps"><button type="button"><span class="icon">${getIcon("location-crosshairs")}</span></button></div>
     <div class="ctl ctl-home" part="home"><button type="button"><span class="icon">${getIcon("house")}</span></button></div>
-    <div class="ctl ctl-search" part="search" hidden><button type="button" aria-expanded="false" aria-controls="search-panel"><span class="icon">${getIcon("magnifying-glass")}</span></button></div>
+    <div class="ctl ctl-search" part="search" hidden><button type="button" aria-expanded="false" aria-controls="search-panel"><span class="icon">${getIcon("magnifying-glass")}</span><span class="search-count" part="search-count" aria-hidden="true" hidden></span></button></div>
   </div>
   <div class="ctl ctl-compass disable" part="compass"><button type="button"><span class="icon needle">${getIcon("compass")}</span></button></div>
   <div class="ctl-column ctl-column-bottom-right">
@@ -816,6 +839,17 @@ export class MaplatUiElement extends BaseElement {
   #activeOverlayMapId: string | null = null;
   // 検索のパネル（地図に載っているマーカーを端末の中で探す。モーダルではない）
   #search: SearchPanel;
+  // 検索・経路の提供元（locationProviders）と、鍵があるときだけ足す同梱の参照実装（inoApiKey・inoApiOrigin）
+  #locationProviders: MaplatLocationProvider[] = [];
+  #inoApiKey: string | undefined;
+  #inoApiOrigin: string | undefined;
+  // 提供元をまとめて呼ぶセッション（undefined はまだ作っていない。提供元が無ければ null）。作るだけでは通信しない
+  #locationSession: LocationSession | null | undefined;
+  // 地図に描いている検索の印（印の id → 印）と、その並びの写し（同じ並びなら描き直さない）
+  #searchMarks = new Map<string, SearchMark>();
+  #searchMarksKey = "[]";
+  // 出している提供元の結果の帰属表記（地図の帰属表記の欄・地図情報に出す）
+  #locationAttributions: string[] = [];
   #warned = new Set<string>();
   #setupListener: (() => void) | null = null;
   // 読み込んだ言語ファイルの辞書（内蔵の辞書 + 旧 UI の言語ファイル。null は内蔵の辞書だけ）。
@@ -844,6 +878,8 @@ export class MaplatUiElement extends BaseElement {
   #showBorder = false;
   // マーカーの非表示（旧 setHideMarker。層 A の hideAllMarkers / showAllMarkers が真実を持つ）
   #hideMarker = false;
+  // 最後に見た、隠しているマーカーのレイヤーの並び（層 A の hideLayer）。替わったら、検索の輪を描き直す
+  #hideLayerSeen: string | undefined;
   // タイルキャッシュ（地図情報の画面）: 一括取得の実行中か・取得中の地図・最後に読んだ統計・描画のまとめ
   #cacheFetching = false;
   // 取得中の地図（取得を始めたときの mapID。表示は今の地図と同じときだけ「取得中」にする）
@@ -996,7 +1032,18 @@ export class MaplatUiElement extends BaseElement {
           this.#call("selectMarker", app => app.selectMarker(id)),
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
-        layoutChanged: () => this.#syncSearchLayout()
+        layoutChanged: () => this.#syncSearchLayout(),
+        translateText: fragment => this.translateText(fragment),
+        session: () => this.#getLocationSession(),
+        area: () => this.#searchArea(),
+        outside: lnglat => this.#searchOutside(lnglat),
+        centerOn: ([longitude, latitude]) =>
+          this.#call("setViewpoint", app =>
+            app.setViewpoint({ longitude, latitude })
+          ),
+        showMarks: marks => this.#drawSearchMarks(marks),
+        showAttributions: list => this.#setLocationAttributions(list),
+        keepsPlacesWhenClosed: () => this.#supports("attribution-extras")
       }
     );
     this.#wire();
@@ -1010,6 +1057,7 @@ export class MaplatUiElement extends BaseElement {
     for (const def of [...LAYER_A_ATTRS, ...UI_ATTRS])
       this.#upgradeProperty(def.prop);
     for (const def of LAYER_A_PROPS) this.#upgradeProperty(def.prop);
+    for (const prop of UI_ONLY_PROPS) this.#upgradeProperty(prop);
     if (typeof document !== "undefined" && document.readyState === "loading") {
       // 文書の解析中に繋がったときは、子（<maplat-app slot="map">）が解析されるのを待つ
       if (!this.#setupListener) {
@@ -2153,6 +2201,10 @@ export class MaplatUiElement extends BaseElement {
   }
 
   #detach(rebind = false) {
+    // 外す子の地図から、検索の印と足した帰属表記を片付ける（子が残っても、印を残さない）
+    this.#removeSearchFromMap();
+    this.#locationSession?.cancel();
+    this.#locationSession = undefined;
     document.removeEventListener("keydown", this.#onDocumentKeyDown, true);
     document.removeEventListener(
       "pointerdown",
@@ -2364,7 +2416,11 @@ export class MaplatUiElement extends BaseElement {
       case "updateState": {
         const state =
           detail && typeof detail === "object"
-            ? (detail as { transparency?: unknown; hideMarker?: unknown })
+            ? (detail as {
+                transparency?: unknown;
+                hideMarker?: unknown;
+                hideLayer?: unknown;
+              })
             : undefined;
         const transparency = state?.transparency;
         if (typeof transparency === "number" && !this.#sliderDragging) {
@@ -2375,6 +2431,15 @@ export class MaplatUiElement extends BaseElement {
           this.#hideMarker = state.hideMarker !== 0;
           this.#renderHideMarkerButton();
           this.#search.syncMarkersHidden();
+        }
+        // マーカーのレイヤーを隠す・出すと、検索に当たったマーカーを囲む輪も合わせる（隠したレイヤーに輪だけ残さない）
+        const hideLayer = state?.hideLayer;
+        if (
+          typeof hideLayer === "string" &&
+          hideLayer !== this.#hideLayerSeen
+        ) {
+          this.#hideLayerSeen = hideLayer;
+          if (this.#appReady) this.#search.refresh();
         }
         this.#updateUrl();
         break;
@@ -2433,25 +2498,29 @@ export class MaplatUiElement extends BaseElement {
         queueMicrotask(() => {
           if (this.#pendingMarker !== datum) return;
           this.#pendingMarker = null;
-          this.#openPoi(datum);
+          const [poi] = this.#resolveClickedMarkers([datum]);
+          if (poi) this.#openPoiOrPlace(poi);
         });
         break;
       }
       case "clickMarkers": {
         this.#pendingMarker = null;
-        const list = Array.isArray(detail)
-          ? (detail as unknown[]).filter(
-              (d): d is MaplatPoi => !!d && typeof d === "object"
-            )
-          : [];
+        const list = this.#resolveClickedMarkers(
+          Array.isArray(detail)
+            ? (detail as unknown[]).filter(
+                (d): d is MaplatPoi => !!d && typeof d === "object"
+              )
+            : []
+        );
         // 1 件なら吹き出し、複数なら選択メニュー（旧 ui_init.ts の clickMarkers の処理）
-        if (list.length === 1) this.#openPoi(list[0]);
+        if (list.length === 1) this.#openPoiOrPlace(list[0]);
         else if (list.length > 1) this.#openPoiMenu(list);
         break;
       }
       case "poi_number":
         if (typeof detail === "number") {
-          this.#poiCount = detail;
+          // 層 A の数は検索の印も数えるので、そのぶんを引く
+          this.#poiCount = Math.max(0, detail - this.#searchMarkCount());
           this.#renderMarkerListButton();
           // マーカーが増減したら、検索の結果も同じ語で探し直す（端末の中だけ）
           if (this.#appReady) this.#search.refresh();
@@ -3020,8 +3089,8 @@ export class MaplatUiElement extends BaseElement {
     );
     el.shareClose.querySelector(".sr-only")!.textContent = this.t("html.close");
     el.shareClose.title = this.t("html.close");
-    label(el.searchButton, "control.search_markers");
     this.#search.renderTexts();
+    this.#syncSearchLayout();
     label(el.helpButton, "control.help");
     el.helpTitle.textContent = this.t("html.help_title");
     el.helpClose.querySelector(".sr-only")!.textContent = this.t("html.close");
@@ -3412,9 +3481,290 @@ export class MaplatUiElement extends BaseElement {
 
   // ---- 検索（ボタンとパネル。探すのは地図に載っているマーカーだけで、端末の中で行う）----
 
-  /** enable-search が真のときだけ検索を出す。 */
+  /**
+   * 検索を出すか。enable-search が真なら出す（提供元が無ければ、マーカーだけを検索する）。偽なら出さない。
+   * 未指定なら、検索・経路の提供元が 1 つ以上あるときに出す。
+   */
   #searchEnabled(): boolean {
-    return this.#parseOwnAttribute(ATTR_ENABLE_SEARCH) === true;
+    const value = this.#parseOwnAttribute(ATTR_ENABLE_SEARCH);
+    if (value === true) return true;
+    if (value === false) return false;
+    return (this.#getLocationSession()?.providers.length ?? 0) > 0;
+  }
+
+  /**
+   * 提供元をまとめて呼ぶセッション（提供元が 1 つも無ければ null）。locationProviders の後ろに、inoApiKey が
+   * あるときだけ同梱の参照実装を足す。作るだけでは通信しない（最初の通信は、検索の欄に触れたとき）。
+   */
+  #getLocationSession(): LocationSession | null {
+    if (this.#locationSession !== undefined) return this.#locationSession;
+    const providers = [...this.#locationProviders];
+    if (this.#inoApiKey)
+      providers.push(
+        createInoProvider({
+          apiKey: this.#inoApiKey,
+          origin: this.#inoApiOrigin
+        })
+      );
+    const session =
+      providers.length > 0
+        ? createLocationSession(providers, { lang: () => this.currentLang })
+        : null;
+    this.#locationSession =
+      session && session.providers.length > 0 ? session : null;
+    return this.#locationSession;
+  }
+
+  /** 提供元が替わった: 進行中の呼び出しを取り消し、出ている結果を消して、検索の出し入れと文言を合わせる。 */
+  #locationProvidersChanged() {
+    this.#locationSession?.cancel();
+    this.#locationSession = undefined;
+    this.#search.providersChanged();
+    this.#renderSearchButton();
+    if (!this.#el.help.hidden) this.#renderHelp();
+  }
+
+  /** 検索・経路の提供元（プロパティのみ）。起動後に替えるとすぐ効き、出ている結果は消える。 */
+  get locationProviders(): MaplatLocationProvider[] {
+    return [...this.#locationProviders];
+  }
+  set locationProviders(value: MaplatLocationProvider[] | null | undefined) {
+    if (value != null && !Array.isArray(value)) {
+      this.#warnOnce(
+        "set:locationProviders",
+        `<${MAPLAT_UI_TAG}>: locationProviders must be an array; the assignment was ignored.`
+      );
+      return;
+    }
+    this.#locationProviders = value
+      ? value.filter(p => !!p && typeof p === "object")
+      : [];
+    this.#locationProvidersChanged();
+  }
+
+  /**
+   * 同梱の、位置検索の提供元の参照実装の鍵（プロパティのみ。ページを見た人に読める値なので、公開用の鍵だけを渡す）。
+   * 値があるときだけ、参照実装を locationProviders の後ろに足す。
+   */
+  get inoApiKey(): string | undefined {
+    return this.#inoApiKey;
+  }
+  set inoApiKey(value: string | null | undefined) {
+    const next = typeof value === "string" && value !== "" ? value : undefined;
+    if (next === this.#inoApiKey) return;
+    this.#inoApiKey = next;
+    this.#locationProvidersChanged();
+  }
+
+  /** 参照実装の口の起点（プロパティのみ。http(s) の絶対 URL。未指定・形の違う値は既定の起点）。 */
+  get inoApiOrigin(): string | undefined {
+    return this.#inoApiOrigin;
+  }
+  set inoApiOrigin(value: string | null | undefined) {
+    const next = typeof value === "string" && value !== "" ? value : undefined;
+    if (next === this.#inoApiOrigin) return;
+    this.#inoApiOrigin = next;
+    if (this.#inoApiKey) this.#locationProvidersChanged();
+  }
+
+  /** 検索に添える、地図の中心と表示範囲（提供元へ渡すのは、入れた語とこの 2 つだけ）。 */
+  #searchArea(): {
+    near?: [number, number];
+    view?: [number, number, number, number];
+  } {
+    const app = this.#app;
+    if (!app || !this.#appReady) return {};
+    const area: {
+      near?: [number, number];
+      view?: [number, number, number, number];
+    } = {};
+    try {
+      const viewpoint = app.viewpoint ?? this.#viewpoint;
+      const longitude = viewpoint?.longitude;
+      const latitude = viewpoint?.latitude;
+      if (
+        typeof longitude === "number" &&
+        typeof latitude === "number" &&
+        Number.isFinite(longitude) &&
+        Number.isFinite(latitude)
+      )
+        area.near = [longitude, latitude];
+      const view = viewBounds(app.getViewExtent());
+      if (view) area.view = view;
+    } catch {
+      // 読めなければ、語だけで聞く
+    }
+    return area;
+  }
+
+  /**
+   * 結果が今の地図の範囲の外か（一覧の印に使う目安。実際にどこへ描くかは層 A が決める）。
+   * 範囲を持たない地図では、外としない。外で、地図に描かれない場合（hide-outside-pois が真・背面の地図を
+   * 重ねない overlay="false"）は "outside-hidden"。
+   */
+  #searchOutside(
+    lnglat: [number, number]
+  ): "inside" | "outside" | "outside-hidden" {
+    const app = this.#app;
+    if (!app || !this.#appReady) return "inside";
+    try {
+      const mapID = app.currentMapId ?? this.#currentMapId;
+      if (!mapID) return "inside";
+      const envelope = app.getMapEnvelope(mapID);
+      if (!Array.isArray(envelope) || envelope.length < 3) return "inside";
+      if (
+        pointInPolygon({ longitude: lnglat[0], latitude: lnglat[1] }, envelope)
+      )
+        return "inside";
+      return app.hideOutsidePois === true || app.overlay === false
+        ? "outside-hidden"
+        : "outside";
+    } catch {
+      return "inside";
+    }
+  }
+
+  /**
+   * 地図の検索の印を、渡した並びに置き換える（空なら消す）。予約のレイヤーごと置き換えるので、描き直しは
+   * 件数によらず一定の回数で済む。座標の変換と、古地図の範囲の外の扱いは層 A が行う（経緯度の POI として足すだけ）。
+   * POI の id には予約の接頭辞が付いていて、ページのマーカーの id と重ならない。
+   */
+  #drawSearchMarks(marks: SearchMark[]) {
+    const key = JSON.stringify(marks);
+    if (key === this.#searchMarksKey) return;
+    if (!this.#app || !this.#appReady) return;
+    // 層 A は描き直しの中でマーカーの数を知らせてくる。その中の探し直しが同じ並びを渡しても、描き直さない
+    this.#searchMarksKey = key;
+    this.#searchMarks = new Map(marks.map(mark => [mark.key, mark]));
+    this.#call("search markers", app => {
+      if (app.getPoiLayer(SEARCH_LAYER_ID)) app.removePoiLayer(SEARCH_LAYER_ID);
+      if (marks.length === 0) return;
+      app.addPoiLayer(SEARCH_LAYER_ID, {
+        name: this.t("control.search"),
+        icon: SEARCH_PLACE_ICON,
+        selectedIcon: SEARCH_PLACE_ICON_SELECTED,
+        pois: marks.map(mark => {
+          const hit = mark.target !== undefined;
+          const poi: Record<string, unknown> = {
+            id: mark.key,
+            namespaceID: mark.key,
+            icon: hit ? SEARCH_HIT_ICON : SEARCH_PLACE_ICON,
+            selectedIcon: hit ? SEARCH_HIT_ICON : SEARCH_PLACE_ICON_SELECTED
+          };
+          if (mark.lnglat) poi.lnglat = [mark.lnglat[0], mark.lnglat[1]];
+          if (mark.x !== undefined && mark.y !== undefined) {
+            poi.x = mark.x;
+            poi.y = mark.y;
+          }
+          if (mark.name !== undefined) poi.name = mark.name;
+          if (mark.detail !== undefined) poi.address = mark.detail;
+          return poi;
+        })
+      });
+    });
+    this.#countPois();
+  }
+
+  /** 地図に今ある検索の印の数（予約のレイヤーの POI の数）。 */
+  #searchMarkCount(): number {
+    const app = this.#app;
+    if (!app || !this.#appReady || this.#searchMarks.size === 0) return 0;
+    try {
+      const pois = app.getPoiLayer(SEARCH_LAYER_ID)?.pois;
+      return Array.isArray(pois) ? pois.length : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** 外す子の地図から、検索の印と足した帰属表記を片付ける（#detach が、子との繋がりを切る前に呼ぶ）。 */
+  #removeSearchFromMap() {
+    const app = this.#app;
+    this.#searchMarks.clear();
+    this.#searchMarksKey = "[]";
+    this.#locationAttributions = [];
+    if (!app || !this.#appReady) return;
+    // 片付けの失敗で、取り外しを止めない（子も一緒に外れたときは、子の地図はもう無い）
+    try {
+      this.#pushExtraAttributions(app, []);
+    } catch {
+      // 何もしない
+    }
+    try {
+      if (app.getPoiLayer(SEARCH_LAYER_ID)) app.removePoiLayer(SEARCH_LAYER_ID);
+    } catch {
+      // 何もしない
+    }
+  }
+
+  /** 層 A の帰属表記の欄へ足す（足せる層 A のときだけ。口の無い実装では何もしない）。 */
+  #pushExtraAttributions(app: MaplatAppElement, list: string[]) {
+    if (!this.#supports("attribution-extras")) return;
+    const set = (
+      app as unknown as {
+        setExtraAttributions?: (
+          owner: string,
+          attributions: readonly string[]
+        ) => void;
+      }
+    ).setExtraAttributions;
+    if (typeof set === "function")
+      set.call(app, LOCATION_ATTRIBUTION_OWNER, list);
+  }
+
+  /**
+   * 出している提供元の結果の帰属表記を、地図の帰属表記の欄（層 A の setExtraAttributions）と、開いている
+   * 地図情報の帰属表記の行に反映する。空の配列で外す。パネルの下端には検索のパネルが同じものを出す。
+   */
+  #setLocationAttributions(list: string[]) {
+    if (JSON.stringify(list) === JSON.stringify(this.#locationAttributions))
+      return;
+    this.#locationAttributions = [...list];
+    this.#call("setExtraAttributions", app =>
+      this.#pushExtraAttributions(app, list)
+    );
+    this.#updateAttributionsCell();
+  }
+
+  /**
+   * 地図で押されたマーカーの並びを、開く相手に直す: 検索に当たったマーカーを囲む輪は、囲んでいるマーカー
+   * そのものに読み替え（同じマーカーが重なれば 1 つにする）、提供元の結果のマーカーはそのまま残す。
+   */
+  #resolveClickedMarkers(list: MaplatPoi[]): MaplatPoi[] {
+    const out: MaplatPoi[] = [];
+    const seen = new Set<string>();
+    for (const datum of list) {
+      const mark = this.#searchMarks.get(poiKey(datum) ?? "");
+      let poi: MaplatPoi | undefined = datum;
+      if (mark?.target !== undefined) {
+        const target = mark.target;
+        try {
+          poi = this.#app?.getMarker(target) ?? undefined;
+        } catch {
+          poi = undefined;
+        }
+      }
+      if (!poi) continue;
+      const key = poiKey(poi);
+      if (key !== undefined) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      out.push(poi);
+    }
+    return out;
+  }
+
+  /** 押されたのが提供元の結果のマーカーなら、吹き出しを開かずに検索のパネルでその行を開く。ほかは吹き出し。 */
+  #openPoiOrPlace(poi: MaplatPoi) {
+    const key = poiKey(poi);
+    const mark = key !== undefined ? this.#searchMarks.get(key) : undefined;
+    if (mark && mark.target === undefined) {
+      this.#closeMenu();
+      if (this.#searchEnabled()) this.#search.openRow(mark.key);
+      return;
+    }
+    this.#openPoi(poi);
   }
 
   /** 検索のボタンの出し入れ。出さないとき（enable-search が偽・地図の準備前）は、パネルを閉じて結果も消す。 */
@@ -3423,6 +3773,13 @@ export class MaplatUiElement extends BaseElement {
     this.#el.searchButton.hidden = !shown;
     if (!shown) this.#search.reset();
     this.#syncSearchLayout();
+  }
+
+  /** 検索のボタンの名前。提供元があれば「場所」向け、無ければ「マーカー」向け。 */
+  #searchLabelKey(): string {
+    return this.#search.searchesPlaces
+      ? "control.search"
+      : "control.search_markers";
   }
 
   /**
@@ -3442,6 +3799,15 @@ export class MaplatUiElement extends BaseElement {
       "data-has-results",
       this.#search.hasResults
     );
+    // 結果が残っている間は、件数の印を検索のボタンに重ねる（パネルを閉じていても、結果が地図に出ていると分かる）
+    const count = this.#search.resultCount;
+    const badge = el.searchButton.querySelector<HTMLElement>(".search-count")!;
+    badge.hidden = count === 0;
+    badge.textContent = count > 99 ? "99+" : `${count}`;
+    const name = this.t(this.#searchLabelKey());
+    const control = el.searchButton.querySelector("button")!;
+    control.title = count > 0 ? `${name} (${count})` : name;
+    control.setAttribute("aria-label", control.title);
     el.frame.classList.toggle("search-open", open);
     el.title.classList.remove("search-covered");
     if (!open) return;
@@ -3682,7 +4048,12 @@ export class MaplatUiElement extends BaseElement {
       item("html.help_etc_hide_marker");
     if (this.#parseOwnAttribute(ATTR_ENABLE_MARKER_LIST) === true)
       item("html.help_etc_marker_list");
-    if (this.#searchEnabled()) item("html.help_etc_search_markers");
+    if (this.#searchEnabled())
+      item(
+        this.#search.searchesPlaces
+          ? "html.help_etc_search"
+          : "html.help_etc_search_markers"
+      );
     item("html.help_etc_slider");
     body.appendChild(list);
     // 旧と同じ末尾のクレジット（href は固定値。DOM で組む）
@@ -4172,8 +4543,8 @@ export class MaplatUiElement extends BaseElement {
     app: MaplatAppElement,
     mapIds: string[]
   ): DocumentFragment | null {
-    if (mapIds.length === 0) return null;
-    const provided = this.#providerAttributions(app);
+    const provided =
+      mapIds.length > 0 ? this.#providerAttributions(app) : new Map();
     const content = document.createDocumentFragment();
     for (const mapID of mapIds) {
       let meta: MapMeta | undefined;
@@ -4217,6 +4588,23 @@ export class MaplatUiElement extends BaseElement {
             Localized | undefined
         ) || mapID;
       section.append(heading, ...items);
+      content.appendChild(section);
+    }
+    // 検索・経路の提供元の結果を出している間は、その帰属表記も全文を出す（見出しつき。無ければ見出しごと出さない）
+    const location = this.#locationAttributions
+      .map(text => {
+        const item = document.createElement("div");
+        item.className = "attribution-item";
+        setSanitizedHtml(item, sanitizeProviderHtml(text));
+        return item;
+      })
+      .filter(item => normalizedText(item.textContent) !== "");
+    if (location.length > 0) {
+      const section = document.createElement("section");
+      section.className = "attribution-map attribution-location";
+      const heading = document.createElement("h4");
+      heading.textContent = this.t("html.attr_location");
+      section.append(heading, ...location);
       content.appendChild(section);
     }
     return content.hasChildNodes() ? content : null;
@@ -4729,8 +5117,9 @@ export class MaplatUiElement extends BaseElement {
     const app = this.#app;
     if (!app || !this.#appReady) return [];
     try {
+      // 検索の印を描く予約のレイヤーは、ページのマーカーではないので除く
       return toLayerViews(app.listPoiLayers(false, true)).filter(
-        l => l.pois.length > 0
+        l => l.pois.length > 0 && l.namespaceID !== SEARCH_LAYER_ID
       );
     } catch {
       return [];
@@ -4995,7 +5384,8 @@ export class MaplatUiElement extends BaseElement {
       // 名前は信頼できない POI データ: 文字として入れる（旧は escapeHtml して HTML に組んでいた）
       text: this.translateText(datum.name) || "",
       html: false,
-      callback: () => this.#openPoi(datum)
+      // 提供元の結果のマーカーは、吹き出しではなく検索のパネルで開く
+      callback: () => this.#openPoiOrPlace(datum)
     }));
   }
 

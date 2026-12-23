@@ -261,6 +261,11 @@ export interface LocationSession {
   readonly disabled: ReadonlyMap<string, LocationErrorCode>;
 }
 
+/*
+ * 利用量の上限（`rate-limited`）で待ち秒数（`retryAfterSec`）を知らされた提供元は、その時間が過ぎるまで
+ * 呼ばない。その間の呼び出しは、提供元を呼ばずに、残りの秒数を持つ `rate-limited` で失敗する。
+ */
+
 /** セッションの既定の時間切れ（ミリ秒）。 */
 export const LOCATION_DEFAULT_TIMEOUT_MS = 30000;
 
@@ -410,6 +415,11 @@ export function createLocationSession(
   const defaultTimeout =
     timeoutValue(options?.timeoutMs) ?? LOCATION_DEFAULT_TIMEOUT_MS;
   const disabled = new Map<string, LocationErrorCode>();
+  // 利用量の上限で待たされている提供元（id → 待ちが明ける時刻と内訳）
+  const waiting = new Map<
+    string,
+    { until: number; reason?: LocationErrorReason }
+  >();
   const active = new Set<ActiveCall>();
   const warmed = new Map<string, Promise<LocationWarmState | undefined>>();
 
@@ -444,6 +454,18 @@ export function createLocationSession(
   ): Promise<T> => {
     const stopped = disabled.get(provider.id);
     if (stopped) return Promise.reject(new LocationProviderError(stopped));
+    const wait = waiting.get(provider.id);
+    if (wait) {
+      const rest = Math.ceil((wait.until - Date.now()) / 1000);
+      if (rest > 0)
+        return Promise.reject(
+          new LocationProviderError("rate-limited", undefined, {
+            retryAfterSec: rest,
+            reason: wait.reason
+          })
+        );
+      waiting.delete(provider.id);
+    }
     if (isOffline())
       return Promise.reject(new LocationProviderError("unreachable"));
     const call: ActiveCall = { kind, controller: new AbortController() };
@@ -466,6 +488,11 @@ export function createLocationSession(
         const e = toProviderError(error);
         if (e.code === "unauthorized" || e.code === "forbidden")
           disabled.set(provider.id, e.code);
+        if (e.code === "rate-limited" && e.retryAfterSec)
+          waiting.set(provider.id, {
+            until: Date.now() + e.retryAfterSec * 1000,
+            reason: e.reason
+          });
         reject(e);
       };
       signal.addEventListener("abort", () => {

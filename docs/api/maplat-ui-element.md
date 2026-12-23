@@ -133,7 +133,7 @@ it passes on to the child.
 | `enable-border` | `enableBorder` | boolean | `false` | no | Shows / hides the border button (only when the child `supports("envelopes")`); turning it off also clears the drawn borders (`setShowBorder(false)`) |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | no | Shows / hides the hide-marker button |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | no | Shows / hides the marker-list button (shown only while the map has POIs); turning it off closes the list |
-| `enable-search` | `enableSearch` | boolean | unset (not shown) | no | Shows / hides the search button and panel ([Marker search](#marker-search)); turning it off closes the panel and clears the search results |
+| `enable-search` | `enableSearch` | boolean | unset (shown when there is at least one location provider) | no | Shows / hides the search button and panel ([Marker search](#marker-search), [Place search](#place-search-location-providers)). `true` always shows it (markers only when there is no provider); turning it off closes the panel and clears the search results |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | no | From the next POI balloon opened: an `html` / `url` body gets no inner scroll |
 | `presentation-mode` | `presentationMode` | boolean | `false` | no | `true` suppresses the toast shown on `outOfMap` and by the GPS button with `always-gps-on` (a `gps_out` result still shows its toast, and GPS errors still open the dialog) |
 | `compass-action` | `compassAction` | `"auto"` \| `"north"` \| `"rotation"` | `"auto"` | no | What the compass button does: `north` = `resetDirection()` (north up), `rotation` = `resetRotation()` (screen rotation 0), `auto` = `north` when the child's `north-up` is `true`, otherwise `rotation`. Another value warns once and counts as `auto` |
@@ -159,6 +159,12 @@ the compass calls).
 |---|---|---|---|
 | `restore` | `Restore` + `showBorder?: boolean`, `openedMarker?: string` | yes | The layer-A keys of `Restore` (`mapID`, `backgroundID`, `position`, `transparency`, `hideMarker`, `hideLayer`) go to the child; `showBorder` and `openedMarker` are applied by the element at startup (with `restore-session` and no `restore`, the saved `showBorder` and `hideMarker` are used instead). Assigning the extension keys after startup warns once and is ignored (`… are read only at startup; the change was ignored (use setShowBorder() / openMarker()).`); the layer-A part is still passed on and follows the child's own rule. With `state-url`, a state in the URL **replaces** `restore` as a whole |
 | `appOption` | object | yes | Migration entry: the whole legacy option object. It is passed **as is** to the child's `appOption` (layer-A keys). The element itself reads only `lang` (language resolution) and `appid` / `appId` (the default `pwa-manifest` path) from it; UI keys inside it (`enableShare`, `tapDuration`, …) are **not** applied — give them as attributes. Closes in the next major version |
+| `locationProviders` | `MaplatLocationProvider[]` | no | Location providers for search and routes ([Place search](#place-search-location-providers)). Defaults to `[]`. Changing it after startup takes effect at once and clears the search results on screen. Not passed to the child (layer A) |
+| `inoApiKey` | string | no | The key of the bundled reference location provider. Only when it is set is the reference provider added after `locationProviders`. **Anyone who views the page can read it**, so pass a publishable key only. Not passed to the child (layer A) |
+| `inoApiOrigin` | string | no | The base URL of the reference provider's endpoints. Defaults to `https://lbs.nayuta-inc.co.jp`. Anything other than an absolute `http(s)` URL falls back to the default with a warning |
+
+`locationProviders`, `inoApiKey` and `inoApiOrigin` inside `appOption` have no
+effect (like the other UI keys).
 
 ### Layer-A keys passed to the child
 
@@ -253,7 +259,7 @@ parentheses); the main parts are in the
 | Border (`border`) | after `ready`, with `enable-border` and `supports("envelopes")` | `setShowBorder()`; draws the extent of the maps with `setEnvelopes()` (25 colours in `listMaps()` order). Only the extent of the map at the front (centre) of the overlay-map slider is filled, whether a base map or a historical map is shown: switching maps brings the current map to the front, and moving the slider moves the fill to the map at the front |
 | Hide marker (`hide-marker`) | after `ready`, with `enable-hide-marker` | `setHideMarker()` |
 | Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
-| Search (`search`) + panel (`search-panel`) | after `ready`, with `enable-search` | Searches the markers on the map by name, address and description (on the device only; see [Marker search](#marker-search)). The button sits below Home in the top-left column. The panel is not a modal dialog, so the map and the list can be compared |
+| Search (`search`) + panel (`search-panel`) | after `ready`, with `enable-search` (when unset: if there is a location provider) | Searches the markers on the map by name, address and description (on the device only; see [Marker search](#marker-search)). With location providers it also searches places ([Place search](#place-search-location-providers)). The button sits below Home in the top-left column. The panel is not a modal dialog, so the map and the list can be compared |
 | Share (`share`) + dialog (`share-modal`) | after `ready`, with `enable-share` | See [Sharing](#sharing) |
 | Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker, marker-list and search appear with the matching `enable-*` |
 | POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). The `url` iframe (`poi-iframe`, also in the marker list content) has `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` and `referrerpolicy="strict-origin-when-cross-origin"`, so the embedded page cannot move the app page itself to another page. Inside the frame, `alert` / `confirm` / `prompt` / `print` dialogs, `<a download>` downloads, pointer lock, presentation, screen orientation lock, `requestStorageAccess` and PDF display are blocked. In Chromium-based browsers a PDF put directly in `url` is not shown in the frame; open a PDF in a new tab with `directgo` (`blank`). For a same-origin (relative URL) page, the sandbox is not a boundary. The `Referer` sent to a cross-origin embedded page is the origin only (the full URL to the same origin, nothing from https to http). Selects the marker on the map |
@@ -292,8 +298,10 @@ field (`search-input`).
 - **How a search is sent**: with Enter or the Search button (`search-submit`).
   Nothing is searched while you type. The Enter that confirms an IME
   composition does not search. Submitting an empty field shows a prompt.
-- **What leaves the device**: nothing. The search runs on the device only;
-  neither the term nor any marker data is sent anywhere. Nothing is written to
+- **What leaves the device**: nothing, unless you pass location providers. The
+  search runs on the device only; neither the term nor any marker data is sent
+  anywhere (with location providers, the term is sent to them; marker data is
+  not. See [Place search](#place-search-location-providers)). Nothing is written to
   the state URL (`om:` and so on) or to `restore-session` either. Result rows
   carry no marker image (fetching one would tell the image host which markers
   matched).
@@ -309,11 +317,17 @@ field (`search-input`).
   the map when selected, so its row is labelled "Hidden layer".
 - **Closing and clearing**: closing the panel with the close button
   (`search-close`), Esc or the search button keeps the results (the search
-  button gets `data-has-results` and a darker colour). "Clear search results"
+  button gets `data-has-results` and a darker colour, a `search-count` badge
+  with the number of results on screen, and the count in its `title`). "Clear search results"
   (`search-clear`) sits at the right of the status line.
 - **While markers are hidden**: while markers are hidden
   (`setHideMarker(true)`), the panel says why the results are not visible on
   the map and offers "Show markers" (`search-show-markers`).
+- **Marks on the map**: the markers that matched are ringed in blue on the map
+  so that they can be told apart (the markers themselves are not changed; no
+  ring is drawn for markers on hidden layers or without coordinates, and the
+  rings follow when a layer is hidden or shown). Pressing
+  a ring opens the popup of the marker it surrounds.
 - **After a map or language switch**: the same term is searched again on the
   current map in the current language.
 - **Narrow screens**: below 600px the panel becomes a bottom sheet (as tall as
@@ -324,8 +338,133 @@ field (`search-input`).
   entrance motion stops under `prefers-reduced-motion: reduce`.
 - On wide screens the map title is hidden while the panel overlaps it.
 
-The search adds no layer and no marker to the map (`poi_number` and the marker
-list are unchanged).
+To ring the markers it found, the search adds a reserved POI layer (id
+`maplat-ui-search`) to the map (the layer goes away when the results are
+cleared). The marker list and the marker search leave that layer out. Layer A's
+`poi_number` counts these marks too.
+
+### Place search (location providers)
+
+When you pass location providers (the
+[`MaplatLocationProvider`](maplat-ui-headless.md#location-providers-search-and-routes)
+type of `@maplat/ui/headless`), the same search field also finds places such as
+addresses, shops and facilities. A provider is "a bundle of functions that
+take longitude/latitude and return longitude/latitude", so you can plug in your
+own location API. It is a different thing from the "map provider" that declares
+map attributions.
+
+```javascript
+const ui = document.querySelector('maplat-ui');
+// Your own location API (an id and search are enough)
+ui.locationProviders = [
+  {
+    id: 'my-geocoder',
+    async search(query, context) {
+      // query: { text, near?: [lng, lat], view?: [west, south, east, north] }; context: { signal, lang }
+      return { results: [{ name: 'Sample Station', group: 'landmark', lnglat: [139.53, 36.25] }] };
+    }
+  }
+];
+// The bundled reference location provider (added only when a key is given)
+ui.inoApiKey = '<publishable key>';
+```
+
+- **Registration**: `locationProviders` (an array), `inoApiKey` and
+  `inoApiOrigin` are **property-only** (never attributes). Changing them after
+  startup takes effect at once and clears the search results on screen. Only
+  when `inoApiKey` is set does the element create the bundled reference
+  provider (`createInoProvider` of `@maplat/ui/headless`) and add it **after**
+  `locationProviders`. A provider whose `id` is malformed or duplicated is
+  skipped with one warning (the earlier one stays).
+- **When the search is shown**: with `enable-search` unset, the search appears
+  when there is at least one provider. `true` always shows it (markers only when
+  there is no provider), `false` never shows it. When a provider has `search`,
+  the button and the field read "Search places".
+- **Sending**: providers, too, are called only on Enter or the Search button —
+  never while typing, and not on the Enter that confirms an IME composition.
+  The previous search is cancelled.
+- **Results**: the "Markers on this map" hits appear at once, and provider
+  answers are added as they arrive, grouped by kind (addresses → landmarks →
+  shops and facilities → kinds named by the provider → other). The status line
+  gives the count per kind. If a result is marked `best`, the map centre moves
+  to it (the zoom stays). Rows are labelled "Best match" and, outside the range
+  of the current map, "Outside this map".
+- **Details**: pressing a row opens the detail text, opening hours, phone,
+  website and that result's attribution below it and selects its mark on the
+  map (the map moves to it). Items without a value are not shown. Provider
+  values are not trusted: names and details are inserted as text, a website
+  becomes a new-tab link only when it is an absolute `http(s)` URL, a phone
+  becomes a `tel:` link only when it is digits and symbols, and attributions
+  go through a narrow allow-list sanitizer.
+- **Marks on the map**: results are added to the reserved layer
+  (`maplat-ui-search`) as POIs with prefixed ids (`maplat-ui-search-<n>`; blue
+  marks. The rings around marker hits are `maplat-ui-search-hit-<n>`). Layer A
+  does the coordinate transform and the out-of-range handling as usual
+  ([POIs outside the map](#pois-outside-the-map); a result that is not drawn
+  because `hide-outside-pois` is on or `overlay="false"` is labelled "not shown
+  on the map"). Pressing a result's mark on the map opens that row in the
+  search panel instead of the POI popup (the `clickMarker` event still fires
+  for these marks; tell them apart by the `namespaceID` prefix).
+- **Closing and clearing**: results and marks stay after the panel is closed,
+  and the search button shows a badge with the number of results on screen
+  (`search-count`). "Clear search results" removes the list, the marks and the
+  attributions.
+- **Attributions**: the provider's `attributions`, the response's
+  `attributions` and the `attribution` of the results on screen are collected
+  without duplicates and shown (1) at the bottom of the panel
+  (`location-attribution`), (2) in the attribution box at the bottom right of
+  the map (layer A's `setExtraAttributions`, owner `maplat-ui-location`) and
+  (3) in the attribution row of the map information screen (heading
+  "Attribution for search results"). On a layer A that cannot add to the map's
+  attribution box (`supports("attribution-extras")` is false) they are shown
+  in (1) and (3) only, and **provider results are removed from the map when the
+  panel is closed** (so that they never stay on the map without attribution).
+- **First search**: when the search field first receives focus, providers that
+  have `warm` are woken once (no search-related request is made before that).
+  After waiting more than 2 seconds, "Searching…" changes to "Preparing the
+  search service. The first search may take up to a minute" for providers with
+  `warm`, and to "The search is taking longer than usual" for the others.
+  Marker hits and the map stay usable while waiting.
+- **Failures**: the reason is shown right above the result list in the panel
+  (`search-errors` / `search-error`, `role="alert"`). The map, the marker
+  search and the other providers keep working.
+
+  | Failure (`code` of `LocationProviderError`) | Text | Next search |
+  |---|---|---|
+  | `unauthorized` (401) | unavailable (missing or invalid key) | that provider is not called again |
+  | `forbidden` (403) | not available on this site | same |
+  | `rate-limited` (429) | usage limit reached (worded as the daily or monthly limit when `reason` is given) | if a wait (`retryAfterSec`) was announced, the provider is not called during it and the remaining seconds are shown; otherwise "Search again" (`search-retry`) or the next Enter |
+  | `unreachable` (offline etc.) | Offline. Searched the markers on this map only | "Search again" or the next Enter |
+  | `timeout`, `failed` | could not complete the search | same |
+
+  The text starts with the provider's `name` (current language). A provider
+  without `name` (including the bundled reference provider) is called "The
+  search service". The provider's own `message` is not shown on screen; it goes
+  to `console.warn` only.
+- **What is sent out**:
+
+  | Sent | When | Not sent |
+  |---|---|---|
+  | The term, the map centre and the visible range | when a search is run with Enter or the Search button (and there is a provider) | marker (POI) data, the settings file |
+  | The key (reference provider; `X-Ino-Key` header) | with the search above and the wake-up on first focus | — (the key is never put in a URL) |
+
+  There is one field, so **a term typed to find a marker by name is also sent
+  to the providers when there are any** (marker data is not). On a public site
+  with private marker names, pass no provider or turn `enable-search` off. The
+  map centre and visible range are location data: mention in your page's
+  privacy notice that they are sent to the provider. Search terms and results
+  are not written to the state URL or `restore-session`.
+- **Key**: `inoApiKey` is readable by anyone who views the HTML. Use only a
+  publishable key with registered allowed sites (origins) and a usage limit.
+  A site that is not allowed gets 403, and going over the limit gets 429.
+- **CSP**: if your page has a `connect-src` CSP, add the provider's origin. A
+  blocked request ends up as `unreachable` ("Offline").
+- **Offline**: the field is shown, the marker search works, and the provider
+  part says "Offline". The bundled reference provider is part of the element's
+  bundle; no dynamic import and no remote image is used (marks are `data:`
+  URLs).
+
+Routes (directions to a place) are not on screen yet.
 
 ### POI media and templates
 
@@ -543,7 +682,7 @@ legacy class names, the list of parts and the CSS variables are in the
 [migration guide](migration-ui-shadow-dom.md) (it lists the main
 parts only); the source of truth for the part names is
 `src/element/maplat-ui.ts`, `src/element/slider.ts`, `src/element/search.ts`
-(`search-*`), `src/element/share.ts`
+and `src/element/search-places.ts` (`search-*`, `location-attribution`), `src/element/share.ts`
 (`qr-code`) and `src/element/poi-html.ts` (`poi-html`, `poi-iframe`).
 The three variables are `--maplat-poi-media-theme-color` /
 `--maplat-poi-media-navigation-color` (the colours of the POI media swiper,

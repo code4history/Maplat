@@ -352,6 +352,12 @@ Rules:
   `disabled` and is not called again in this session (no retries with a wrong
   key). Its part is returned as the same failure without a call.
   `rate-limited`, `timeout`, `unreachable` and `failed` do not stop a provider.
+- **Waiting out a usage limit** — a provider that announced a wait
+  (`retryAfterSec`) with `rate-limited` is not called until that time has
+  passed. Calls made in the meantime fail, without calling the provider, with
+  `rate-limited` carrying the remaining seconds in `retryAfterSec` (and the
+  same `reason`). After that it is called again. A `rate-limited` without a
+  wait is called again on the next call.
 - **Offline** — when `navigator.onLine === false`, providers are not called and
   the result is `unreachable`.
 - **Other exceptions** — anything a provider throws that is not a
@@ -403,13 +409,21 @@ providers, so mention it in the notice for the users of the embedding page.
   | `warm` | `POST /api/warm` | `"ready"` or `"warming"` |
   | `search` | `GET /api/search?q=&near=lat,lon&view=west,south,east,north` | `name`, `group`, `detail`, `attribution`, `extra` and `best` of `results[]` as they are; `lat` / `lon` → `lnglat: [lon, lat]`; `extra.opening_hours` → `openingHours` |
   | `route` (`walk`) | `GET /api/walk?from=lat,lon&to=lat,lon` | One route. `minutes`, `km` and `steps[].text` as they are; `line` becomes a single `mode: "walk"` leg |
-  | `route` (`transit`) | `GET /api/transit?from=&to=&time=ISO8601` | `itineraries[]` → `routes[]`. The `mode` of `legs[]` is folded into `walk`, `bus`, `rail` or `other`; `route` → `label`; `from`, `to`, `line` and `minutes` as they are |
-  | `reverse` | `GET /api/reverse?lat=&lon=` | `pref`, `city` and `chome` joined into `label`; the original values in `parts` |
+  | `route` (`transit`) | `GET /api/transit?from=lat,lon&to=lat,lon&time=ISO8601` | The transit plans `itineraries[]` and the direct plans without a vehicle `direct[]` go to `routes[]` in that order. The `mode` of `legs[]` is folded into `walk`, `bus`, `rail` or `other`; `route` → `label`; `from`, `to`, `line` and `minutes` (and a plan's `minutes`, `km`, `start`, `end`) as they are |
+  | `reverse` | `GET /api/reverse?lat=<lat>&lon=<lon>` | `pref`, `city` and `chome` joined into `label`; the original values in `parts` |
   | `id` | `"ino"` | — |
   | `routeModes` | `["walk", "transit"]` | — |
   | `timeoutMs` | `90000` | The first response of a service that was asleep can take a while |
   | `name` | none | It has no display name |
 
+  - **Coordinate order** depends on the direction. Points sent to the endpoints
+    (`near`, `from`, `to`) are **"lat,lon"** strings (`reverse` sends `lat` and
+    `lon` as separate parameters). Lines returned by the endpoints (the walking
+    `line`, and `itineraries[].legs[].line` / `direct[].legs[].line` of transit)
+    are **`[[lon, lat], …]`** (the GeoJSON order), and search result points come
+    in named fields (`lat`, `lon`). The provider types (`LocationLngLat`) are
+    always `[longitude, latitude]`, so the reference provider reorders only the
+    points it sends and copies lines without reordering.
   - Attribution: search returns the per-result `attribution`. Route responses
     carry `© OpenStreetMap contributors`.
   - Failures (the body is `{ error, reason }`): 401 → `unauthorized`, 403 →

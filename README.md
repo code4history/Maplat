@@ -103,6 +103,16 @@ import '@maplat/ui/element';
 </script>
 ```
 
+With `enable-search` the viewer gets a search panel for the markers on the map
+(on the device only). Pass location providers — your own location API as a
+`MaplatLocationProvider`, or the bundled reference provider enabled by a
+publishable key — and the same field also searches places (addresses, shops,
+facilities), lists them by kind and marks them on the map:
+
+```javascript
+ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];
+```
+
 See [`docs/api/maplat-ui-element.md`](docs/api/maplat-ui-element.md) for the
 attributes, properties, methods and events and the `::part()` / CSS variables.
 The `MaplatUi` class is deprecated and stays available in 1.x; it closes in the
