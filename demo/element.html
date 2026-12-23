@@ -45,6 +45,56 @@
     if (appParam && /^[\w-]+$/.test(appParam)) ui.setAttribute("app-id", appParam);
     // ?search=1 で検索のボタンとパネルを出す（地図に載っているマーカーを端末の中で探す）
     if (new URLSearchParams(location.search).get("search") === "1") ui.setAttribute("enable-search", "");
+    // ?search=fake で、検索・経路の提供元の見本（架空の場所を返す。通信しない）を locationProviders に渡す。
+    //   &search-delay=<ミリ秒> で答えを遅らせ、&search-fail=<unauthorized|forbidden|rate-limited|daily|monthly|unreachable|failed>
+    //   で失敗させる。自分の位置情報 API をつなぐときの形の見本でもある（id と search だけあれば動く）
+    if (new URLSearchParams(location.search).get("search") === "fake") {
+      const params = new URLSearchParams(location.search);
+      const delay = Math.min(Math.max(Number(params.get("search-delay")) || 0, 0), 120000);
+      const fail = params.get("search-fail");
+      const failure = (code, options) =>
+        Object.assign(new Error(code), { name: "LocationProviderError", code }, options);
+      const wait = (ms, signal) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, ms);
+          signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          });
+        });
+      const shops = Array.from({ length: 12 }, (_, i) => ({
+        name: i === 0 ? "見本ベーカリー 城下町本店（とても長い名前の店舗の見本・焼きたてパンと喫茶）" : `見本商店 ${i + 1} 号店`,
+        group: "poi",
+        detail: i === 0 ? "見本県見本市城下町一丁目 2 番 3 号 見本ビルディング 1 階" : `見本市城下町 ${i + 1} 番地`,
+        lnglat: [139.5321 + (i % 4) * 0.0012 - 0.002, 36.2493 + Math.floor(i / 4) * 0.001 - 0.001],
+        attribution: "© 見本の店舗データ",
+        extra: i === 0 ? { openingHours: "月〜金 9:00〜18:00", phone: "000-0000-0000", website: "https://example.org/" } : undefined
+      }));
+      ui.locationProviders = [
+        {
+          id: "sample-places",
+          name: { ja: "見本の検索", en: "Sample search" },
+          attributions: ["© 見本の地図データ"],
+          async search(query, context) {
+            if (delay) await wait(delay, context.signal);
+            if (fail === "daily") throw failure("rate-limited", { reason: "daily-limit" });
+            if (fail === "monthly") throw failure("rate-limited", { reason: "monthly-limit" });
+            if (fail === "rate-limited") throw failure("rate-limited", { retryAfterSec: 20 });
+            if (fail) throw failure(fail);
+            if (query.text.includes("なし")) return { results: [] };
+            return {
+              results: [
+                { name: "見本市城下町一丁目", group: "address", detail: "見本県見本市", lnglat: [139.5335, 36.2488], best: true },
+                { name: "見本城跡", group: "landmark", detail: "見本市城町", lnglat: [139.5352, 36.2462] },
+                ...shops,
+                { name: "遠くの見本博物館", group: "museum", detail: "見本県遠方市", lnglat: [139.9, 36.6] }
+              ],
+              groups: [{ id: "museum", label: { ja: "博物館", en: "Museums" } }]
+            };
+          }
+        }
+      ];
+    }
     // ?cache=1 でタイルのキャッシュの節を有効にする（enable-cache も起動時のみのキー）
     if (new URLSearchParams(location.search).get("cache") === "1") ui.setAttribute("enable-cache", "");
     customElements.whenDefined("maplat-ui").then(() => ui.ready).then(

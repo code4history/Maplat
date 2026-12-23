@@ -99,6 +99,15 @@ import '@maplat/ui/element';
 </script>
 ```
 
+`enable-search` を付けると、地図に載っているマーカーを探す検索のパネルが出ます（端末の中だけで
+探します）。検索・経路の提供元（自分の位置情報 API を `MaplatLocationProvider` の形で渡すか、
+公開用の鍵で同梱の参照実装を有効にする）を渡すと、同じ欄で場所（住所・店舗・施設）も探し、
+種類ごとに並べて地図に印を出します。
+
+```javascript
+ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];
+```
+
 属性・プロパティ・メソッド・イベントと `::part()`・CSS 変数は
 [`docs/api/maplat-ui-element.ja.md`](docs/api/maplat-ui-element.ja.md) を参照してください。
 `MaplatUi` クラスは非推奨で、1.x の間はそのまま使え、次のメジャー版（2.0）で閉じます。

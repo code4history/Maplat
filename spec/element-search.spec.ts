@@ -66,6 +66,7 @@ function addLayers(ui: Ui) {
     pois: Array.from({ length: 12 }, (_, i) => ({
       id: `temple-${i + 1}`,
       namespaceID: `temples#temple-${i + 1}`,
+      lnglat: [139.7 + i * 0.001, 35.7],
       name: { ja: `第${i + 1}寺`, en: `Temple ${i + 1}` },
       address: { ja: `寺町 ${i + 1}`, en: `${i + 1} Temple Town` }
     }))
@@ -674,17 +675,32 @@ describe("ほかの機能との関係", () => {
     expect(status(ui)).toBe("No results for: 城");
   });
 
-  it("マーカー一覧のボタンと一覧は変わらない（検索は地図にレイヤーを足さない）", async () => {
+  it("マーカー一覧のボタンと一覧は変わらない（検索の印のレイヤーは、マーカー一覧に載らない。結果を消すとレイヤーも消える）", async () => {
     const ui = await mountUi(u => u.setAttribute("enable-marker-list", ""));
     const before = (ui.app as any)
       .listPoiLayers(false, false)
       .map((l: any) => l.id);
     search(ui, "temple");
     rows(ui)[0].click();
+    // 当たったマーカーを囲む輪を描く、予約のレイヤーが 1 つ足される
+    expect(
+      (ui.app as any).listPoiLayers(false, false).map((l: any) => l.id)
+    ).toEqual([...before, "maplat-ui-search"]);
+    expect(part(ui, "marker-list").hidden).toBe(false);
+    part(ui, "search-close").click();
+    part(ui, "marker-list").querySelector("button")!.click();
+    expect(part(ui, "marker-list-layers").textContent).not.toContain(
+      "maplat-ui-search"
+    );
+    expect(
+      part(ui, "marker-list-layers").querySelectorAll("li.layer")
+    ).toHaveLength(before.length);
+    part(ui, "marker-list-close").click();
+    part(ui, "search").querySelector("button")!.click();
+    part(ui, "search-clear").click();
     expect(
       (ui.app as any).listPoiLayers(false, false).map((l: any) => l.id)
     ).toEqual(before);
-    expect(part(ui, "marker-list").hidden).toBe(false);
   });
 
   it("ヘルプに検索の行を出す（検索を出しているときだけ）。アイコンは虫めがね", async () => {
@@ -752,8 +768,10 @@ describe("外へ送らない（マーカーの検索は端末の中だけ）", (
       source.matchAll(/from\s*["']([^"']+)["']/g),
       m => m[1]
     );
+    // 検索・経路の提供元を呼ぶ所は search-places.ts に分けてある（そこも、headless のセッションを通してだけ呼ぶ）
     expect(imports.sort()).toEqual([
       "../headless/poi-search",
+      "./search-places",
       "@maplat/core/common"
     ]);
     expect(source).toMatch(

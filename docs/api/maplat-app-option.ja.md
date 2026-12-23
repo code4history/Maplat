@@ -14,6 +14,16 @@
 | `stateUrl`         | `boolean`                 | URLによる状態管理の有効化                                        |
 | `enableShare`      | `boolean`                 | シェア機能の有効化                                               |
 | `mapboxToken`      | `string`                  | Mapbox利用時のアクセストークン                                   |
+| `enableSearch`     | `boolean`                 | 検索のボタンとパネルの有効化（1.x のみ。下の注記を参照）         |
+| `locationProviders` | `MaplatLocationProvider[]` | 検索・経路の提供元（1.x のみ。下の注記を参照）                  |
+| `inoApiKey`        | `string`                  | 同梱の、位置検索の提供元の参照実装の鍵（1.x のみ。公開用の鍵だけ） |
+| `inoApiOrigin`     | `string`                  | 参照実装の口の起点（1.x のみ。既定は `<maplat-ui>` の文書を参照） |
+
+### 検索のキーについて（1.x のみ）
+
+- `enableSearch`・`locationProviders`・`inoApiKey`・`inoApiOrigin` は、`<maplat-ui>` の同名のプロパティ（`enableSearch` は属性 `enable-search` と同期）へそのまま写します。動きは [`<maplat-ui>` の「マーカーの検索」「場所の検索」](maplat-ui-element.ja.md#マーカーの検索)のとおりです（実装は 1 つ）。
+- `MaplatUi` クラスは 2.0 で閉じるので、この 4 つは 1.x だけの口です。`<maplat-ui>` へ移るときは、同名のプロパティ（`enableSearch` は属性でも可）を使ってください。
+- `inoApiKey` はページを見た人に読める値です。許可するサイトと利用量の上限がある、公開用の鍵だけを渡してください。鍵と提供元は `<maplat-ui>` が持ち、地図（`<maplat-app>`）の `appOption` には渡しません。
 
 ### pwaWorker について
 

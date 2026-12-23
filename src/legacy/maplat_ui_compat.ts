@@ -77,6 +77,11 @@ const OPTION_PROPS: ReadonlyArray<readonly [string, string]> = [
   ["enableBorder", "enableBorder"],
   ["enableHideMarker", "enableHideMarker"],
   ["enableMarkerList", "enableMarkerList"],
+  // 検索（1.x のみの口。`<maplat-ui>` へ移る人は同名のプロパティ・属性を使う）
+  ["enableSearch", "enableSearch"],
+  ["locationProviders", "locationProviders"],
+  ["inoApiKey", "inoApiKey"],
+  ["inoApiOrigin", "inoApiOrigin"],
   ["enablePoiHtmlNoScroll", "enablePoiHtmlNoScroll"],
   ["presentationMode", "presentationMode"],
   ["stateUrl", "stateUrl"],
@@ -662,6 +667,10 @@ export class MaplatUi extends EventTarget {
       __maplatCompat: true
     };
     delete appOptionCopy.div;
+    // 検索・経路の提供元と鍵は層 B のもの。子（層 A）の appOption には載せない
+    delete appOptionCopy.locationProviders;
+    delete appOptionCopy.inoApiKey;
+    delete appOptionCopy.inoApiOrigin;
     delete appOptionCopy.uiHooks;
     delete appOptionCopy.setting;
     host.appOption = appOptionCopy;
