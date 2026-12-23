@@ -47,6 +47,7 @@ export {
   createLocationSession,
   groupSearchResults,
   collectAttributions,
+  resultAttributions,
   viewBounds,
   routeLegStroke
 } from "./location";

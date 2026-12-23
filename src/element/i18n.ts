@@ -70,6 +70,8 @@ const STRINGS: Record<string, Dict> = {
     "search.retry": "もう一度検索する",
     "search.retry_in": "あと {{count}} 秒で、もう一度検索できます",
     "html.attr_location": "検索結果の帰属表記",
+    "search.attr_more": "すべて表示",
+    "search.attr_less": "折りたたむ",
     "html.help_etc_search":
       "${search.png}ボタン: 場所・住所と、この地図のマーカーを検索します。",
     "html.help_etc_search_markers":
@@ -215,6 +217,8 @@ const STRINGS: Record<string, Dict> = {
     "search.retry": "Search again",
     "search.retry_in": "You can search again in {{count}} s",
     "html.attr_location": "Attribution for search results",
+    "search.attr_more": "Show all",
+    "search.attr_less": "Show less",
     "html.help_etc_search":
       "${search.png} button: searches places, addresses and the markers on this map.",
     "html.help_etc_search_markers":
@@ -384,6 +388,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "Erneut suchen",
     "search.retry_in": "Erneute Suche in {{count}} s möglich",
     "html.attr_location": "Quellenangabe der Suchergebnisse",
+    "search.attr_more": "Alle anzeigen",
+    "search.attr_less": "Weniger anzeigen",
     "html.help_etc_search":
       "${search.png}-Taste: Sucht Orte, Adressen und die Marker auf dieser Karte.",
     "html.help_etc_search_markers":
@@ -448,6 +454,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "Buscar de nuevo",
     "search.retry_in": "Podrá buscar de nuevo en {{count}} s",
     "html.attr_location": "Atribución de los resultados de búsqueda",
+    "search.attr_more": "Mostrar todo",
+    "search.attr_less": "Mostrar menos",
     "html.help_etc_search":
       "Botón ${search.png}: busca lugares, direcciones y los marcadores de este mapa.",
     "html.help_etc_search_markers":
@@ -512,6 +520,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "Rechercher à nouveau",
     "search.retry_in": "Nouvelle recherche possible dans {{count}} s",
     "html.attr_location": "Attribution des résultats de recherche",
+    "search.attr_more": "Tout afficher",
+    "search.attr_less": "Afficher moins",
     "html.help_etc_search":
       "Bouton ${search.png} : recherche des lieux, des adresses et les marqueurs de cette carte.",
     "html.help_etc_search_markers":
@@ -576,6 +586,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "Cari lagi",
     "search.retry_in": "Dapat mencari lagi dalam {{count}} detik",
     "html.attr_location": "Atribusi hasil pencarian",
+    "search.attr_more": "Tampilkan semua",
+    "search.attr_less": "Tampilkan lebih sedikit",
     "html.help_etc_search":
       "Tombol ${search.png}: mencari tempat, alamat, dan penanda di peta ini.",
     "html.help_etc_search_markers":
@@ -638,6 +650,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "다시 검색",
     "search.retry_in": "{{count}}초 후에 다시 검색할 수 있습니다",
     "html.attr_location": "검색 결과의 저작자 표시",
+    "search.attr_more": "모두 보기",
+    "search.attr_less": "접기",
     "html.help_etc_search":
       "${search.png}버튼: 장소·주소와 이 지도의 마커를 검색합니다.",
     "html.help_etc_search_markers":
@@ -700,6 +714,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "ค้นหาอีกครั้ง",
     "search.retry_in": "ค้นหาอีกครั้งได้ในอีก {{count}} วินาที",
     "html.attr_location": "การระบุที่มาของผลการค้นหา",
+    "search.attr_more": "แสดงทั้งหมด",
+    "search.attr_less": "แสดงน้อยลง",
     "html.help_etc_search":
       "ปุ่ม ${search.png}: ค้นหาสถานที่ ที่อยู่ และหมุดบนแผนที่นี้",
     "html.help_etc_search_markers":
@@ -764,6 +780,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "Tìm lại",
     "search.retry_in": "Có thể tìm lại sau {{count}} giây",
     "html.attr_location": "Ghi công cho kết quả tìm kiếm",
+    "search.attr_more": "Hiển thị tất cả",
+    "search.attr_less": "Thu gọn",
     "html.help_etc_search":
       "Nút ${search.png}: Tìm địa điểm, địa chỉ và các điểm đánh dấu trên bản đồ này.",
     "html.help_etc_search_markers":
@@ -821,6 +839,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "重新搜索",
     "search.retry_in": "{{count}} 秒后可以重新搜索",
     "html.attr_location": "搜索结果的署名",
+    "search.attr_more": "显示全部",
+    "search.attr_less": "收起",
     "html.help_etc_search":
       "${search.png}按钮：搜索地点、地址以及此地图上的标记。",
     "html.help_etc_search_markers":
@@ -878,6 +898,8 @@ const OVERRIDES: Record<string, Dict> = {
     "search.retry": "重新搜尋",
     "search.retry_in": "{{count}} 秒後可以重新搜尋",
     "html.attr_location": "搜尋結果的署名",
+    "search.attr_more": "顯示全部",
+    "search.attr_less": "收合",
     "html.help_etc_search":
       "${search.png}按鈕：搜尋地點、地址以及此地圖上的標記。",
     "html.help_etc_search_markers":

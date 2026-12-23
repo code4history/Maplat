@@ -42,6 +42,11 @@ export interface LocationSearchResult {
   lnglat: LocationLngLat;
   /** この結果の帰属表記（文字列。HTML として出すなら洗ってから）。 */
   attribution?: string;
+  /**
+   * この結果の帰属表記を、出どころごとに分けた並び（1 件が 1 つの出どころ）。あれば `attribution` の代わりに使う。
+   * 呼び手は中身を分けない（区切りの決まりは提供元ごとに違うので、分けるのは提供元の仕事）。
+   */
+  attributions?: readonly string[];
   /** いちばん確からしい 1 件。 */
   best?: boolean;
   /** 詳しい情報。 */
@@ -686,27 +691,80 @@ export function groupSearchResults(
   return out;
 }
 
+/** 結果 1 件の帰属表記の並び（`attributions` があればそれ、無ければ `attribution` の 1 件）。 */
+export function resultAttributions(
+  result:
+    | Pick<LocationSearchResult, "attribution" | "attributions">
+    | null
+    | undefined
+): string[] {
+  if (!result) return [];
+  const list = Array.isArray(result.attributions)
+    ? result.attributions.filter(
+        (a): a is string => typeof a === "string" && a.trim() !== ""
+      )
+    : [];
+  if (list.length > 0) return list;
+  return typeof result.attribution === "string" && result.attribution.trim()
+    ? [result.attribution]
+    : [];
+}
+
+const URL_TOKEN =
+  /^(?:https?:\/\/|www\.)\S+$|^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/;
+
+/**
+ * 帰属表記の「同じもの」を見分ける鍵。書き方の揺れを除く: タグ・全角と半角・大文字と小文字・空白・
+ * 括弧と読点・著作権の記号・URL（括弧に入っていても、読点で続いていても、無くても同じ）。
+ * URL だけの帰属表記は、URL を鍵にする。
+ */
+function attributionKey(text: string): string {
+  const words = text
+    .replace(/<[^>]*>/g, " ")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\(c\)|©|\bcopyright\b/g, " ")
+    .replace(/[()[\]{}<>,、;]/g, " ")
+    .split(/\s+/)
+    .map(word => word.replace(/[.:]+$/, ""))
+    .filter(word => word !== "");
+  const urls = words.filter(word => URL_TOKEN.test(word));
+  const rest = words.filter(word => !URL_TOKEN.test(word));
+  if (rest.length > 0) return rest.join(" ");
+  return urls
+    .map(url => url.replace(/^https?:\/\//, "").replace(/^www\./, ""))
+    .map(url => url.replace(/\/+$/, ""))
+    .join(" ");
+}
+
 /**
  * 帰属表記を、重ねずに、現れた順に集める。文字列・文字列の配列・無い値（`null`・`undefined`）を
- * 混ぜて渡せる（提供元の `attributions`・応答の `attributions`・結果ごとの `attribution`）。
- * 前後の空白を除き、空のものは捨てる。
+ * 混ぜて渡せる（提供元の `attributions`・応答の `attributions`・結果ごとの `attribution`・`attributions`）。
+ * 前後の空白を除き、空のものは捨てる。配列の 1 件・文字列 1 つを、それぞれ 1 つの帰属表記として扱う
+ * （中身を区切りで分けない）。
+ *
+ * 書き方だけが違うもの（全角と半角・大文字と小文字・空白・括弧と読点・著作権の記号・URL の有無）は
+ * 同じものとして 1 つにまとめ、いちばん長い書き方を、最初に現れた位置に残す。
  */
 export function collectAttributions(
   items: Iterable<
     string | null | undefined | ReadonlyArray<string | null | undefined>
   >
 ): string[] {
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const add = (value: unknown) => {
     if (typeof value !== "string") return;
     const text = value.trim();
-    if (text) seen.add(text);
+    if (!text) return;
+    const key = attributionKey(text) || text;
+    const had = seen.get(key);
+    if (had === undefined || text.length > had.length) seen.set(key, text);
   };
   for (const item of items ?? []) {
     if (Array.isArray(item)) item.forEach(add);
     else add(item);
   }
-  return [...seen];
+  return [...seen.values()];
 }
 
 /**

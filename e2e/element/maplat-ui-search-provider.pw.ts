@@ -210,6 +210,97 @@ const searchMarks = (page: Page) =>
       : [];
   });
 
+/**
+ * 何十件の結果が、同じ出どころの帰属表記を持つ応答（架空の名前）。結果ごとの帰属表記は 2 つの形で届く:
+ * 出どころごとに分けた並び（attributions）を持つ結果と、つないだ 1 本の文字列（attribution）だけの結果。
+ */
+const SOURCES = [
+  "Sample Maps Foundation, maps.example.org",
+  "Copyright 2024 Sample Square Labs, Inc. (https://example.com/places/terms)",
+  "© OpenStreetMap contributors",
+  "見本の店舗データ整備プロジェクト",
+  "Sample Gazetteer Project (CC BY 4.0)",
+  "見本県オープンデータカタログ"
+];
+const JOINED = [
+  `${SOURCES[0]}・${SOURCES[2]} / ${SOURCES[3]}`,
+  `${SOURCES[0]} / ${SOURCES[1]}`,
+  `${SOURCES[2]} | ${SOURCES[4]}`,
+  `${SOURCES[5]}・${SOURCES[0]} / ${SOURCES[1]} / ${SOURCES[2]}`
+];
+function manySourcesReply(call: PlacesCall) {
+  if (call.url.pathname !== "/api/search") return undefined;
+  return {
+    status: 200,
+    body: {
+      results: Array.from({ length: 40 }, (_, i) => ({
+        name: `見本商店 ${i + 1} 号店`,
+        group: "poi",
+        detail: `見本市城下町 ${i + 1} 番地`,
+        lat: 36.2493 + Math.floor(i / 8) * 0.0006 - 0.001,
+        lon: 139.5321 + (i % 8) * 0.0007 - 0.002,
+        // 古い形の応答は attribution だけ。新しい形は attributions も持つ
+        attribution: JOINED[i % JOINED.length],
+        ...(i % 2 === 0
+          ? { attributions: [SOURCES[i % 3], SOURCES[3 + (i % 3)]] }
+          : {})
+      }))
+    }
+  };
+}
+
+/** 帰属表記の重なりが消え、2 行で切れ、「すべて表示」で開くことを確かめる（広い画面・狭い画面で同じ）。 */
+async function expectAttributionFolded(page: Page, name: string) {
+  const footer = page.locator('[part="location-attribution"]');
+  const list = footer.locator(".search-attribution-list");
+  const toggle = page.locator('[part="location-attribution-toggle"]');
+  // 出どころごとに 1 回だけ（40 件の結果に付いていても）
+  await expect(footer.locator(".attribution-item")).toHaveCount(SOURCES.length);
+  const texts = await footer.locator(".attribution-item").allTextContents();
+  expect([...texts].sort()).toEqual([...SOURCES].sort());
+  // 地図の右下の欄にも、出どころごとに 1 回だけ
+  const box = await page
+    .locator("maplat-app .maplat-attribution")
+    .textContent();
+  for (const source of SOURCES)
+    expect(box!.split(source).length - 1, source).toBe(1);
+  // 2 行で切れている（結果の一覧を押しつぶさない）
+  const lineHeight = await list.evaluate(el =>
+    parseFloat(getComputedStyle(el).lineHeight)
+  );
+  const folded = (await list.boundingBox())!;
+  expect(folded.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+  const results = (await page
+    .locator('[part="search-results"]')
+    .boundingBox())!;
+  expect(results.height).toBeGreaterThan(folded.height * 3);
+  const view = page.viewportSize()!;
+  const footerBox = (await footer.boundingBox())!;
+  expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(view.height);
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveText("すべて表示");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await shot(page, `${name}-1-folded`);
+  // 開くと全部が見える（最後の出どころまで）。一覧は残る
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveText("折りたたむ");
+  const opened = (await list.boundingBox())!;
+  expect(opened.height).toBeGreaterThan(folded.height);
+  expect(
+    await list.evaluate(el => el.scrollHeight <= el.clientHeight + 1)
+  ).toBe(true);
+  expect(
+    (await page.locator('[part="search-results"]').boundingBox())!.height
+  ).toBeGreaterThan(60);
+  await shot(page, `${name}-2-expanded`);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect((await list.boundingBox())!.height).toBeLessThanOrEqual(
+    lineHeight * 2 + 1
+  );
+}
+
 test.describe("search providers (wide)", () => {
   test("提供元があれば、enable-search が無くても検索を出す。文言は「場所」向け", async ({
     page
@@ -872,6 +963,37 @@ test.describe("reference provider over HTTP (mocked origin)", () => {
     await expect(errors(page)).toHaveCount(0);
     await expect(titles(page)).toContainText(["店舗・施設 (1)"]);
   });
+
+  test("同じ出どころが何十件の結果に付いていても、帰属表記は出どころごとに 1 回。2 行で切り「すべて表示」で開く", async ({
+    page
+  }) => {
+    const strayHits = await guardNetwork(page);
+    await mockPlaces(page, manySourcesReply);
+    await openPage(page, PLAIN_PAGE);
+    await waitViewSettled(page);
+    await enableReferenceProvider(page);
+    await searchButton(page).click();
+    await input(page).fill("商店");
+    await page.keyboard.press("Enter");
+    await expect(titles(page)).toContainText(["店舗・施設 (40)"]);
+    await waitViewSettled(page);
+    await expectAttributionFolded(page, "attr-wide");
+    // 開いた行の帰属表記は、その結果の出どころだけ（分けて 1 行ずつ）
+    await rows(page).first().click();
+    await expect(
+      page.locator(
+        '[part="search-result-detail"]:not([hidden]) .search-detail-attribution .attribution-item'
+      )
+    ).toHaveText([SOURCES[0], SOURCES[3]]);
+    // 地図情報の画面にも、出どころごとに 1 回
+    await page.locator('[part="info"] button').click();
+    await expect(
+      page.locator(
+        '[part="map-meta-attributions"] .attribution-location .attribution-item'
+      )
+    ).toHaveCount(SOURCES.length);
+    expect(strayHits.filter(u => !u.startsWith(PLACES_ORIGIN))).toEqual([]);
+  });
 });
 
 test.describe("search providers (narrow 390x844)", () => {
@@ -935,5 +1057,21 @@ test.describe("search providers (narrow 390x844)", () => {
     const first = (await rows(page).first().boundingBox())!;
     expect(box.y).toBeLessThan(first.y);
     await shot(page, "p8-narrow-error-forbidden");
+  });
+
+  test("狭い画面でも、帰属表記は 2 行で切れて一覧を押しつぶさない。「すべて表示」で開く", async ({
+    page
+  }) => {
+    await guardNetwork(page);
+    await mockPlaces(page, manySourcesReply);
+    await openPage(page, PLAIN_PAGE);
+    await waitViewSettled(page);
+    await enableReferenceProvider(page);
+    await searchButton(page).tap();
+    await input(page).fill("商店");
+    await page.keyboard.press("Enter");
+    await expect(titles(page)).toContainText(["店舗・施設 (40)"]);
+    await waitViewSettled(page);
+    await expectAttributionFolded(page, "attr-narrow");
   });
 });

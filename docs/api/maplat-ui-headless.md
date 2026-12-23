@@ -248,8 +248,13 @@ for (const part of parts) {
 - **`interface LocationSearchQuery`** — `text` (the trimmed input), `near?` (the
   map centre) and `view?` (the visible range `[west, south, east, north]`).
 - **`interface LocationSearchResult`** — `name`, `group`, `lnglat`, and optional
-  `id`, `detail` (an address, for example), `attribution`, `best` (the single
-  most likely hit) and `extra` (`openingHours`, `phone`, `website`, …). The
+  `id`, `detail` (an address, for example), `attribution`, `attributions`,
+  `best` (the single most likely hit) and `extra` (`openingHours`, `phone`,
+  `website`, …). `attributions` lists this result's attributions one source per
+  entry and, when present, is used instead of `attribution` (a single string).
+  When you connect an API that joins several sources into one string, split it
+  inside your provider and return `attributions` (callers never split the
+  text, because the separator rules differ from API to API). The
   `group` values `"address"`, `"landmark"` and `"poi"` are well known. Name any
   other value with the response's `groups`. A provider without kinds uses
   `"other"`.
@@ -407,7 +412,7 @@ providers, so mention it in the notice for the users of the embedding page.
   |---|---|---|
   | (all) | Header `X-Ino-Key: <apiKey>` (`INO_KEY_HEADER`) | The key is never put in the URL |
   | `warm` | `POST /api/warm` | `"ready"` or `"warming"` |
-  | `search` | `GET /api/search?q=&near=lat,lon&view=west,south,east,north` | `name`, `group`, `detail`, `attribution`, `extra` and `best` of `results[]` as they are; `lat` / `lon` → `lnglat: [lon, lat]`; `extra.opening_hours` → `openingHours` |
+  | `search` | `GET /api/search?q=&near=lat,lon&view=west,south,east,north` | `name`, `group`, `detail`, `extra` and `best` of `results[]` as they are; attributions: `attributions` (one source per entry) as it is, otherwise `attribution` (one joined string) split by source into `attributions`; `lat` / `lon` → `lnglat: [lon, lat]`; `extra.opening_hours` → `openingHours` |
   | `route` (`walk`) | `GET /api/walk?from=lat,lon&to=lat,lon` | One route. `minutes`, `km` and `steps[].text` as they are; `line` becomes a single `mode: "walk"` leg |
   | `route` (`transit`) | `GET /api/transit?from=lat,lon&to=lat,lon&time=ISO8601` | The transit plans `itineraries[]` and the direct plans without a vehicle `direct[]` go to `routes[]` in that order. The `mode` of `legs[]` is folded into `walk`, `bus`, `rail` or `other`; `route` → `label`; `from`, `to`, `line` and `minutes` (and a plan's `minutes`, `km`, `start`, `end`) as they are |
   | `reverse` | `GET /api/reverse?lat=<lat>&lon=<lon>` | `pref`, `city` and `chome` joined into `label`; the original values in `parts` |
@@ -424,8 +429,11 @@ providers, so mention it in the notice for the users of the embedding page.
     in named fields (`lat`, `lon`). The provider types (`LocationLngLat`) are
     always `[longitude, latitude]`, so the reference provider reorders only the
     points it sends and copies lines without reordering.
-  - Attribution: search returns the per-result `attribution`. Route responses
-    carry `© OpenStreetMap contributors`.
+  - Attribution: search returns the per-result `attributions` (one source per
+    entry). For a response without `attributions`, `attribution` (one string
+    joined with " / ", "|" or "・") is split at those separators (never inside
+    parentheses or a URL; a single source stays in `attribution`). Route
+    responses carry `© OpenStreetMap contributors`.
   - Failures (the body is `{ error, reason }`): 401 → `unauthorized`, 403 →
     `forbidden`, 429 → `rate-limited` (the `reason` values `daily_limit` /
     `monthly_limit` become `"daily-limit"` / `"monthly-limit"`, and `Retry-After`,
@@ -463,7 +471,14 @@ const parts = await session.search({ text: 'sample station' });
 - **`collectAttributions(items): string[]`** — collects attributions without
   duplicates, in order of appearance. Strings, arrays of strings, `null` and
   `undefined` can be mixed (a provider's `attributions`, a response's
-  `attributions`, per-result `attribution`).
+  `attributions`, per-result `attribution` / `attributions`). Each array entry
+  and each string is one attribution (the text is never split at separators).
+  Entries that differ only in how they are written (full-width / half-width,
+  case, spaces, parentheses and commas, the copyright sign, with or without a
+  URL) count as the same one: the longest form is kept, at the position where
+  it first appeared.
+- **`resultAttributions(result): string[]`** — the attributions of one result
+  (`attributions` when present, otherwise the single `attribution`).
 - **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`**
   — turns the four screen corners (the return value of `<maplat-app>`'s
   `getViewExtent()`) into the visible range `[west, south, east, north]`.

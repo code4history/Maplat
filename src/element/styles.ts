@@ -594,13 +594,27 @@ export const MAPLAT_UI_CSS = `
 .search-detail-extra dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .search-detail-attribution { color: #555; font-size: 12px; overflow-wrap: anywhere; }
 .search-detail-attribution p { margin: 0; }
+.search-detail-attribution .attribution-item + .attribution-item { margin-top: 2px; }
 .search-result-detail a { color: #0b4fa8; }
 .search-result-detail a:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
 /* パネルの下端の帰属表記（提供元の結果を出している間だけ） */
-.search-attribution { flex: none; padding: 4px 10px; border-top: 1px solid #ddd; background: #fafafa; color: #555; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+/* 1 つながりの文として並べ、2 行で切る（結果の一覧を押しつぶさない）。切れているときだけ「すべて表示」を出す */
+.search-attribution { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 4px 10px; border-top: 1px solid #ddd; background: #fafafa; color: #555; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .search-attribution[hidden] { display: none; }
-.search-attribution p { margin: 0; }
+.search-attribution-list { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 2.8em; }
+/* 開いている間は、全部を横幅いっぱいに出す（長すぎるときだけ、この中で送る）。ボタンは下に回す */
+.search-attribution[data-expanded="true"] { flex-direction: column; align-items: stretch; gap: 4px; }
+.search-attribution[data-expanded="true"] .search-attribution-list { flex: none; display: block; -webkit-line-clamp: none; line-clamp: none; max-height: 12.6em; overflow-y: auto; overscroll-behavior: contain; }
+.search-attribution[data-expanded="true"] .search-attribution-toggle { align-self: flex-end; }
+.search-attribution p { display: inline; margin: 0; }
 .search-attribution a { color: inherit; }
+.search-attribution .attribution-sep { color: #999; }
+.search-attribution-toggle { flex: none; margin: 0; padding: 2px 6px; border: 1px solid #bbb; border-radius: 3px; background: #fff; color: #333; font: inherit; line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.search-attribution-toggle[hidden] { display: none; }
+@media (hover: hover) {
+  .search-attribution-toggle:hover { background-color: #e2e6ea; }
+}
+.search-attribution-toggle:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
 .search-results { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid #ddd; }
 .search-results:empty { display: none; }
 .search-results ul { list-style: none; margin: 0; padding: 0; }

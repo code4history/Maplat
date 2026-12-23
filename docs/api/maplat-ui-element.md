@@ -410,9 +410,12 @@ ui.inoApiKey = '<publishable key>';
   (`search-count`). "Clear search results" removes the list, the marks and the
   attributions.
 - **Attributions**: the provider's `attributions`, the response's
-  `attributions` and the `attribution` of the results on screen are collected
-  without duplicates and shown (1) at the bottom of the panel
-  (`location-attribution`), (2) in the attribution box at the bottom right of
+  `attributions` and the `attribution` / `attributions` of the results on
+  screen are put together, the same source is shown once (forms that differ
+  only in how they are written count as the same), and they appear (1) at the
+  bottom of the panel (`location-attribution`; clamped to two lines, with a
+  "Show all" button [`location-attribution-toggle`] only while it is cut off —
+  it shows everything, and pressing it again goes back to two lines), (2) in the attribution box at the bottom right of
   the map (layer A's `setExtraAttributions`, owner `maplat-ui-location`) and
   (3) in the attribution row of the map information screen (heading
   "Attribution for search results"). On a layer A that cannot add to the map's

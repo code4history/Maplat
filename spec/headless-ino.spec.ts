@@ -8,14 +8,17 @@
 // 応答はどれも架空の名前と座標で作る。
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
+  collectAttributions,
   createInoProvider,
   createLocationSession,
+  resultAttributions,
   isLocationProviderError,
   INO_DEFAULT_ORIGIN,
   INO_KEY_HEADER,
   type LocationCallContext,
   type LocationProviderError
 } from "../src/headless";
+import { splitAttribution } from "../src/headless/ino";
 
 const KEY = "test-public-key";
 
@@ -207,6 +210,103 @@ describe("createInoProvider: search", () => {
         { name: "種類なし", group: "other", lnglat: [141.17, 39.72] }
       ]
     });
+  });
+
+  it("結果の帰属表記: attributions（出どころごとの並び）があれば、そのまま使う（中身を分けない）", async () => {
+    const { fn } = fakeFetch(
+      reply(200, {
+        results: [
+          {
+            name: "見本喫茶",
+            lat: 39.7,
+            lon: 141.15,
+            attribution:
+              "Sample Maps Foundation, example.org / Copyright 2024 Sample Labs, Inc.・© OpenStreetMap contributors",
+            attributions: [
+              "Sample Maps Foundation, example.org / Copyright 2024 Sample Labs, Inc.",
+              "© OpenStreetMap contributors",
+              "",
+              7
+            ]
+          }
+        ]
+      })
+    );
+    const response = await createInoProvider({ apiKey: KEY, fetch: fn })
+      .search!({ text: "見本" }, context());
+    expect(response.results[0]).toEqual({
+      name: "見本喫茶",
+      group: "other",
+      lnglat: [141.15, 39.7],
+      attributions: [
+        "Sample Maps Foundation, example.org / Copyright 2024 Sample Labs, Inc.",
+        "© OpenStreetMap contributors"
+      ]
+    });
+  });
+
+  it("結果の帰属表記: attributions の無い応答（つないだ 1 本の文字列）は、区切りで分ける", async () => {
+    const joined = [
+      "Sample Maps Foundation, example.org・© OpenStreetMap contributors / Sample Places",
+      "Sample Maps Foundation, example.org / Sample Places",
+      "Sample Maps Foundation, example.org | © OpenStreetMap contributors",
+      "© OpenStreetMap contributors"
+    ];
+    const { fn } = fakeFetch(
+      reply(200, {
+        results: joined.map((attribution, i) => ({
+          name: `見本 ${i}`,
+          lat: 39.7,
+          lon: 141.15,
+          attribution,
+          // 空の並びは「無い」と同じ
+          ...(i === 1 ? { attributions: [] } : {})
+        }))
+      })
+    );
+    const response = await createInoProvider({ apiKey: KEY, fetch: fn })
+      .search!({ text: "見本" }, context());
+    expect(response.results.map(r => r.attributions ?? r.attribution)).toEqual([
+      [
+        "Sample Maps Foundation, example.org",
+        "© OpenStreetMap contributors",
+        "Sample Places"
+      ],
+      ["Sample Maps Foundation, example.org", "Sample Places"],
+      ["Sample Maps Foundation, example.org", "© OpenStreetMap contributors"],
+      "© OpenStreetMap contributors"
+    ]);
+    // 何十件の結果に同じ出どころが付いていても、合わせると出どころごとに 1 つ
+    expect(
+      collectAttributions(response.results.map(r => resultAttributions(r)))
+    ).toEqual([
+      "Sample Maps Foundation, example.org",
+      "© OpenStreetMap contributors",
+      "Sample Places"
+    ]);
+  });
+
+  it("splitAttribution: 括弧の中・タグと要素の中・URL の中の区切りでは分けない", () => {
+    expect(
+      splitAttribution(
+        "Sample A (https://example.org/a/b | c) / Sample・B（見本・データ / 2024）"
+      )
+    ).toEqual([
+      "Sample A (https://example.org/a/b | c)",
+      "Sample",
+      "B（見本・データ / 2024）"
+    ]);
+    expect(
+      splitAttribution(
+        '<a href="https://example.org/x|y">Sample / A</a> / https://example.com/a/b ｜ C'
+      )
+    ).toEqual([
+      '<a href="https://example.org/x|y">Sample / A</a>',
+      "https://example.com/a/b",
+      "C"
+    ]);
+    expect(splitAttribution("  /  |  ・ ")).toEqual([]);
+    expect(splitAttribution("Sample A/B")).toEqual(["Sample A/B"]);
   });
 
   it("results の無い応答は failed", async () => {

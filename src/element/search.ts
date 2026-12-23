@@ -157,6 +157,7 @@ export class SearchPanel {
   #listening = false;
   #onViewport = () => {
     this.#syncCovered();
+    this.#places.syncAttribution(this.#el.attribution);
     this.#host.layoutChanged();
   };
 
@@ -256,6 +257,8 @@ export class SearchPanel {
     this.#listen(true);
     this.#syncCovered();
     this.syncMarkersHidden();
+    // 閉じている間は高さを測れないので、開いたときに帰属表記の「すべて表示」を合わせ直す
+    this.#places.syncAttribution(this.#el.attribution);
     this.#host.layoutChanged();
     if (focusInput) this.#el.input.focus({ preventScroll: true });
   }
