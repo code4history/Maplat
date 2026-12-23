@@ -402,7 +402,9 @@ const parts = await session.search({ text: '見本駅' });
   `attributions`・結果ごとの `attribution`・`attributions`）。配列の 1 件・文字列 1 つを、それぞれ
   1 つの帰属表記として扱います（中身を区切りで分けません）。書き方だけが違うもの（全角と半角・
   大文字と小文字・空白・括弧と読点・著作権の記号・URL の有無）は同じものとして 1 つにまとめ、
-  いちばん長い書き方を、最初に現れた位置に残します。
+  URL を多く含む書き方（同じ数ならいちばん長い書き方）を、最初に現れた位置に残します。
+  書いてある URL（リンク先を含む）が食い違うもの（ライセンスの URL だけが違う 2 件、ドメイン名だけが
+  違う 2 件など）は別の出どころとして両方残します。
 - **`resultAttributions(result): string[]`** — 結果 1 件の帰属表記の並び（`attributions` があれば
   それ、無ければ `attribution` の 1 件）。
 - **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`** —

@@ -713,28 +713,44 @@ export function resultAttributions(
 const URL_TOKEN =
   /^(?:https?:\/\/|www\.)\S+$|^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/;
 
+/** URL の書き方の揺れ（scheme・www・末尾の「/」・大文字と小文字）を除く。 */
+function normalizeUrl(url: string): string {
+  return url
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/+$/, "");
+}
+
 /**
- * 帰属表記の「同じもの」を見分ける鍵。書き方の揺れを除く: タグ・全角と半角・大文字と小文字・空白・
- * 括弧と読点・著作権の記号・URL（括弧に入っていても、読点で続いていても、無くても同じ）。
- * URL だけの帰属表記は、URL を鍵にする。
+ * 帰属表記の「同じもの」を見分ける材料。`words` は書き方の揺れを除いた文字の部分（タグ・全角と半角・
+ * 大文字と小文字・空白・括弧と読点・著作権の記号）、`urls` は URL（本文に書いたものと、リンクの `href`）。
+ * URL は `words` に混ぜない（出どころの名前が「ドメイン名だけ」のとき、別の出どころを同じにしないため）。
  */
-function attributionKey(text: string): string {
-  const words = text
+function attributionParts(text: string): { words: string; urls: Set<string> } {
+  const urls = new Set<string>();
+  for (const m of text.matchAll(/\bhref\s*=\s*["']?([^"'\s>]+)/gi)) {
+    urls.add(normalizeUrl(m[1].normalize("NFKC")));
+  }
+  const words: string[] = [];
+  for (const raw of text
     .replace(/<[^>]*>/g, " ")
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\(c\)|©|\bcopyright\b/g, " ")
     .replace(/[()[\]{}<>,、;]/g, " ")
-    .split(/\s+/)
-    .map(word => word.replace(/[.:]+$/, ""))
-    .filter(word => word !== "");
-  const urls = words.filter(word => URL_TOKEN.test(word));
-  const rest = words.filter(word => !URL_TOKEN.test(word));
-  if (rest.length > 0) return rest.join(" ");
-  return urls
-    .map(url => url.replace(/^https?:\/\//, "").replace(/^www\./, ""))
-    .map(url => url.replace(/\/+$/, ""))
-    .join(" ");
+    .split(/\s+/)) {
+    const word = raw.replace(/[.:]+$/, "");
+    if (word === "") continue;
+    if (URL_TOKEN.test(word)) urls.add(normalizeUrl(word));
+    else words.push(word);
+  }
+  return { words: words.join(" "), urls };
+}
+
+function isSubset(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
 }
 
 /**
@@ -744,27 +760,55 @@ function attributionKey(text: string): string {
  * （中身を区切りで分けない）。
  *
  * 書き方だけが違うもの（全角と半角・大文字と小文字・空白・括弧と読点・著作権の記号・URL の有無）は
- * 同じものとして 1 つにまとめ、いちばん長い書き方を、最初に現れた位置に残す。
+ * 同じものとして 1 つにまとめ、URL を多く含む書き方（同じ数ならいちばん長い書き方）を、最初に現れた位置に
+ * 残す。ただし、書いてある URL（リンク先を含む）が食い違うものは別の出どころとして両方残す
+ * （ライセンスの URL だけが違う 2 件、ドメイン名だけが違う 2 件を 1 つにしない）。URL だけの表記は、
+ * URL が同じときだけ同じものとする。
  */
 export function collectAttributions(
   items: Iterable<
     string | null | undefined | ReadonlyArray<string | null | undefined>
   >
 ): string[] {
-  const seen = new Map<string, string>();
+  interface Entry {
+    text: string;
+    urls: Set<string>;
+  }
+  const order: Entry[] = [];
+  const byWords = new Map<string, Entry[]>();
   const add = (value: unknown) => {
     if (typeof value !== "string") return;
     const text = value.trim();
     if (!text) return;
-    const key = attributionKey(text) || text;
-    const had = seen.get(key);
-    if (had === undefined || text.length > had.length) seen.set(key, text);
+    const { words, urls } = attributionParts(text);
+    // 文字の部分が無い（URL だけ・記号だけ）ものは、URL が同じときだけ同じもの。記号だけは本文で見分ける
+    const key = words || (urls.size > 0 ? "" : `\u0000${text}`);
+    const group = byWords.get(key) ?? [];
+    const same = group.find(entry =>
+      words
+        ? isSubset(entry.urls, urls) || isSubset(urls, entry.urls)
+        : isSubset(entry.urls, urls) && isSubset(urls, entry.urls)
+    );
+    if (!same) {
+      const entry = { text, urls };
+      group.push(entry);
+      byWords.set(key, group);
+      order.push(entry);
+      return;
+    }
+    if (
+      urls.size > same.urls.size ||
+      (urls.size === same.urls.size && text.length > same.text.length)
+    ) {
+      same.text = text;
+      same.urls = urls;
+    }
   };
   for (const item of items ?? []) {
     if (Array.isArray(item)) item.forEach(add);
     else add(item);
   }
-  return [...seen.values()];
+  return order.map(entry => entry.text);
 }
 
 /**

@@ -475,8 +475,10 @@ const parts = await session.search({ text: 'sample station' });
   and each string is one attribution (the text is never split at separators).
   Entries that differ only in how they are written (full-width / half-width,
   case, spaces, parentheses and commas, the copyright sign, with or without a
-  URL) count as the same one: the longest form is kept, at the position where
-  it first appeared.
+  URL) count as the same one: the form with the most URLs (the longest on a
+  tie) is kept, at the position where it first appeared. Entries whose URLs
+  (including link targets) disagree — for example two licence URLs, or two
+  names that differ only in a domain — are different sources and both stay.
 - **`resultAttributions(result): string[]`** — the attributions of one result
   (`attributions` when present, otherwise the single `attribution`).
 - **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`**
