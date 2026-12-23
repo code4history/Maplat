@@ -85,6 +85,7 @@ import {
 } from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
 import { SearchPanel, searchPanelTemplate, type SearchMark } from "./search";
+import type { RouteLine } from "./search-route";
 import {
   SEARCH_HIT_ICON,
   SEARCH_PLACE_ICON,
@@ -475,6 +476,8 @@ const SEARCH_PANEL_GAP_PX = 6;
  * マーカー一覧・マーカーの検索の対象からは除く。
  */
 const SEARCH_LAYER_ID = "maplat-ui-search";
+/** 経路の線の id の接頭辞（ページが自分で足した線の id と重ならないようにする）。 */
+const ROUTE_LINE_PREFIX = "maplat-ui-route-";
 /** 地図の帰属表記の欄に足すときの持ち主の名前（setExtraAttributions の owner）。 */
 const LOCATION_ATTRIBUTION_OWNER = "maplat-ui-location";
 /** プロパティのみで、層 B 自身が持つキー（層 A へは流さない）。 */
@@ -848,6 +851,10 @@ export class MaplatUiElement extends BaseElement {
   // 地図に描いている検索の印（印の id → 印）と、その並びの写し（同じ並びなら描き直さない）
   #searchMarks = new Map<string, SearchMark>();
   #searchMarksKey = "[]";
+  /** 地図に足してある経路の線の id（消すときは、この id だけを消す。ページの線には触れない）。 */
+  #routeLineIds: string[] = [];
+  /** 最後に分かった現在地（[経度, 緯度]）。GPS が止まった・失敗したら null。 */
+  #lastGpsLngLat: [number, number] | null = null;
   // 出している提供元の結果の帰属表記（地図の帰属表記の欄・地図情報に出す）
   #locationAttributions: string[] = [];
   #warned = new Set<string>();
@@ -1042,6 +1049,9 @@ export class MaplatUiElement extends BaseElement {
             app.setViewpoint({ longitude, latitude })
           ),
         showMarks: marks => this.#drawSearchMarks(marks),
+        center: () => this.#searchArea().near,
+        gpsLngLat: () => this.#gpsLngLat(),
+        showRoute: lines => this.#drawRoute(lines),
         showAttributions: list => this.#setLocationAttributions(list),
         keepsPlacesWhenClosed: () => this.#supports("attribution-extras")
       }
@@ -2255,6 +2265,7 @@ export class MaplatUiElement extends BaseElement {
     // 上でモーダルとスプラッシュを閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
     this.#stopInertObserver();
     this.#lastGpsError = undefined;
+    this.#lastGpsLngLat = null;
     if (!rebind) this.#resolveSplashDone();
   }
 
@@ -2407,11 +2418,17 @@ export class MaplatUiElement extends BaseElement {
         if (detail && typeof detail === "object")
           this.#viewpoint = { ...(detail as Viewpoint) };
         this.#renderCompass();
+        // 地図が動いた後は、経路の出発地（地図の中心）を今の中心で調べ直す操作を出す
+        this.#search.viewMoved();
         break;
       case "gpsEnabledChanged":
         this.#renderGps(
           !!(detail as { enabled?: boolean } | undefined)?.enabled
         );
+        // GPS を止めたら、現在地は分からなくなる（経路の出発地の「現在地」を押せなくする）
+        if (!(detail as { enabled?: boolean } | undefined)?.enabled)
+          this.#lastGpsLngLat = null;
+        this.#search.gpsChanged();
         break;
       case "updateState": {
         const state =
@@ -2458,6 +2475,21 @@ export class MaplatUiElement extends BaseElement {
           detail && typeof detail === "object"
             ? (detail as { error?: unknown }).error
             : undefined;
+        // 現在地を覚える（経路の出発地に使う。位置の取得は、GPS のボタンで始めたときにだけ来る）
+        const fix =
+          detail && typeof detail === "object"
+            ? (detail as { lnglat?: unknown }).lnglat
+            : undefined;
+        this.#lastGpsLngLat =
+          typeof error !== "string" &&
+          Array.isArray(fix) &&
+          typeof fix[0] === "number" &&
+          typeof fix[1] === "number" &&
+          Number.isFinite(fix[0]) &&
+          Number.isFinite(fix[1])
+            ? [fix[0], fix[1]]
+            : null;
+        this.#search.gpsChanged();
         if (typeof error !== "string") {
           this.#lastGpsError = undefined;
           break;
@@ -2485,6 +2517,7 @@ export class MaplatUiElement extends BaseElement {
         if (detail && typeof detail === "object")
           this.#viewpoint = { ...(detail as Viewpoint) };
         this.#updateUrl();
+        this.#search.viewMoved();
         // 視点が止まったら、旧 moveend と同じく tap-duration の後にボタンを戻す
         this.#clearFadeTimer();
         this.#scheduleFade();
@@ -3665,6 +3698,41 @@ export class MaplatUiElement extends BaseElement {
     this.#countPois();
   }
 
+  /**
+   * 現在地（経路の出発地に使う）。GPS のボタンで位置の取得が始まっていて、位置が分かっているときだけ返す。
+   * ここから位置の取得を始めることはしない（位置の許可の確認を、経路の操作から出さない）。
+   */
+  #gpsLngLat(): [number, number] | null {
+    const app = this.#app;
+    const fix = this.#lastGpsLngLat;
+    if (!app || !this.#appReady || !fix) return null;
+    try {
+      return app.gpsEnabled === true ? [fix[0], fix[1]] : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 地図の経路の線を、渡した並びに置き換える（空なら消す）。区間 1 つが線 1 本（層 A の addLine）。
+   * 座標は [経度, 緯度] のまま渡し、今の地図の座標への変換と、地図の切り替えの後の描き直しは層 A が行う。
+   * 消すのは自分が足した線だけ（id を覚えておく。ページが自分で足した線には触れない）。
+   */
+  #drawRoute(lines: RouteLine[]) {
+    if (!this.#app || !this.#appReady) return;
+    if (lines.length === 0 && this.#routeLineIds.length === 0) return;
+    this.#call("route lines", app => {
+      for (const id of this.#routeLineIds) app.removeLine(id);
+      this.#routeLineIds = lines.map((line, index) =>
+        app.addLine({
+          id: `${ROUTE_LINE_PREFIX}${index}`,
+          lnglats: line.lnglats.map(point => [point[0], point[1]]),
+          stroke: { ...line.stroke }
+        })
+      );
+    });
+  }
+
   /** 地図に今ある検索の印の数（予約のレイヤーの POI の数）。 */
   #searchMarkCount(): number {
     const app = this.#app;
@@ -3683,8 +3751,15 @@ export class MaplatUiElement extends BaseElement {
     this.#searchMarks.clear();
     this.#searchMarksKey = "[]";
     this.#locationAttributions = [];
+    const lines = this.#routeLineIds;
+    this.#routeLineIds = [];
     if (!app || !this.#appReady) return;
     // 片付けの失敗で、取り外しを止めない（子も一緒に外れたときは、子の地図はもう無い）
+    try {
+      for (const id of lines) app.removeLine(id);
+    } catch {
+      // 何もしない
+    }
     try {
       this.#pushExtraAttributions(app, []);
     } catch {
@@ -4050,9 +4125,11 @@ export class MaplatUiElement extends BaseElement {
       item("html.help_etc_marker_list");
     if (this.#searchEnabled())
       item(
-        this.#search.searchesPlaces
-          ? "html.help_etc_search"
-          : "html.help_etc_search_markers"
+        this.#search.searchesRoutes
+          ? "html.help_etc_search_route"
+          : this.#search.searchesPlaces
+            ? "html.help_etc_search"
+            : "html.help_etc_search_markers"
       );
     item("html.help_etc_slider");
     body.appendChild(list);

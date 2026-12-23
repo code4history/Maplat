@@ -6,6 +6,9 @@
 // このファイルには通信・読み込みの API を書かない（spec/element-search.spec.ts がソースの文字列で確かめる）。
 // 提供元へ渡るのは入れた語と地図の中心・表示範囲だけで、マーカーの中身はこのファイルから外へ出ない。
 //
+// 経路（選んだ結果への行き方）は search-route.ts に分けてあり、一覧と入れ替わって同じパネルの中に出る。
+// 提供元へ渡るのは、出発地と目的地の経緯度と手段だけ（目的地がマーカーでも、名前・説明は渡さない）。
+//
 // 地図には、結果を見分ける印を描く（要素が予約のレイヤーに描く）: 提供元の結果のマーカーと、当たった
 // マーカーを囲む輪。
 //
@@ -23,6 +26,12 @@ import {
   PlaceSearch,
   type PlaceSearchHost
 } from "./search-places";
+import {
+  ROUTE_TEMPLATE,
+  RouteView,
+  type RouteDestination,
+  type RouteHost
+} from "./search-route";
 
 /** 地図に描く検索の印。`target` があれば、当たったマーカー（その id）を囲む輪。無ければ提供元の結果のマーカー。 */
 export interface SearchMark {
@@ -37,7 +46,7 @@ export interface SearchMark {
 }
 
 /** パネルが要素から受ける口。 */
-export interface SearchPanelHost extends PlaceSearchHost {
+export interface SearchPanelHost extends PlaceSearchHost, RouteHost {
   readonly currentLang: string;
   /** 地図に載っているマーカーのレイヤー（非表示のレイヤーも含む）。 */
   poiLayers(): PoiLayer[];
@@ -52,9 +61,9 @@ export interface SearchPanelHost extends PlaceSearchHost {
   layoutChanged(): void;
   /** 地図の検索の印を、渡した並びに置き換える（空なら消す）。 */
   showMarks(marks: SearchMark[]): void;
-  /** 提供元の結果に付ける帰属表記を、地図と地図情報にも出す（空なら外す）。 */
+  /** 提供元の結果と経路に付ける帰属表記を、地図と地図情報にも出す（空なら外す）。 */
   showAttributions(attributions: string[]): void;
-  /** パネルを閉じても、提供元の結果を地図に残せるか（地図の帰属表記の欄に足せる層 A のときだけ）。 */
+  /** パネルを閉じても、提供元の結果と経路を地図に残せるか（地図の帰属表記の欄に足せる層 A のときだけ）。 */
   keepsPlacesWhenClosed(): boolean;
 }
 
@@ -79,13 +88,16 @@ export function searchPanelTemplate(closeButton: string): string {
       <button type="submit" class="search-submit" part="search-submit"></button>
       ${closeButton}
     </form>
-    <div class="search-status-row">
-      <p class="search-status" part="search-status" role="status" aria-live="polite"></p>
-      <button type="button" class="search-clear" part="search-clear" hidden></button>
-    </div>
-    <p class="search-notice" part="search-notice" hidden><span class="search-notice-text"></span><button type="button" class="search-show-markers" part="search-show-markers"></button></p>
-    ${PLACE_ERRORS_TEMPLATE}
-    <ul class="search-results" part="search-results"></ul>
+    <div class="search-list">
+      <div class="search-status-row">
+        <p class="search-status" part="search-status" role="status" aria-live="polite"></p>
+        <button type="button" class="search-clear" part="search-clear" hidden></button>
+      </div>
+      <p class="search-notice" part="search-notice" hidden><span class="search-notice-text"></span><button type="button" class="search-show-markers" part="search-show-markers"></button></p>
+      ${PLACE_ERRORS_TEMPLATE}
+      <p class="search-route-bar" part="route-bar" hidden><span class="search-route-bar-text"></span><button type="button" class="search-route-show" part="route-show"></button></p>
+      <ul class="search-results" part="search-results"></ul>
+    </div>${ROUTE_TEMPLATE}
     ${PLACE_ATTRIBUTION_TEMPLATE}
   </section>`;
 }
@@ -96,6 +108,10 @@ interface PanelParts {
   input: HTMLInputElement;
   submit: HTMLButtonElement;
   close: HTMLButtonElement;
+  list: HTMLElement;
+  routeBar: HTMLElement;
+  routeBarText: HTMLElement;
+  routeShow: HTMLButtonElement;
   status: HTMLElement;
   clear: HTMLButtonElement;
   notice: HTMLElement;
@@ -117,6 +133,10 @@ interface Row {
   sub?: string;
   badges: string[];
   fill(detail: HTMLElement): void;
+  /** 経路の目的地にできる行（経緯度が分かっている）の、目的地。 */
+  dest?: RouteDestination;
+  /** 提供元の結果の行（この地図のマーカーの行ではない）。 */
+  place: boolean;
 }
 
 /** 一覧の 1 つの種類（この地図のマーカー・住所・店舗など）。 */
@@ -134,8 +154,22 @@ const MARKERS_SECTION = "markers";
 /** 当たったマーカーを囲む輪の id の接頭辞。 */
 const HIT_KEY_PREFIX = `${PLACE_KEY_PREFIX}hit-`;
 
+/**
+ * 経路の目的地の印の id。目的地が提供元の結果で、その後の検索で一覧から消えたときにだけ描く
+ * （線の先に、目的地の印を残す）。
+ */
+const ROUTE_DEST_KEY = `${PLACE_KEY_PREFIX}route-destination`;
+
 function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+/** マーカーの経緯度（[経度, 緯度]。無ければ undefined）。 */
+function lnglatOf(poi: MaplatPoi): [number, number] | undefined {
+  const { lnglat } = poi;
+  return Array.isArray(lnglat) && isNumber(lnglat[0]) && isNumber(lnglat[1])
+    ? [lnglat[0], lnglat[1]]
+    : undefined;
 }
 
 export class SearchPanel {
@@ -149,6 +183,16 @@ export class SearchPanel {
   #hits: PoiSearchHit[] = [];
   /** 検索・経路の提供元の結果。 */
   #places: PlaceSearch;
+  /** 経路の表示（一覧と入れ替わって出る）。 */
+  #route: RouteView;
+  /** パネルに出しているもの（検索の一覧か、経路）。 */
+  #view: "results" | "route" = "results";
+  /** 最後に検索を送ったときの地図の中心（経路の出発地の「地図の中心」の最初の値）。 */
+  #centerAtSearch: [number, number] | undefined;
+  /** 経路の目的地が、提供元の結果か。 */
+  #destPlace = false;
+  /** 経路の目的地の行が、その後の検索で一覧から消えた。 */
+  #destDetached = false;
   /** 種類ごとの、一覧に出している件数（無ければ SEARCH_GROUP_PAGE）。 */
   #shown = new Map<string, number>();
   /** 開いている行のマーカーの id。 */
@@ -171,12 +215,29 @@ export class SearchPanel {
     );
     const q = <T extends Element = HTMLElement>(selector: string) =>
       root.querySelector(selector) as T;
+    this.#route = new RouteView(
+      q(".search-route"),
+      host,
+      () => this.#routeChanged(),
+      () => this.#showResults(true),
+      () => {
+        // 「経路を消す」: 線を消して、検索の一覧に戻る
+        this.#route.clear();
+        this.#showResults(true);
+        this.#syncMarks();
+        this.#host.layoutChanged();
+      }
+    );
     this.#el = {
       panel: root,
       form: q<HTMLFormElement>(".search-form"),
       input: q<HTMLInputElement>(".search-input"),
       submit: q<HTMLButtonElement>(".search-submit"),
       close: q<HTMLButtonElement>(".search-form .close"),
+      list: q(".search-list"),
+      routeBar: q(".search-route-bar"),
+      routeBarText: q(".search-route-bar-text"),
+      routeShow: q<HTMLButtonElement>(".search-route-show"),
       status: q(".search-status"),
       clear: q<HTMLButtonElement>(".search-clear"),
       notice: q(".search-notice"),
@@ -198,9 +259,9 @@ export class SearchPanel {
     return this.#open;
   }
 
-  /** 閉じても残っている結果があるか（検索のボタンの色で示す）。 */
+  /** 閉じても残っている結果・経路があるか（検索のボタンの色で示す）。 */
   get hasResults(): boolean {
-    return this.resultCount > 0;
+    return this.resultCount > 0 || this.#route.active;
   }
 
   /** 出している結果の件数（マーカーの当たりと、提供元の結果）。 */
@@ -211,6 +272,16 @@ export class SearchPanel {
   /** 検索できる提供元があるか（文言を「場所」向けにする）。 */
   get searchesPlaces(): boolean {
     return this.#places.enabled;
+  }
+
+  /** 経路を調べられる提供元があるか（ヘルプの文を「経路」向けにする）。 */
+  get searchesRoutes(): boolean {
+    return this.#route.available;
+  }
+
+  /** 経路を出しているか（目的地を持っている）。 */
+  get hasRoute(): boolean {
+    return this.#route.active;
   }
 
   #wire() {
@@ -239,6 +310,7 @@ export class SearchPanel {
       this.clear();
       el.input.focus({ preventScroll: true });
     });
+    el.routeShow.addEventListener("click", () => this.#showRoute());
     el.showMarkers.addEventListener("click", () => {
       this.#host.setHideMarker(false);
       this.syncMarkersHidden();
@@ -273,12 +345,19 @@ export class SearchPanel {
     this.#open = false;
     this.#el.panel.hidden = true;
     this.#listen(false);
-    if (!this.#places.idle && !this.#host.keepsPlacesWhenClosed()) {
+    if (
+      (!this.#places.idle || this.#route.active) &&
+      !this.#host.keepsPlacesWhenClosed()
+    ) {
       if (this.#openKey !== null && !this.#isHitKey(this.#openKey)) {
         this.#openKey = null;
         this.#host.unselectMarker();
       }
       this.#places.clear();
+      // 経路の線も、帰属表記なしで地図に残さない
+      this.#route.clear();
+      this.#view = "results";
+      this.#destDetached = false;
       this.#render();
       this.#syncMarks();
     }
@@ -316,6 +395,11 @@ export class SearchPanel {
   }
 
   #search(text: string) {
+    // 新しい検索は一覧に出す。経路は残す（一覧の上の行から、経路の表示へ戻れる）。目的地が提供元の結果なら、
+    // 一覧から消えるので、目的地の印を別に描く
+    this.#view = "results";
+    if (this.#route.active) this.#destDetached = true;
+    this.#centerAtSearch = this.#host.center();
     if (text === "") {
       this.#setResults(null, []);
       this.#places.clear();
@@ -373,11 +457,15 @@ export class SearchPanel {
     this.#shown.clear();
   }
 
-  /** 検索の結果を消す（一覧・状態の行・地図の印）。欄の語は残す（同じ語でもう一度検索できる）。 */
+  /** 検索の結果を消す（一覧・状態の行・地図の印・経路の線）。欄の語は残す（同じ語でもう一度検索できる）。 */
   clear() {
-    const had = this.#query !== null || this.#status !== "none";
+    const had =
+      this.#query !== null || this.#status !== "none" || this.#route.active;
     this.#setResults(null, []);
     this.#places.clear();
+    this.#route.clear();
+    this.#view = "results";
+    this.#destDetached = false;
     this.#status = "none";
     this.#render();
     this.#syncMarks();
@@ -420,8 +508,80 @@ export class SearchPanel {
       marks.push(mark);
     });
     marks.push(...this.#places.marks());
+    // 経路の目的地が、その後の検索で一覧から消えた: 線の先に、目的地の印を残す
+    const dest = this.#route.destination;
+    if (dest && this.#destPlace && this.#destDetached)
+      marks.push({
+        key: ROUTE_DEST_KEY,
+        lnglat: [dest.lnglat[0], dest.lnglat[1]],
+        name: dest.name
+      });
     this.#host.showMarks(marks);
-    this.#host.showAttributions(this.#places.attributions());
+    this.#host.showAttributions(this.#attributions());
+  }
+
+  /** 出している結果と経路に付ける帰属表記（重ねずに）。 */
+  #attributions(): string[] {
+    return this.#places.attributionsWith(this.#route.attributions());
+  }
+
+  // ---- 経路 ----
+
+  /** 「ここへの経路を調べる」: 一覧を経路の表示に替えて、調べ始める。 */
+  #openRoute(row: Row) {
+    if (!row.dest) return;
+    this.#destPlace = row.place;
+    this.#destDetached = false;
+    this.#view = "route";
+    // 出発地の「地図の中心」は、検索を送ったときの中心（行を開くと、地図は目的地へ寄っている）
+    this.#route.open(row.dest, this.#centerAtSearch);
+    this.#render();
+    this.#syncMarks();
+    this.#host.layoutChanged();
+    this.#route.focus();
+  }
+
+  /** 経路の表示へ戻る（一覧の上の「経路を表示」）。 */
+  #showRoute() {
+    if (!this.#route.active) return;
+    this.#view = "route";
+    this.#render();
+    this.#host.layoutChanged();
+    this.#route.focus();
+  }
+
+  /** 検索の一覧へ戻る（経路の線は残る）。`focus` が真なら、フォーカスを一覧の側の入口へ移す。 */
+  #showResults(focus: boolean) {
+    this.#view = "results";
+    this.#render();
+    this.#host.layoutChanged();
+    if (!focus) return;
+    const el = this.#el;
+    const target =
+      el.results.querySelector<HTMLElement>("button.search-route-open") ??
+      (el.routeBar.hidden ? null : el.routeShow) ??
+      el.input;
+    // 一覧の上に行が足された分、開いていた行が見える範囲から出ていることがある
+    if (typeof target.scrollIntoView === "function")
+      target.scrollIntoView({ block: "nearest" });
+    target.focus({ preventScroll: true });
+  }
+
+  /** 経路の答え・失敗・線が変わった。 */
+  #routeChanged() {
+    this.#render();
+    this.#host.showAttributions(this.#attributions());
+    this.#host.layoutChanged();
+  }
+
+  /** 現在地が分かった・分からなくなった（経路の出発地の切り替えを合わせる）。 */
+  gpsChanged() {
+    this.#route.gpsChanged();
+  }
+
+  /** 地図が動いた（経路の出発地が地図の中心のとき、調べ直す操作を出す）。 */
+  viewMoved() {
+    this.#route.viewMoved();
   }
 
   /**
@@ -429,12 +589,20 @@ export class SearchPanel {
    * 一覧に無い id なら何もせず偽を返す。
    */
   openRow(key: string): boolean {
+    // 経路の目的地の印: 経路の表示を開く
+    if (key === ROUTE_DEST_KEY) {
+      if (!this.#route.active) return false;
+      this.open(false);
+      this.#showRoute();
+      return true;
+    }
     const section = this.#sections().find(s => s.rows.some(r => r.key === key));
     if (!section) return false;
     const index = section.rows.findIndex(r => r.key === key);
     if (index >= this.#shownOf(section.id))
       this.#shown.set(section.id, index + 1);
     this.open(false);
+    this.#view = "results";
     this.#openKey = key;
     this.#render();
     this.#host.selectMarker(key);
@@ -479,6 +647,8 @@ export class SearchPanel {
       }
     }
     this.#render();
+    // 地図が替わると、経路の「地図の範囲外」の注意書きも替わる
+    this.#route.render();
     this.#syncMarks();
     if (before !== this.resultCount) this.#host.layoutChanged();
   }
@@ -519,6 +689,8 @@ export class SearchPanel {
     el.clear.textContent = t("search.clear");
     el.noticeText.textContent = t("search.markers_hidden");
     el.showMarkers.textContent = t("search.show_markers");
+    el.routeShow.textContent = t("route.show");
+    this.#route.renderTexts();
     this.refresh();
   }
 
@@ -550,7 +722,15 @@ export class SearchPanel {
             sub: hit.detail && hit.name ? hit.detail : undefined,
             // 非表示のレイヤーのマーカーは、選んでも地図に出ない。その理由を行に書いておく
             badges: hit.layer.hide ? [t("search.layer_hidden")] : [],
-            fill: (detail: HTMLElement) => this.#fillDetail(detail, hit, key)
+            fill: (detail: HTMLElement) => this.#fillDetail(detail, hit, key),
+            place: false,
+            // 経路の目的地にできるのは、経緯度の分かるマーカーだけ（提供元へ渡すのは座標だけ）
+            dest: lnglatOf(hit.poi)
+              ? {
+                  name: hit.name || hit.detail || key || "",
+                  lnglat: lnglatOf(hit.poi)!
+                }
+              : undefined
           };
         })
       });
@@ -559,7 +739,19 @@ export class SearchPanel {
         id: `place:${group.id}`,
         title: group.title,
         capped: false,
-        rows: group.rows
+        rows: group.rows.map(row => ({
+          key: row.key,
+          name: row.name,
+          sub: row.sub,
+          badges: row.badges,
+          fill: row.fill,
+          place: true,
+          dest: {
+            name: row.name,
+            lnglat: row.lnglat,
+            providerId: row.providerId
+          }
+        }))
       });
     return sections;
   }
@@ -593,12 +785,24 @@ export class SearchPanel {
             .poiId ?? null)
         : null;
     const sections = this.#sections();
+    // 経路の表示は、一覧と入れ替わって出る（経路が消えていたら、一覧に戻す）
+    if (this.#view === "route" && !this.#route.active) this.#view = "results";
+    const routing = this.#view === "route";
+    el.list.hidden = routing;
+    this.#route.element.hidden = !routing;
+    // 一覧を出している間に経路が残っていれば、経路の表示へ戻る入口を一覧の上に出す
+    const dest = this.#route.destination;
+    el.routeBar.hidden = routing || !dest;
+    // 目的地の名前は信頼できない値: 文字として入れる
+    el.routeBarText.textContent = dest
+      ? this.#host.t("route.to", { name: dest.name })
+      : "";
     // 語は文字として入れる（HTML にしない）
     el.status.textContent = this.#statusText(sections);
     el.clear.hidden = !this.hasResults && this.#places.idle;
     this.syncMarkersHidden();
     this.#places.renderErrors(el.errors);
-    this.#places.renderAttribution(el.attribution);
+    this.#places.renderAttribution(el.attribution, this.#attributions());
     el.results.replaceChildren();
     if (sections.length === 0) return;
 
@@ -695,10 +899,39 @@ export class SearchPanel {
     const opened = key !== undefined && key === this.#openKey;
     button.setAttribute("aria-expanded", opened ? "true" : "false");
     detail.hidden = !opened;
-    if (opened) row.fill(detail);
+    if (opened) this.#fillRow(detail, row);
     button.addEventListener("click", () => this.#toggle(li, row));
     li.append(button, detail);
     return li;
+  }
+
+  /**
+   * 開いた行の本文と、「ここへの経路を調べる」。ボタンは本文の先頭に置く（本文が長くても、行を開いた
+   * その場で、送らずに届く）。
+   */
+  #fillRow(detail: HTMLElement, row: Row) {
+    row.fill(detail);
+    // 経路を調べられる提供元があり、行の座標が分かるときだけ出す
+    if (!row.dest || !this.#route.available) return;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "search-route-open";
+    open.setAttribute("part", "route-open");
+    open.textContent = this.#host.t("route.open");
+    detail.prepend(open);
+    // 押せないとき（経路の提供元が、鍵・サイトの失敗で止まっている）は、押せない形で出し、理由をすぐ下に書く
+    const blocked = this.#route.blockedReason(row.dest.providerId);
+    if (blocked !== null) {
+      open.disabled = true;
+      const reason = document.createElement("p");
+      reason.className = "search-route-blocked";
+      reason.id = `${detail.id}-route-blocked`;
+      reason.textContent = blocked;
+      open.setAttribute("aria-describedby", reason.id);
+      open.after(reason);
+      return;
+    }
+    open.addEventListener("click", () => this.#openRoute(row));
   }
 
   /** 開いた行の本文（住所と「マーカーの詳しい情報を開く」）。 */
@@ -744,7 +977,7 @@ export class SearchPanel {
     }
     detail.hidden = false;
     button.setAttribute("aria-expanded", "true");
-    row.fill(detail);
+    this.#fillRow(detail, row);
     this.#openKey = key ?? null;
     if (key !== undefined) this.#host.selectMarker(key);
     // 開いた行が一覧の外へはみ出したら、見える所へ送る

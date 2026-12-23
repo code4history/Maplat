@@ -1,118 +1,326 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 設定ファイル（apps/<id>.json）・地図の設定・タイル・POI・画像はページ起点の相対パスで読まれるので、
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 設定ファイル（apps/<id>.json）・地図の設定・タイル・POI・画像はページ起点の相対パスで読まれるので、
        基点を MaplatUI の公開ルート（public/ が載る / ）にそろえる -->
-  <base href="../">
-  <title>maplat-ui 確認ページ</title>
-  <style>
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body { margin: 0; font: 13px/1.5 system-ui, sans-serif; color: #1a2744; background: #eef0f4; display: flex; flex-direction: column; }
-    header { padding: 8px 16px; background: #1a2744; color: #fff; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
-    header h1 { font-size: 15px; margin: 0; }
-    #status { color: #c9d3ea; }
-    main { flex: 1; min-height: 320px; padding: 8px; }
-    /* <maplat-ui> の既定の高さ（400px）をページの CSS で上書きする */
-    maplat-ui { height: 100%; border: 1px solid #c5ccd9; background: #fff; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>&lt;maplat-ui&gt; on &lt;maplat-app&gt; 確認ページ</h1>
-    <span id="status" data-testid="status" data-state="loading">読み込み中…</span>
-  </header>
-  <main>
-    <!-- 層 A の実装はページの import で決まる。この HTML の構成は層 A の実装に依らず同じ -->
-    <!-- enable-share: 共有のボタン・state-url: 地図の状態を URL（#!…）に書き、その URL で開くと同じ状態に戻す -->
-    <maplat-ui id="ui" app-id="sample" lang="ja" enable-marker-list enable-share state-url>
-      <maplat-app slot="map"></maplat-app>
-    </maplat-ui>
-  </main>
-  <script type="module">
-    // ページの操作（層 A・層 B の公開面だけを使う。両方の確認ページで同じ）
-    const ui = document.getElementById("ui");
-    const status = document.getElementById("status");
-    window.__maplatUi = ui; // e2e から読む
-    // ?pwa を付けて開いたら PWA を有効にする（pwa-manifest は起動時のみのキーなので、要素の登録の前に書く）
-    if (new URLSearchParams(location.search).has("pwa")) ui.setAttribute("pwa-manifest", "");
-    // ?always-gps を付けて開いたら always-gps-on にする（範囲外の知らせをボタンの経路で確かめる）
-    if (new URLSearchParams(location.search).has("always-gps")) ui.setAttribute("always-gps-on", "");
-    // ?app=<appID> で開く設定ファイル（apps/<appID>.json）を替える（既定は sample。app-id は起動時のみのキー）
-    const appParam = new URLSearchParams(location.search).get("app");
-    if (appParam && /^[\w-]+$/.test(appParam)) ui.setAttribute("app-id", appParam);
-    // ?search=1 で検索のボタンとパネルを出す（地図に載っているマーカーを端末の中で探す）
-    if (new URLSearchParams(location.search).get("search") === "1") ui.setAttribute("enable-search", "");
-    // ?search=fake で、検索・経路の提供元の見本（架空の場所を返す。通信しない）を locationProviders に渡す。
-    //   &search-delay=<ミリ秒> で答えを遅らせ、&search-fail=<unauthorized|forbidden|rate-limited|daily|monthly|unreachable|failed>
-    //   で失敗させる。自分の位置情報 API をつなぐときの形の見本でもある（id と search だけあれば動く）
-    if (new URLSearchParams(location.search).get("search") === "fake") {
-      const params = new URLSearchParams(location.search);
-      const delay = Math.min(Math.max(Number(params.get("search-delay")) || 0, 0), 120000);
-      const fail = params.get("search-fail");
-      const failure = (code, options) =>
-        Object.assign(new Error(code), { name: "LocationProviderError", code }, options);
-      const wait = (ms, signal) =>
-        new Promise((resolve, reject) => {
-          const timer = setTimeout(resolve, ms);
-          signal.addEventListener("abort", () => {
-            clearTimeout(timer);
-            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-          });
-        });
-      const shops = Array.from({ length: 12 }, (_, i) => ({
-        name: i === 0 ? "見本ベーカリー 城下町本店（とても長い名前の店舗の見本・焼きたてパンと喫茶）" : `見本商店 ${i + 1} 号店`,
-        group: "poi",
-        detail: i === 0 ? "見本県見本市城下町一丁目 2 番 3 号 見本ビルディング 1 階" : `見本市城下町 ${i + 1} 番地`,
-        lnglat: [139.5321 + (i % 4) * 0.0012 - 0.002, 36.2493 + Math.floor(i / 4) * 0.001 - 0.001],
-        attribution: "© 見本の店舗データ",
-        extra: i === 0 ? { openingHours: "月〜金 9:00〜18:00", phone: "000-0000-0000", website: "https://example.org/" } : undefined
-      }));
-      ui.locationProviders = [
-        {
-          id: "sample-places",
-          name: { ja: "見本の検索", en: "Sample search" },
-          attributions: ["© 見本の地図データ"],
-          async search(query, context) {
-            if (delay) await wait(delay, context.signal);
-            if (fail === "daily") throw failure("rate-limited", { reason: "daily-limit" });
-            if (fail === "monthly") throw failure("rate-limited", { reason: "monthly-limit" });
-            if (fail === "rate-limited") throw failure("rate-limited", { retryAfterSec: 20 });
-            if (fail) throw failure(fail);
-            if (query.text.includes("なし")) return { results: [] };
-            return {
-              results: [
-                { name: "見本市城下町一丁目", group: "address", detail: "見本県見本市", lnglat: [139.5335, 36.2488], best: true },
-                { name: "見本城跡", group: "landmark", detail: "見本市城町", lnglat: [139.5352, 36.2462] },
-                ...shops,
-                { name: "遠くの見本博物館", group: "museum", detail: "見本県遠方市", lnglat: [139.9, 36.6] }
-              ],
-              groups: [{ id: "museum", label: { ja: "博物館", en: "Museums" } }]
-            };
-          }
-        }
-      ];
-    }
-    // ?cache=1 でタイルのキャッシュの節を有効にする（enable-cache も起動時のみのキー）
-    if (new URLSearchParams(location.search).get("cache") === "1") ui.setAttribute("enable-cache", "");
-    customElements.whenDefined("maplat-ui").then(() => ui.ready).then(
-      () => {
-        const app = ui.app;
-        status.textContent = `READY: <maplat-app> ${app.implementation} ${app.version} × <maplat-ui> ${ui.implementation} ${ui.version}`;
-        status.dataset.state = "ready";
-        ui.addEventListener("mapChanged", e => console.log("mapChanged", e.detail.mapID));
-        ui.addEventListener("clickMarker", e => console.log("clickMarker", e.detail && e.detail.name));
-      },
-      err => {
-        console.error(err);
-        status.textContent = `ERROR: ${err && err.message ? err.message : err}`;
-        status.dataset.state = "error";
+    <base href="../" />
+    <title>maplat-ui 確認ページ</title>
+    <style>
+      * {
+        box-sizing: border-box;
       }
-    );
-  </script>
-  <!-- 層 A（Core の <maplat-app>）と層 B（<maplat-ui>）を登録する。違うのはこの import だけ -->
-  <script type="module" src="/demo/element.ts"></script>
-</body>
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font:
+          13px/1.5 system-ui,
+          sans-serif;
+        color: #1a2744;
+        background: #eef0f4;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 8px 16px;
+        background: #1a2744;
+        color: #fff;
+        display: flex;
+        gap: 16px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 15px;
+        margin: 0;
+      }
+      #status {
+        color: #c9d3ea;
+      }
+      main {
+        flex: 1;
+        min-height: 320px;
+        padding: 8px;
+      }
+      /* <maplat-ui> の既定の高さ（400px）をページの CSS で上書きする */
+      maplat-ui {
+        height: 100%;
+        border: 1px solid #c5ccd9;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>&lt;maplat-ui&gt; on &lt;maplat-app&gt; 確認ページ</h1>
+      <span id="status" data-testid="status" data-state="loading"
+        >読み込み中…</span
+      >
+    </header>
+    <main>
+      <!-- 層 A の実装はページの import で決まる。この HTML の構成は層 A の実装に依らず同じ -->
+      <!-- enable-share: 共有のボタン・state-url: 地図の状態を URL（#!…）に書き、その URL で開くと同じ状態に戻す -->
+      <maplat-ui
+        id="ui"
+        app-id="sample"
+        lang="ja"
+        enable-marker-list
+        enable-share
+        state-url
+      >
+        <maplat-app slot="map"></maplat-app>
+      </maplat-ui>
+    </main>
+    <script type="module">
+      // ページの操作（層 A・層 B の公開面だけを使う。両方の確認ページで同じ）
+      const ui = document.getElementById("ui");
+      const status = document.getElementById("status");
+      window.__maplatUi = ui; // e2e から読む
+      // ?pwa を付けて開いたら PWA を有効にする（pwa-manifest は起動時のみのキーなので、要素の登録の前に書く）
+      if (new URLSearchParams(location.search).has("pwa"))
+        ui.setAttribute("pwa-manifest", "");
+      // ?always-gps を付けて開いたら always-gps-on にする（範囲外の知らせをボタンの経路で確かめる）
+      if (new URLSearchParams(location.search).has("always-gps"))
+        ui.setAttribute("always-gps-on", "");
+      // ?app=<appID> で開く設定ファイル（apps/<appID>.json）を替える（既定は sample。app-id は起動時のみのキー）
+      const appParam = new URLSearchParams(location.search).get("app");
+      if (appParam && /^[\w-]+$/.test(appParam))
+        ui.setAttribute("app-id", appParam);
+      // ?search=1 で検索のボタンとパネルを出す（地図に載っているマーカーを端末の中で探す）
+      if (new URLSearchParams(location.search).get("search") === "1")
+        ui.setAttribute("enable-search", "");
+      // ?search=fake で、検索・経路の提供元の見本（架空の場所を返す。通信しない）を locationProviders に渡す。
+      //   &search-delay=<ミリ秒> で答えを遅らせ、&search-fail=<unauthorized|forbidden|rate-limited|daily|monthly|unreachable|failed>
+      //   で失敗させる。自分の位置情報 API をつなぐときの形の見本でもある（id と search だけあれば動く）
+      //   経路（route）も架空の答えを返す: 徒歩は 1 件（道順つき）、バス・電車は乗り換えの案 2 件と直行の案 1 件。
+      //   &route-delay=<ミリ秒> で遅らせ、&route-fail=<上と同じ値> で失敗させ、&route=none で「見つからない」にする
+      if (new URLSearchParams(location.search).get("search") === "fake") {
+        const params = new URLSearchParams(location.search);
+        const delay = Math.min(
+          Math.max(Number(params.get("search-delay")) || 0, 0),
+          120000
+        );
+        const fail = params.get("search-fail");
+        const failure = (code, options) =>
+          Object.assign(
+            new Error(code),
+            { name: "LocationProviderError", code },
+            options
+          );
+        const wait = (ms, signal) =>
+          new Promise((resolve, reject) => {
+            const timer = setTimeout(resolve, ms);
+            signal.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(
+                Object.assign(new Error("aborted"), { name: "AbortError" })
+              );
+            });
+          });
+        const shops = Array.from({ length: 12 }, (_, i) => ({
+          name:
+            i === 0
+              ? "見本ベーカリー 城下町本店（とても長い名前の店舗の見本・焼きたてパンと喫茶）"
+              : `見本商店 ${i + 1} 号店`,
+          group: "poi",
+          detail:
+            i === 0
+              ? "見本県見本市城下町一丁目 2 番 3 号 見本ビルディング 1 階"
+              : `見本市城下町 ${i + 1} 番地`,
+          lnglat: [
+            139.5321 + (i % 4) * 0.0012 - 0.002,
+            36.2493 + Math.floor(i / 4) * 0.001 - 0.001
+          ],
+          attribution: "© 見本の店舗データ",
+          extra:
+            i === 0
+              ? {
+                  openingHours: "月〜金 9:00〜18:00",
+                  phone: "000-0000-0000",
+                  website: "https://example.org/"
+                }
+              : undefined
+        }));
+        const routeDelay = Math.min(
+          Math.max(Number(params.get("route-delay")) || 0, 0),
+          120000
+        );
+        const routeFail = params.get("route-fail");
+        // 線は [経度, 緯度] の並び。出発地から目的地へ、角を 2 つ曲がる折れ線にする（架空の道）
+        const bend = (from, to) => [
+          from,
+          [from[0], from[1] + (to[1] - from[1]) * 0.4],
+          [
+            from[0] + (to[0] - from[0]) * 0.7,
+            from[1] + (to[1] - from[1]) * 0.4
+          ],
+          [from[0] + (to[0] - from[0]) * 0.7, to[1]],
+          to
+        ];
+        const mix = (from, to, t) => [
+          from[0] + (to[0] - from[0]) * t,
+          from[1] + (to[1] - from[1]) * t
+        ];
+        const km = (from, to) =>
+          Math.hypot((to[0] - from[0]) * 90, (to[1] - from[1]) * 111) * 1.3;
+        const at = minutes =>
+          new Date(Date.UTC(2027, 1, 1, 1, 5) + minutes * 60000).toISOString();
+        ui.locationProviders = [
+          {
+            id: "sample-places",
+            name: { ja: "見本の検索", en: "Sample search" },
+            attributions: ["© 見本の地図データ"],
+            routeModes: ["walk", "transit"],
+            async route(query, context) {
+              if (routeDelay) await wait(routeDelay, context.signal);
+              if (routeFail === "daily")
+                throw failure("rate-limited", { reason: "daily-limit" });
+              if (routeFail === "monthly")
+                throw failure("rate-limited", { reason: "monthly-limit" });
+              if (routeFail) throw failure(routeFail);
+              if (params.get("route") === "none") return { routes: [] };
+              const { from, to } = query;
+              const distance = km(from, to);
+              const walk = {
+                minutes: Math.max(1, Math.round(distance * 13)),
+                km: Math.round(distance * 100) / 100,
+                legs: [{ mode: "walk", line: bend(from, to) }],
+                steps: [
+                  { text: "見本通りを北へ進む" },
+                  {
+                    text: "見本交差点を右に曲がる（とても長い道順の文の見本: 角に見本ベーカリーがあります）"
+                  },
+                  { text: "目的地は左側です" }
+                ]
+              };
+              const attributions = ["© 見本の経路データ"];
+              if (query.mode !== "transit")
+                return { routes: [walk], attributions };
+              const a = mix(from, to, 0.15);
+              const b = mix(from, to, 0.55);
+              const c = mix(from, to, 0.85);
+              return {
+                routes: [
+                  {
+                    minutes: 34,
+                    km: Math.round(distance * 120) / 100,
+                    start: at(0),
+                    end: at(34),
+                    legs: [
+                      { mode: "walk", line: [from, a], minutes: 4 },
+                      {
+                        mode: "bus",
+                        line: bend(a, b),
+                        label: "見本循環バス 城下町線",
+                        from: "見本城前",
+                        to: "見本駅前",
+                        minutes: 12
+                      },
+                      {
+                        mode: "rail",
+                        line: [b, mix(b, c, 0.5), c],
+                        label: "見本鉄道 見本線",
+                        from: "見本駅",
+                        to: "見本市役所前駅",
+                        minutes: 9
+                      },
+                      { mode: "walk", line: [c, to], minutes: 5 }
+                    ]
+                  },
+                  {
+                    minutes: 41,
+                    start: at(8),
+                    end: at(49),
+                    legs: [
+                      { mode: "walk", line: [from, a], minutes: 6 },
+                      {
+                        mode: "bus",
+                        line: [a, mix(a, c, 0.3), mix(a, c, 0.7), c],
+                        label: "見本急行バス",
+                        from: "見本城前",
+                        to: "見本市役所前",
+                        minutes: 28
+                      },
+                      { mode: "walk", line: [c, to], minutes: 7 }
+                    ]
+                  },
+                  // 乗り物を使わない直行の案
+                  walk
+                ],
+                attributions
+              };
+            },
+            async search(query, context) {
+              if (delay) await wait(delay, context.signal);
+              if (fail === "daily")
+                throw failure("rate-limited", { reason: "daily-limit" });
+              if (fail === "monthly")
+                throw failure("rate-limited", { reason: "monthly-limit" });
+              if (fail === "rate-limited")
+                throw failure("rate-limited", { retryAfterSec: 20 });
+              if (fail) throw failure(fail);
+              if (query.text.includes("なし")) return { results: [] };
+              return {
+                results: [
+                  {
+                    name: "見本市城下町一丁目",
+                    group: "address",
+                    detail: "見本県見本市",
+                    lnglat: [139.5335, 36.2488],
+                    best: true
+                  },
+                  {
+                    name: "見本城跡",
+                    group: "landmark",
+                    detail: "見本市城町",
+                    lnglat: [139.5352, 36.2462]
+                  },
+                  ...shops,
+                  {
+                    name: "遠くの見本博物館",
+                    group: "museum",
+                    detail: "見本県遠方市",
+                    lnglat: [139.9, 36.6]
+                  }
+                ],
+                groups: [
+                  { id: "museum", label: { ja: "博物館", en: "Museums" } }
+                ]
+              };
+            }
+          }
+        ];
+      }
+      // ?cache=1 でタイルのキャッシュの節を有効にする（enable-cache も起動時のみのキー）
+      if (new URLSearchParams(location.search).get("cache") === "1")
+        ui.setAttribute("enable-cache", "");
+      customElements
+        .whenDefined("maplat-ui")
+        .then(() => ui.ready)
+        .then(
+          () => {
+            const app = ui.app;
+            status.textContent = `READY: <maplat-app> ${app.implementation} ${app.version} × <maplat-ui> ${ui.implementation} ${ui.version}`;
+            status.dataset.state = "ready";
+            ui.addEventListener("mapChanged", e =>
+              console.log("mapChanged", e.detail.mapID)
+            );
+            ui.addEventListener("clickMarker", e =>
+              console.log("clickMarker", e.detail && e.detail.name)
+            );
+          },
+          err => {
+            console.error(err);
+            status.textContent = `ERROR: ${err && err.message ? err.message : err}`;
+            status.dataset.state = "error";
+          }
+        );
+    </script>
+    <!-- 層 A（Core の <maplat-app>）と層 B（<maplat-ui>）を登録する。違うのはこの import だけ -->
+    <script type="module" src="/demo/element.ts"></script>
+  </body>
 </html>

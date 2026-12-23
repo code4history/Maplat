@@ -369,11 +369,22 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
     const jaBlock = source.slice(start, source.indexOf("\n  en: {", start));
     return Array.from(jaBlock.matchAll(/^ {4}"([\w.]+)":/gm), m => m[1]).filter(
       key =>
-        /^(search\.|control\.search|html\.help_etc_search|html\.attr_location)/.test(
+        /^(search\.|route\.|control\.search|html\.help_etc_search|html\.attr_location)/.test(
           key
         )
     );
   })();
+  /**
+   * 訳が英語と同じ形になりうるキー（単位・記号だけの文と、「Bus」「Train」のように同じ綴りの語）。
+   * 「en と同じ文でない」の検査からだけ除く（引けること・差し込みは確かめる）。
+   */
+  const SAME_AS_EN_OK = new Set([
+    "route.km",
+    "route.minutes",
+    "route.times",
+    "route.leg_bus",
+    "route.leg_rail"
+  ]);
   /** 差し込み（{{name}}・${name.png}）の並び。 */
   const slots = (text: string) =>
     Array.from(text.matchAll(/\{\{\s*[\w.-]+\s*\}\}|\$\{[\w.]+\}/g), m =>
@@ -396,8 +407,41 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       .locales[lang].acceptedForms.map(f => f.toLowerCase());
 
   it("キーを機械で取れている（検索のボタン・欄・一覧・ヘルプ）", () => {
-    expect(KEYS.length).toBeGreaterThanOrEqual(42);
+    expect(KEYS.length).toBeGreaterThanOrEqual(73);
     for (const key of [
+      // 経路の表示の文言
+      "route.open",
+      "route.back",
+      "route.to",
+      "route.show",
+      "route.origin",
+      "route.origin_gps",
+      "route.origin_center",
+      "route.origin_gps_off",
+      "route.recenter",
+      "route.mode",
+      "route.mode_walk",
+      "route.mode_transit",
+      "route.leg_walk",
+      "route.leg_bus",
+      "route.leg_rail",
+      "route.leg_other",
+      "route.searching",
+      "route.slow",
+      "route.minutes",
+      "route.km",
+      "route.times",
+      "route.options",
+      "route.steps",
+      "route.none",
+      "route.err_failed",
+      "route.err_unreachable",
+      "route.retry",
+      "route.clear",
+      "route.outside_note",
+      "html.help_etc_search_route",
+      "search.attr_more",
+      "search.attr_less",
       // 検索・経路の提供元があるときの文言（「場所」向け）と、結果・失敗の文言
       "control.search",
       "search.placeholder",
@@ -446,7 +490,8 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
         const text = ui.t(key);
         expect(text, `${lang}: ${key}`).not.toBe(key);
         expect(text.trim(), `${lang}: ${key}`).not.toBe("");
-        if (lang !== "en") expect(text, `${lang}: ${key}`).not.toBe(en.t(key));
+        if (lang !== "en" && !SAME_AS_EN_OK.has(key))
+          expect(text, `${lang}: ${key}`).not.toBe(en.t(key));
         expect(slots(text), `${lang}: ${key}`).toEqual(slots(ja.t(key)));
       }
     }

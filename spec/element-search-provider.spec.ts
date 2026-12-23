@@ -1031,7 +1031,7 @@ describe("帰属表記", () => {
     const cell = part(ui, "map-meta-attributions");
     const section = cell.querySelector(".attribution-location")!;
     expect(section.querySelector("h4")!.textContent).toBe(
-      "Attribution for search results"
+      "Attribution for search and directions"
     );
     expect(
       Array.from(section.querySelectorAll(".attribution-item"), i =>
@@ -1131,7 +1131,7 @@ describe("帰属表記", () => {
     expect(toggle.hidden).toBe(false);
     expect(toggle.textContent).toBe("Show all");
     expect(toggle.getAttribute("aria-label")).toBe(
-      "Attribution for search results: Show all"
+      "Attribution for search and directions: Show all"
     );
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     toggle.click();

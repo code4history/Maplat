@@ -458,7 +458,7 @@ test.describe("search providers (wide)", () => {
     const location = page.locator(
       '[part~="map-meta-attributions"] .attribution-location'
     );
-    await expect(location.locator("h4")).toHaveText("検索結果の帰属表記");
+    await expect(location.locator("h4")).toHaveText("検索と経路の帰属表記");
     await expect(location).toContainText("© 見本の地図データ");
     await expect(location).toContainText("© 見本の店舗データ");
     await shot(page, "p2-wide-3-map-info");

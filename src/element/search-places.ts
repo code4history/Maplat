@@ -48,6 +48,9 @@ export interface PlaceSearchHost {
 export interface PlaceRow {
   /** 地図のマーカーの id（予約の接頭辞つき）。 */
   key: string;
+  /** この結果を返した提供元の id（経路を調べる提供元を選ぶのに使う）。 */
+  providerId?: string;
+  lnglat: LocationLngLat;
   name: string;
   sub?: string;
   badges: string[];
@@ -333,6 +336,8 @@ export class PlaceSearch {
           badges.push(t("search.outside_hidden"));
         return {
           key: place.key,
+          providerId: this.#runs[place.order]?.provider.id,
+          lnglat: [result.lnglat[0], result.lnglat[1]] as LocationLngLat,
           name: result.name,
           sub: typeof result.detail === "string" ? result.detail : undefined,
           badges,
@@ -428,13 +433,17 @@ export class PlaceSearch {
     return collectAttributions(items);
   }
 
+  /** 出している結果の帰属表記に、ほかの帰属表記（経路のもの）を足した並び（重ねずに）。 */
+  attributionsWith(extra: readonly string[]): string[] {
+    return collectAttributions([this.attributions(), extra]);
+  }
+
   /**
-   * パネルの下端の帰属表記を描く。1 つながりの文として並べ、2 行で切る（結果の一覧を押しつぶさない）。
+   * パネルの下端の帰属表記（検索の結果のものと、経路のものを合わせた並び）を描く。1 つながりの文として並べ、2 行で切る（結果の一覧を押しつぶさない）。
    * 切れているときだけ「すべて表示」を出し、押すと全部を出す（もう一度押すと 2 行に戻す）。
    * 中身が変わらなければ作り直さない（開いた状態と、ボタンのフォーカスを保つ）。
    */
-  renderAttribution(el: HTMLElement) {
-    const list = this.attributions();
+  renderAttribution(el: HTMLElement, list: string[]) {
     const box = el.querySelector<HTMLElement>(".search-attribution-list")!;
     const toggle = el.querySelector<HTMLButtonElement>(
       ".search-attribution-toggle"

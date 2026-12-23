@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // 地図の帰属表記の欄に足せない層 A（supports("attribution-extras") が偽。setExtraAttributions を持たない）の上での、
 // <maplat-ui> の検索・経路の提供元の結果の扱い: 帰属表記はパネルの下端と地図情報に出し、パネルを閉じたら
-// 提供元の結果を地図から消す（帰属表記なしで地図に残さない）。
+// 提供元の結果と経路の線を地図から消す（帰属表記なしで地図に残さない）。
 import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   defineMockMaplatApp,
@@ -115,5 +115,78 @@ describe("帰属表記の欄に足せない層 A", () => {
     );
     part(ui, "info").querySelector("button")!.click();
     expect(ui.shadowRoot!.querySelector(".attribution-location")).toBeNull();
+  });
+
+  it("経路の線も、パネルを閉じたら地図から消す（帰属表記なしで地図に残さない）。マーカーへの経路でも同じ", async () => {
+    const ui = document.createElement(MAPLAT_UI_TAG) as Ui;
+    ui.setting = structuredClone(SETTING);
+    ui.locationProviders = [
+      {
+        ...provider,
+        route: async () => ({
+          routes: [
+            {
+              minutes: 5,
+              legs: [
+                {
+                  mode: "walk",
+                  line: [
+                    [139.7, 35.7],
+                    [139.71, 35.71]
+                  ]
+                }
+              ]
+            }
+          ],
+          attributions: ["© Sample Route Data"]
+        })
+      }
+    ];
+    document.body.appendChild(ui);
+    await ui.ready;
+    const app = ui.app as any;
+    const added: string[] = [];
+    const removed: string[] = [];
+    const add = app.addLine.bind(app);
+    const remove = app.removeLine.bind(app);
+    app.addLine = (data: any) => {
+      const id = add(data);
+      added.push(id);
+      return id;
+    };
+    app.removeLine = (id: string) => {
+      removed.push(id);
+      return remove(id);
+    };
+
+    part(ui, "search").querySelector("button")!.click();
+    const input = part(ui, "search-input") as HTMLInputElement;
+    input.value = "castle";
+    (part(ui, "search-form") as HTMLFormElement).requestSubmit();
+    await settle();
+    // この地図のマーカーを目的地にする
+    (
+      ui.shadowRoot!.querySelector('[part~="search-result"]') as HTMLElement
+    ).click();
+    (
+      ui.shadowRoot!.querySelector('[part~="route-open"]') as HTMLElement
+    ).click();
+    await settle();
+    expect(added).toEqual(["maplat-ui-route-0"]);
+    expect(removed).toEqual([]);
+    // 帰属表記は、パネルの下端に出す（地図の欄には足せない）
+    expect(part(ui, "location-attribution").textContent).toContain(
+      "© Sample Route Data"
+    );
+    expect(getMockExtraAttributions(ui.app as HTMLElement)).toEqual({});
+
+    part(ui, "search-close").click();
+    expect(removed).toEqual(["maplat-ui-route-0"]);
+    // 開き直すと、経路の表示ではなく一覧（マーカーの当たりは残る）
+    part(ui, "search").querySelector("button")!.click();
+    expect(part(ui, "route").hidden).toBe(true);
+    expect(part(ui, "route-bar").hidden).toBe(true);
+    expect(rowNames(ui)).toEqual(["Sample Castle"]);
+    expect(part(ui, "location-attribution").hidden).toBe(true);
   });
 });

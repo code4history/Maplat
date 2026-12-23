@@ -107,7 +107,10 @@ With `enable-search` the viewer gets a search panel for the markers on the map
 (on the device only). Pass location providers — your own location API as a
 `MaplatLocationProvider`, or the bundled reference provider enabled by a
 publishable key — and the same field also searches places (addresses, shops,
-facilities), lists them by kind and marks them on the map:
+facilities), lists them by kind and marks them on the map. When a provider has
+`route`, you can also get directions to a result (walking, or bus / train),
+drawn as lines on the map, starting from your current location or the map
+center:
 
 ```javascript
 ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];
