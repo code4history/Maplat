@@ -1021,9 +1021,11 @@ describe("帰属表記", () => {
     ).toEqual(expected);
     const footer = part(ui, "location-attribution");
     expect(footer.hidden).toBe(false);
-    expect(Array.from(footer.children, c => c.textContent!.trim())).toEqual(
-      expected
-    );
+    expect(
+      Array.from(footer.querySelectorAll(".attribution-item"), c =>
+        c.textContent!.trim()
+      )
+    ).toEqual(expected);
     // 地図情報（見出しつき）
     part(ui, "info").querySelector("button")!.click();
     const cell = part(ui, "map-meta-attributions");
@@ -1049,6 +1051,115 @@ describe("帰属表記", () => {
         '[part~="map-meta-attributions"] .attribution-location'
       )
     ).toBeNull();
+  });
+
+  it("何十件の結果が同じ出どころを持っていても、帰属表記は出どころごとに 1 回だけ出す（書き方の揺れも 1 つにまとめる）", async () => {
+    const fake = fakeProvider("sample", { attributions: undefined });
+    const overture = "Overture Maps Foundation, overturemaps.org";
+    fake.reply = async () => ({
+      results: Array.from({ length: 40 }, (_, i) => ({
+        name: `Sample Shop ${i + 1}`,
+        group: "poi",
+        lnglat: [139.7 + i * 0.0001, 35.7] as [number, number],
+        // 出どころごとに分けた並び（attributions）を持つ結果と、1 本の文字列（attribution）だけの結果
+        ...(i % 2 === 0
+          ? {
+              attributions: [
+                overture,
+                "© OpenStreetMap contributors",
+                // 全角・空白・括弧の URL・著作権の記号の有無だけが違う書き方
+                "Ｏverture  Maps Foundation（overturemaps.org）",
+                "OpenStreetMap contributors"
+              ]
+            }
+          : { attribution: i % 4 === 1 ? overture : "© Sample Places" })
+      }))
+    });
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    await search(ui, "shop");
+    const expected = [
+      // 同じ出どころは、いちばん長い書き方を最初に現れた位置に残す
+      "Ｏverture  Maps Foundation（overturemaps.org）",
+      "© OpenStreetMap contributors",
+      "© Sample Places"
+    ];
+    expect(
+      getMockExtraAttributions(ui.app as HTMLElement)["maplat-ui-location"]
+    ).toEqual(expected);
+    const footer = part(ui, "location-attribution");
+    expect(
+      Array.from(footer.querySelectorAll(".attribution-item"), c =>
+        c.textContent!.trim()
+      )
+    ).toEqual(expected);
+    // 開いた行の帰属表記も、その結果の中で重ねない
+    rows(ui)[0].click();
+    expect(
+      Array.from(
+        part(ui, "search-result-detail").querySelectorAll(
+          ".search-detail-attribution .attribution-item"
+        ),
+        c => c.textContent!.trim()
+      )
+    ).toEqual(expected.slice(0, 2));
+  });
+
+  it("パネルの下端の帰属表記は 2 行で切り、切れているときだけ「すべて表示」を出す。押すと開き、もう一度押すと戻る", async () => {
+    const fake = fakeProvider();
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    await search(ui, "sample");
+    const footer = part(ui, "location-attribution");
+    const list = footer.querySelector<HTMLElement>(".search-attribution-list")!;
+    const toggle = part(ui, "location-attribution-toggle") as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-controls")).toBe(list.id);
+    // 切れていなければ出さない（jsdom は高さを持たない）
+    expect(toggle.hidden).toBe(true);
+    // 2 行を超えたことにする
+    Object.defineProperty(list, "scrollHeight", {
+      configurable: true,
+      get: () => 90
+    });
+    Object.defineProperty(list, "clientHeight", {
+      configurable: true,
+      get: () => 30
+    });
+    window.dispatchEvent(new Event("resize"));
+    expect(toggle.hidden).toBe(false);
+    expect(toggle.textContent).toBe("Show all");
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Attribution for search results: Show all"
+    );
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    toggle.click();
+    expect(footer.dataset.expanded).toBe("true");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("Show less");
+    // 開いている間は、高さによらず出したまま（戻せる）
+    Object.defineProperty(list, "scrollHeight", {
+      configurable: true,
+      get: () => 30
+    });
+    window.dispatchEvent(new Event("resize"));
+    expect(toggle.hidden).toBe(false);
+    // 行を開くなど、帰属表記が変わらない描き直しでは、開いたまま
+    rows(ui)[0].click();
+    expect(footer.dataset.expanded).toBe("true");
+    toggle.click();
+    expect(footer.dataset.expanded).toBeUndefined();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.hidden).toBe(true);
+    // 言語を替えると、文言も替わる
+    Object.defineProperty(list, "scrollHeight", {
+      configurable: true,
+      get: () => 90
+    });
+    ui.lang = "ja";
+    await settle();
+    expect(toggle.textContent).toBe("すべて表示");
   });
 
   it("マーカーだけの検索・結果が 0 件の提供元では、帰属表記を出さない", async () => {

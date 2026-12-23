@@ -11,6 +11,7 @@ import {
   collectAttributions,
   groupSearchResults,
   LOCATION_GROUP_IDS,
+  resultAttributions,
   type LocationLngLat,
   type LocationProviderError,
   type LocationSearchPart,
@@ -79,7 +80,7 @@ export const PLACE_SLOW_MS = 2000;
 export const PLACE_ERRORS_TEMPLATE = `<div class="search-errors" part="search-errors" hidden></div>`;
 
 /** パネルの骨組みのうち、下端の帰属表記。 */
-export const PLACE_ATTRIBUTION_TEMPLATE = `<div class="search-attribution" part="location-attribution" hidden></div>`;
+export const PLACE_ATTRIBUTION_TEMPLATE = `<div class="search-attribution" part="location-attribution" hidden><div class="search-attribution-list" id="search-attribution-list"></div><button type="button" class="search-attribution-toggle" part="location-attribution-toggle" aria-controls="search-attribution-list" aria-expanded="false" hidden></button></div>`;
 
 const PHONE = /^[0-9+\-() ]{3,}$/;
 
@@ -117,6 +118,8 @@ export class PlaceSearch {
   #waits = new Map<Run, HTMLElement>();
   /** 描いてある失敗の理由の並びの写し（同じなら作り直さない）。 */
   #errorsKey = "[]";
+  /** 描いてある帰属表記の並びの写し（同じなら作り直さない）。 */
+  #attributionKey = "[]";
   /** 起こしを頼んだセッション（セッションが替わったら頼み直す）。 */
   #warmed: LocationSession | null = null;
   #warmStates: ReadonlyMap<string, LocationWarmState> = new Map();
@@ -387,10 +390,17 @@ export class PlaceSearch {
       }
     }
     if (list.hasChildNodes()) detail.appendChild(list);
-    if (typeof result.attribution === "string" && result.attribution.trim()) {
+    // この結果の帰属表記（同じものは 1 つにまとめる）
+    const own = collectAttributions([resultAttributions(result)]);
+    if (own.length > 0) {
       const attribution = document.createElement("div");
       attribution.className = "search-detail-attribution";
-      setSanitizedHtml(attribution, sanitizeProviderHtml(result.attribution));
+      for (const text of own) {
+        const item = document.createElement("div");
+        item.className = "attribution-item";
+        setSanitizedHtml(item, sanitizeProviderHtml(text));
+        attribution.appendChild(item);
+      }
       detail.appendChild(attribution);
     }
   }
@@ -412,22 +422,74 @@ export class PlaceSearch {
       if (run.state !== "ok" || !run.response) continue;
       if (run.response.results.length === 0) continue;
       items.push(run.provider.attributions, run.response.attributions);
-      for (const result of run.response.results) items.push(result.attribution);
+      for (const result of run.response.results)
+        items.push(resultAttributions(result));
     }
     return collectAttributions(items);
   }
 
-  /** パネルの下端の帰属表記を描く。 */
+  /**
+   * パネルの下端の帰属表記を描く。1 つながりの文として並べ、2 行で切る（結果の一覧を押しつぶさない）。
+   * 切れているときだけ「すべて表示」を出し、押すと全部を出す（もう一度押すと 2 行に戻す）。
+   * 中身が変わらなければ作り直さない（開いた状態と、ボタンのフォーカスを保つ）。
+   */
   renderAttribution(el: HTMLElement) {
     const list = this.attributions();
-    el.replaceChildren();
-    el.hidden = list.length === 0;
-    for (const text of list) {
-      const item = document.createElement("div");
-      item.className = "attribution-item";
-      setSanitizedHtml(item, sanitizeProviderHtml(text));
-      el.appendChild(item);
+    const box = el.querySelector<HTMLElement>(".search-attribution-list")!;
+    const toggle = el.querySelector<HTMLButtonElement>(
+      ".search-attribution-toggle"
+    )!;
+    if (!toggle.dataset.wired) {
+      toggle.dataset.wired = "1";
+      toggle.addEventListener("click", () => {
+        if (el.dataset.expanded === "true") delete el.dataset.expanded;
+        else el.dataset.expanded = "true";
+        this.syncAttribution(el);
+      });
     }
+    const key = JSON.stringify(list);
+    if (key !== this.#attributionKey) {
+      this.#attributionKey = key;
+      delete el.dataset.expanded;
+      box.replaceChildren();
+      list.forEach((text, index) => {
+        if (index > 0) {
+          const sep = document.createElement("span");
+          sep.className = "attribution-sep";
+          sep.setAttribute("aria-hidden", "true");
+          sep.textContent = " | ";
+          box.appendChild(sep);
+        }
+        const item = document.createElement("span");
+        item.className = "attribution-item";
+        setSanitizedHtml(item, sanitizeProviderHtml(text));
+        box.appendChild(item);
+      });
+    }
+    el.hidden = list.length === 0;
+    this.syncAttribution(el);
+  }
+
+  /**
+   * 「すべて表示」の出し入れと文言を、今の見え方に合わせる（2 行で切れているときだけ出す。開いている間は
+   * 「折りたたむ」として出したままにする）。パネルを開いたとき・幅が変わったときにも呼ぶ。
+   */
+  syncAttribution(el: HTMLElement) {
+    const box = el.querySelector<HTMLElement>(".search-attribution-list")!;
+    const toggle = el.querySelector<HTMLButtonElement>(
+      ".search-attribution-toggle"
+    )!;
+    const expanded = el.dataset.expanded === "true";
+    const label = this.#host.t(
+      expanded ? "search.attr_less" : "search.attr_more"
+    );
+    toggle.textContent = label;
+    toggle.setAttribute(
+      "aria-label",
+      `${this.#host.t("html.attr_location")}: ${label}`
+    );
+    toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    toggle.hidden = !expanded && !(box.scrollHeight > box.clientHeight + 1);
   }
 
   #providerName(provider: MaplatLocationProvider): string {

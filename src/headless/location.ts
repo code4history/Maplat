@@ -42,6 +42,11 @@ export interface LocationSearchResult {
   lnglat: LocationLngLat;
   /** この結果の帰属表記（文字列。HTML として出すなら洗ってから）。 */
   attribution?: string;
+  /**
+   * この結果の帰属表記を、出どころごとに分けた並び（1 件が 1 つの出どころ）。あれば `attribution` の代わりに使う。
+   * 呼び手は中身を分けない（区切りの決まりは提供元ごとに違うので、分けるのは提供元の仕事）。
+   */
+  attributions?: readonly string[];
   /** いちばん確からしい 1 件。 */
   best?: boolean;
   /** 詳しい情報。 */
@@ -686,27 +691,124 @@ export function groupSearchResults(
   return out;
 }
 
+/** 結果 1 件の帰属表記の並び（`attributions` があればそれ、無ければ `attribution` の 1 件）。 */
+export function resultAttributions(
+  result:
+    | Pick<LocationSearchResult, "attribution" | "attributions">
+    | null
+    | undefined
+): string[] {
+  if (!result) return [];
+  const list = Array.isArray(result.attributions)
+    ? result.attributions.filter(
+        (a): a is string => typeof a === "string" && a.trim() !== ""
+      )
+    : [];
+  if (list.length > 0) return list;
+  return typeof result.attribution === "string" && result.attribution.trim()
+    ? [result.attribution]
+    : [];
+}
+
+const URL_TOKEN =
+  /^(?:https?:\/\/|www\.)\S+$|^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/;
+
+/** URL の書き方の揺れ（scheme・www・末尾の「/」・大文字と小文字）を除く。 */
+function normalizeUrl(url: string): string {
+  return url
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * 帰属表記の「同じもの」を見分ける材料。`words` は書き方の揺れを除いた文字の部分（タグ・全角と半角・
+ * 大文字と小文字・空白・括弧と読点・著作権の記号）、`urls` は URL（本文に書いたものと、リンクの `href`）。
+ * URL は `words` に混ぜない（出どころの名前が「ドメイン名だけ」のとき、別の出どころを同じにしないため）。
+ */
+function attributionParts(text: string): { words: string; urls: Set<string> } {
+  const urls = new Set<string>();
+  for (const m of text.matchAll(/\bhref\s*=\s*["']?([^"'\s>]+)/gi)) {
+    urls.add(normalizeUrl(m[1].normalize("NFKC")));
+  }
+  const words: string[] = [];
+  for (const raw of text
+    .replace(/<[^>]*>/g, " ")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\(c\)|©|\bcopyright\b/g, " ")
+    .replace(/[()[\]{}<>,、;]/g, " ")
+    .split(/\s+/)) {
+    const word = raw.replace(/[.:]+$/, "");
+    if (word === "") continue;
+    if (URL_TOKEN.test(word)) urls.add(normalizeUrl(word));
+    else words.push(word);
+  }
+  return { words: words.join(" "), urls };
+}
+
+function isSubset(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
 /**
  * 帰属表記を、重ねずに、現れた順に集める。文字列・文字列の配列・無い値（`null`・`undefined`）を
- * 混ぜて渡せる（提供元の `attributions`・応答の `attributions`・結果ごとの `attribution`）。
- * 前後の空白を除き、空のものは捨てる。
+ * 混ぜて渡せる（提供元の `attributions`・応答の `attributions`・結果ごとの `attribution`・`attributions`）。
+ * 前後の空白を除き、空のものは捨てる。配列の 1 件・文字列 1 つを、それぞれ 1 つの帰属表記として扱う
+ * （中身を区切りで分けない）。
+ *
+ * 書き方だけが違うもの（全角と半角・大文字と小文字・空白・括弧と読点・著作権の記号・URL の有無）は
+ * 同じものとして 1 つにまとめ、URL を多く含む書き方（同じ数ならいちばん長い書き方）を、最初に現れた位置に
+ * 残す。ただし、書いてある URL（リンク先を含む）が食い違うものは別の出どころとして両方残す
+ * （ライセンスの URL だけが違う 2 件、ドメイン名だけが違う 2 件を 1 つにしない）。URL だけの表記は、
+ * URL が同じときだけ同じものとする。
  */
 export function collectAttributions(
   items: Iterable<
     string | null | undefined | ReadonlyArray<string | null | undefined>
   >
 ): string[] {
-  const seen = new Set<string>();
+  interface Entry {
+    text: string;
+    urls: Set<string>;
+  }
+  const order: Entry[] = [];
+  const byWords = new Map<string, Entry[]>();
   const add = (value: unknown) => {
     if (typeof value !== "string") return;
     const text = value.trim();
-    if (text) seen.add(text);
+    if (!text) return;
+    const { words, urls } = attributionParts(text);
+    // 文字の部分が無い（URL だけ・記号だけ）ものは、URL が同じときだけ同じもの。記号だけは本文で見分ける
+    const key = words || (urls.size > 0 ? "" : `\u0000${text}`);
+    const group = byWords.get(key) ?? [];
+    const same = group.find(entry =>
+      words
+        ? isSubset(entry.urls, urls) || isSubset(urls, entry.urls)
+        : isSubset(entry.urls, urls) && isSubset(urls, entry.urls)
+    );
+    if (!same) {
+      const entry = { text, urls };
+      group.push(entry);
+      byWords.set(key, group);
+      order.push(entry);
+      return;
+    }
+    if (
+      urls.size > same.urls.size ||
+      (urls.size === same.urls.size && text.length > same.text.length)
+    ) {
+      same.text = text;
+      same.urls = urls;
+    }
   };
   for (const item of items ?? []) {
     if (Array.isArray(item)) item.forEach(add);
     else add(item);
   }
-  return [...seen];
+  return order.map(entry => entry.text);
 }
 
 /**

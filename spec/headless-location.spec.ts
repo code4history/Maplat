@@ -17,6 +17,7 @@ import {
   createLocationSession,
   groupSearchResults,
   collectAttributions,
+  resultAttributions,
   viewBounds,
   routeLegStroke,
   type LocationCallContext,
@@ -883,6 +884,122 @@ describe("collectAttributions", () => {
       ])
     ).toEqual(["© A", "© B", "© C", "© D"]);
     expect(collectAttributions([])).toEqual([]);
+  });
+
+  it("書き方だけが違うものは 1 つにまとめ、いちばん長い書き方を最初に現れた位置に残す", () => {
+    expect(
+      collectAttributions([
+        "OpenStreetMap contributors",
+        "Overture Maps Foundation, overturemaps.org",
+        // 著作権の記号・全角と半角・大文字と小文字・空白
+        "© OpenStreetMap  Contributors",
+        "(c) ＯｐｅｎＳｔｒｅｅｔＭａｐ contributors",
+        // URL: 括弧に入れる・読点で続ける・付けない・scheme と www の有無
+        "Overture Maps Foundation (https://www.overturemaps.org/)",
+        "Overture Maps Foundation（overturemaps.org）",
+        "Overture Maps Foundation",
+        // リンクにしたもの
+        '<a href="https://example.org/">Sample Data</a>',
+        "Sample Data"
+      ])
+    ).toEqual([
+      "(c) ＯｐｅｎＳｔｒｅｅｔＭａｐ contributors",
+      "Overture Maps Foundation (https://www.overturemaps.org/)",
+      '<a href="https://example.org/">Sample Data</a>'
+    ]);
+  });
+
+  it("URL だけの帰属表記は URL で見分ける。違う出どころは混ぜない", () => {
+    expect(
+      collectAttributions([
+        "https://example.org/",
+        "example.org",
+        "https://example.com/data",
+        "Sample Data 2024",
+        "Sample Data 2025"
+      ])
+    ).toEqual([
+      "https://example.org/",
+      "https://example.com/data",
+      "Sample Data 2024",
+      "Sample Data 2025"
+    ]);
+  });
+
+  it("書いてある URL・ドメイン名・リンク先が食い違うものは、別の出どころとして両方残す（ライセンス表記を落とさない）", () => {
+    // 文字の部分が同じでも、URL（ライセンスの所在）が違えば別の表記
+    const odbl = "Data: https://opendatacommons.org/licenses/odbl/";
+    const ccby = "Data: https://creativecommons.org/licenses/by/4.0/";
+    expect(collectAttributions([odbl, ccby])).toEqual([odbl, ccby]);
+    // 出どころの名前がドメイン名だけのもの
+    expect(collectAttributions(["Source: ign.fr", "Source: nasa.gov"])).toEqual(
+      ["Source: ign.fr", "Source: nasa.gov"]
+    );
+    expect(
+      collectAttributions([
+        "© OpenStreetMap.org contributors",
+        "© Example.com contributors"
+      ])
+    ).toEqual([
+      "© OpenStreetMap.org contributors",
+      "© Example.com contributors"
+    ]);
+    // リンクの文字が同じでリンク先が違う
+    const a = '<a href="https://a.example/x">License</a>';
+    const b = '<a href="https://b.example/y">License</a>';
+    expect(collectAttributions([a, b])).toEqual([a, b]);
+    // 片方に URL が無い・URL が包含の関係なら、同じ出どころ（URL を多く含む書き方を残す）
+    expect(
+      collectAttributions([
+        "Licensed under CC BY 4.0",
+        "Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+        "Licensed under CC BY 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+      ])
+    ).toEqual([
+      "Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "Licensed under CC BY 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+    ]);
+    // URL だけの表記は、URL が同じときだけ同じもの
+    expect(
+      collectAttributions([
+        "https://a.example/ https://b.example/",
+        "https://a.example/",
+        "a.example https://b.example"
+      ])
+    ).toEqual(["https://a.example/ https://b.example/", "https://a.example/"]);
+  });
+
+  it("配列の 1 件・文字列 1 つは、それぞれ 1 つの帰属表記として扱う（中身を区切りで分けない）", () => {
+    expect(
+      collectAttributions([
+        "Sample A / Sample B",
+        ["Sample A・Sample B | Sample C"],
+        "Sample A"
+      ])
+    ).toEqual([
+      "Sample A / Sample B",
+      "Sample A・Sample B | Sample C",
+      "Sample A"
+    ]);
+  });
+});
+
+describe("resultAttributions", () => {
+  it("attributions があればそれを、無ければ attribution の 1 件を返す", () => {
+    expect(
+      resultAttributions({ attribution: "A / B", attributions: ["A", "B"] })
+    ).toEqual(["A", "B"]);
+    expect(resultAttributions({ attribution: "A / B" })).toEqual(["A / B"]);
+    expect(resultAttributions({ attribution: "A", attributions: [] })).toEqual([
+      "A"
+    ]);
+    expect(
+      resultAttributions({
+        attributions: ["", "  ", 1 as unknown as string, "B"]
+      })
+    ).toEqual(["B"]);
+    expect(resultAttributions({})).toEqual([]);
+    expect(resultAttributions(null)).toEqual([]);
   });
 });
 

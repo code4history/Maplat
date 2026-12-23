@@ -349,8 +349,10 @@ ui.inoApiKey = '<公開用の鍵>';
   届きます。`namespaceID` の接頭辞で見分けてください）
 - **閉じる・消す**: パネルを閉じても、結果と印は残ります。検索のボタンに、出ている結果の
   件数の印（`search-count`）が付きます。「検索結果を消す」で、一覧・印・帰属表記を消します
-- **帰属表記**: 提供元の `attributions`・応答の `attributions`・出している結果の `attribution` を
-  重ねずに集め、(1) パネルの下端（`location-attribution`）、(2) 地図の右下の帰属表記の欄
+- **帰属表記**: 提供元の `attributions`・応答の `attributions`・出している結果の `attribution`・
+  `attributions` を合わせ、同じ出どころは 1 つにまとめて（書き方だけが違うものも同じとして）、
+  (1) パネルの下端（`location-attribution`。2 行で切り、切れているときだけ「すべて表示」
+  〔`location-attribution-toggle`〕を出します。押すと全部を出し、もう一度押すと 2 行に戻ります）、(2) 地図の右下の帰属表記の欄
   （層 A の `setExtraAttributions`。持ち主の名前は `maplat-ui-location`）、(3) 地図情報の画面の
   帰属表記の行（見出し「検索結果の帰属表記」）に出します。地図の帰属表記の欄に足せない層 A
   （`supports("attribution-extras")` が偽）では、(1) と (3) にだけ出し、**パネルを閉じたら

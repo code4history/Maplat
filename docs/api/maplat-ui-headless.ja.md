@@ -224,7 +224,11 @@ for (const part of parts) {
 - **`interface LocationSearchQuery`** — `text`（前後の空白を除いた入力）・`near?`（地図の中心）・
   `view?`（表示範囲 `[西, 南, 東, 北]`）。
 - **`interface LocationSearchResult`** — `name`・`group`・`lnglat` と、任意の `id`・`detail`（住所など）・
-  `attribution`・`best`（いちばん確からしい 1 件）・`extra`（`openingHours`・`phone`・`website` ほか）。
+  `attribution`・`attributions`・`best`（いちばん確からしい 1 件）・`extra`（`openingHours`・`phone`・
+  `website` ほか）。`attributions` は、この結果の帰属表記を出どころごとに分けた並び（1 件が 1 つの
+  出どころ）で、あれば `attribution`（1 本の文字列）の代わりに使われます。複数の出どころを 1 本の
+  文字列につないで返す API をつなぐときは、提供元の中で分けて `attributions` に入れてください
+  （呼び手は中身を区切りで分けません。区切りの決まりは API ごとに違うためです）。
   `group` の `"address"`・`"landmark"`・`"poi"` は既知の呼び名です。ほかの値を使うときは、応答の
   `groups` で名前を付けます。種類を持たない提供元は `"other"` を使います。
 - **`interface LocationSearchResponse`** — `results` と、任意の `groups`（既知でない種類の名前と並び。
@@ -350,7 +354,7 @@ for (const part of parts) {
   |---|---|---|
   | （全部） | ヘッダ `X-Ino-Key: <apiKey>`（`INO_KEY_HEADER`） | 鍵は URL に載せない |
   | `warm` | `POST /api/warm` | `"ready"` か `"warming"` |
-  | `search` | `GET /api/search?q=&near=緯度,経度&view=西,南,東,北` | `results[]` の `name`・`group`・`detail`・`attribution`・`extra`・`best` はそのまま。`lat`・`lon` → `lnglat: [lon, lat]`。`extra.opening_hours` → `openingHours` |
+  | `search` | `GET /api/search?q=&near=緯度,経度&view=西,南,東,北` | `results[]` の `name`・`group`・`detail`・`extra`・`best` はそのまま。帰属表記は、`attributions`（出どころごとの並び）があればそのまま、無ければ `attribution`（つないだ 1 本の文字列）を出どころごとに分けて `attributions` に。`lat`・`lon` → `lnglat: [lon, lat]`。`extra.opening_hours` → `openingHours` |
   | `route`（`walk`） | `GET /api/walk?from=緯度,経度&to=緯度,経度` | 1 件の経路。`minutes`・`km`・`steps[].text` はそのまま、`line` を `mode: "walk"` の区間 1 つに |
   | `route`（`transit`） | `GET /api/transit?from=緯度,経度&to=緯度,経度&time=ISO8601` | 乗り換えの案 `itineraries[]` と、乗り物を使わない直行の案 `direct[]` を、この順に `routes[]` へ。`legs[]` の `mode` を `walk`・`bus`・`rail`・`other` に寄せ、`route` → `label`。`from`・`to`・`line`・`minutes`（候補の `minutes`・`km`・`start`・`end` も）はそのまま |
   | `reverse` | `GET /api/reverse?lat=緯度&lon=経度` | `pref`・`city`・`chome` をつないで `label`、元の値を `parts` に |
@@ -364,7 +368,9 @@ for (const part of parts) {
     `itineraries[].legs[].line`・`direct[].legs[].line`）は **`[[経度, 緯度], …]`**（GeoJSON と同じ順）で、
     検索の結果の点は名前の付いた欄（`lat`・`lon`）です。提供元の型（`LocationLngLat`）はどれも
     `[経度, 緯度]` なので、参照実装は送る点だけを並べ替え、線は並べ替えずに写します。
-  - 帰属表記: 検索は結果ごとの `attribution` を返します。経路の応答には
+  - 帰属表記: 検索は結果ごとの `attributions`（出どころごとの並び）を返します。`attributions` の無い
+    応答では、`attribution`（「 / 」「|」「・」でつないだ 1 本の文字列）を区切りで分けます（括弧の中・
+    URL の中では分けません。出どころが 1 つなら `attribution` のまま）。経路の応答には
     `© OpenStreetMap contributors` を付けます。
   - 失敗（本文は `{ error, reason }`）: 401 → `unauthorized`、403 → `forbidden`、429 → `rate-limited`
     （`reason` の `daily_limit`・`monthly_limit` を `"daily-limit"`・`"monthly-limit"` に、`Retry-After` が
@@ -393,7 +399,14 @@ const parts = await session.search({ text: '見本駅' });
   （既知の種類には付きません。UI が自分の訳を使います）。
 - **`collectAttributions(items): string[]`** — 帰属表記を、重ねずに、現れた順に集めます。
   文字列・文字列の配列・`null`・`undefined` を混ぜて渡せます（提供元の `attributions`・応答の
-  `attributions`・結果ごとの `attribution`）。
+  `attributions`・結果ごとの `attribution`・`attributions`）。配列の 1 件・文字列 1 つを、それぞれ
+  1 つの帰属表記として扱います（中身を区切りで分けません）。書き方だけが違うもの（全角と半角・
+  大文字と小文字・空白・括弧と読点・著作権の記号・URL の有無）は同じものとして 1 つにまとめ、
+  URL を多く含む書き方（同じ数ならいちばん長い書き方）を、最初に現れた位置に残します。
+  書いてある URL（リンク先を含む）が食い違うもの（ライセンスの URL だけが違う 2 件、ドメイン名だけが
+  違う 2 件など）は別の出どころとして両方残します。
+- **`resultAttributions(result): string[]`** — 結果 1 件の帰属表記の並び（`attributions` があれば
+  それ、無ければ `attribution` の 1 件）。
 - **`viewBounds(corners: LngLat[] | null): [number, number, number, number] | undefined`** —
   画面の 4 隅（`<maplat-app>` の `getViewExtent()` の戻り値）から、表示範囲 `[西, 南, 東, 北]` を
   作ります。隅が無い・数にならないときは `undefined`。

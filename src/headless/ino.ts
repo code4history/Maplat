@@ -122,6 +122,64 @@ function toLine(value: unknown): LocationLngLat[] {
   return line;
 }
 
+/**
+ * つないだ 1 本の帰属表記を、出どころごとに分ける。区切りは「 / 」「|」「・」（この口の応答の決まり）。
+ * 括弧の中・タグの中・要素の中（`<a>…</a>`）と、空白に挟まれていない「/」（URL の中）では分けない。
+ */
+export function splitAttribution(value: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let paren = 0;
+  let element = 0;
+  let i = 0;
+  const push = () => {
+    const part = current.trim();
+    if (part) parts.push(part);
+    current = "";
+  };
+  while (i < value.length) {
+    const ch = value[i];
+    if (ch === "<") {
+      const end = value.indexOf(">", i);
+      if (end > i) {
+        const tag = value.slice(i, end + 1);
+        if (/^<\//.test(tag)) element = Math.max(0, element - 1);
+        else if (
+          /^<[a-zA-Z]/.test(tag) &&
+          !/\/>$/.test(tag) &&
+          !/^<br\b/i.test(tag)
+        )
+          element++;
+        current += tag;
+        i = end + 1;
+        continue;
+      }
+    }
+    if (ch === "(" || ch === "（") paren++;
+    else if (ch === ")" || ch === "）") paren = Math.max(0, paren - 1);
+    if (paren === 0 && element === 0) {
+      if (ch === "|" || ch === "・" || ch === "｜") {
+        push();
+        i++;
+        continue;
+      }
+      if (
+        (ch === "/" || ch === "／") &&
+        /\s/.test(value[i - 1] ?? "") &&
+        /\s/.test(value[i + 1] ?? "")
+      ) {
+        push();
+        i++;
+        continue;
+      }
+    }
+    current += ch;
+    i++;
+  }
+  push();
+  return parts;
+}
+
 function toSearchResult(value: unknown): LocationSearchResult | null {
   if (!isObject(value)) return null;
   const name = text(value.name);
@@ -137,8 +195,20 @@ function toSearchResult(value: unknown): LocationSearchResult | null {
   if (id !== undefined) result.id = id;
   const detail = text(value.detail);
   if (detail !== undefined) result.detail = detail;
+  // 帰属表記は、出どころごとに分けた並び（attributions）があればそれを使う。無い応答（つないだ 1 本の
+  // 文字列だけの形）では、文字列を区切りで分ける
+  const listed = Array.isArray(value.attributions)
+    ? value.attributions.filter(
+        (a): a is string => typeof a === "string" && a.trim() !== ""
+      )
+    : [];
   const attribution = text(value.attribution);
-  if (attribution !== undefined) result.attribution = attribution;
+  if (listed.length > 0) result.attributions = listed;
+  else if (attribution !== undefined) {
+    const parts = splitAttribution(attribution);
+    if (parts.length > 1) result.attributions = parts;
+    else result.attribution = parts[0] ?? attribution;
+  }
   if (value.best === true) result.best = true;
   if (isObject(value.extra)) {
     const { opening_hours: openingHours, ...rest } = value.extra;
@@ -196,7 +266,9 @@ function toItinerary(value: unknown): LocationRoute | null {
 
 function attributionsOf(body: Json, fallback: string[]): string[] {
   const own = Array.isArray(body.attributions)
-    ? body.attributions.filter((a): a is string => typeof a === "string" && !!a)
+    ? body.attributions.filter(
+        (a): a is string => typeof a === "string" && a.trim() !== ""
+      )
     : [];
   return own.length ? own : fallback;
 }
