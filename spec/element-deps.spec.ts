@@ -189,6 +189,7 @@ describe("<maplat-ui> は <maplat-app> の公開面と @maplat/core/common だ�
       "src/element/pwa.ts",
       "src/element/search-icons.ts",
       "src/element/search-places.ts",
+      "src/element/search-route.ts",
       "src/element/search.ts",
       "src/element/share.ts",
       "src/element/slider.ts",

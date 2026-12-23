@@ -418,7 +418,7 @@ ui.inoApiKey = '<publishable key>';
   it shows everything, and pressing it again goes back to two lines), (2) in the attribution box at the bottom right of
   the map (layer A's `setExtraAttributions`, owner `maplat-ui-location`) and
   (3) in the attribution row of the map information screen (heading
-  "Attribution for search results"). On a layer A that cannot add to the map's
+  "Attribution for search and directions"). On a layer A that cannot add to the map's
   attribution box (`supports("attribution-extras")` is false) they are shown
   in (1) and (3) only, and **provider results are removed from the map when the
   panel is closed** (so that they never stay on the map without attribution).
@@ -467,7 +467,92 @@ ui.inoApiKey = '<publishable key>';
   bundle; no dynamic import and no remote image is used (marks are `data:`
   URLs).
 
-Routes (directions to a place) are not on screen yet.
+### Routes (directions to a place)
+
+When a provider has `route`, you can get directions to a search result.
+
+- **Entry**: "Get directions to here" (`route-open`) appears at the top of an
+  opened row (provider results, and markers whose longitude/latitude is known).
+  It is not shown without a provider that has `route`. When the route provider
+  is stopped by a key or site failure, the button is shown disabled with the
+  reason right below it.
+- **Route view**: pressing it replaces the list in the panel with the route
+  view (`route`), with "Back to results" (`route-back`) and the destination
+  name (`route-title`) at the top. Going back keeps the line, and "Show route"
+  (`route-show`) in the row above the list (`route-bar`) returns to the route
+  view without asking again.
+- **Provider used**: the provider that returned the destination if it has
+  `route`; otherwise (also when a marker is the destination) the first provider
+  that has `route`.
+- **Origin** (`route-origin`): "Current location" and "Map center".
+  - The current location can be chosen **only while positioning was started
+    with the GPS button and a position is known**. Until then it is shown
+    disabled, with "To use your current location, start GPS with the GPS
+    button" right below. The route controls never start positioning (the
+    location permission prompt never comes from them). Once a position is
+    known, the origin is not switched automatically.
+  - The default is the current location when known, otherwise the map center.
+    Opening a row moves the map to the destination, so the first "Map center"
+    is **the center at the time the search was submitted**. Choosing "Map
+    center" again later uses the center at that moment.
+  - After the map is moved, "Recalculate from the current map center"
+    (`route-recenter`) appears (nothing is recalculated on its own).
+- **Mode** (`route-mode`): "Walk" (default) and "Bus / train". Only the modes
+  in the provider's `routeModes` are shown, and no switch appears when there is
+  just one. Every change asks again (the previous call is cancelled).
+- **Result**:
+  - Summary (`route-summary`): "Walk 12 min · 0.9 km", "Bus / train 34 min ·
+    10:05 → 10:39" (missing values are left out).
+  - With several candidates (transit plans and direct plans without a vehicle),
+    choose from the list (`route-options` / `route-option`, up to 6). The first
+    one is selected, and only the selected one is drawn on the map.
+  - Legs (`route-legs`): colour swatch, mode, line name, boarding and alighting
+    points, minutes.
+  - Step-by-step text (`steps`), when present, sits in a closed `details`
+    "Show steps" (`route-steps`).
+  - With no route: "No route found" (the mode switch stays).
+- **Lines on the map**: each leg of the selected route is added with layer A's
+  `addLine` (ids `maplat-ui-route-<n>`, style from `routeLegStroke` in
+  `@maplat/ui/headless`). Coordinates are passed as `[longitude, latitude]`;
+  layer A converts them to the current map and redraws them after a map
+  change. Only the element's own lines are removed (`removeLine`; lines your
+  page added are left alone).
+
+  | Leg | Colour | Line |
+  |---|---|---|
+  | Walk | `#1a5fd0` | dotted |
+  | Bus | `#d96b00` | solid |
+  | Train | `#1c8f4a` | solid |
+  | Other | `#7a4fc9` | solid |
+
+  A leg `color` (`#rrggbb`) from the provider is used as is (walking stays
+  dotted whatever the colour).
+- **Routes that leave a historical map**: the line is drawn where the front
+  map's transformation, extended beyond the map, puts it (drawing does not
+  fail). Inside the map it fits; the farther outside, the more it drifts from
+  the roads of the base map behind (marks of results outside the map stand on
+  the base map, so the end of the line and the mark can be apart). When the
+  origin or the destination is outside the current map, the route view says so
+  (`route-outside-note`). With a base map in front, the line follows the roads.
+- **Clearing**: "Clear route" (`route-clear`) removes the line and returns to
+  the list. "Clear search results" removes the line too. A new search keeps the
+  route (when the destination leaves the list, its mark stays). Closing the
+  panel keeps the line, shown by the colour of the search button. On a layer A
+  that cannot add to the map's attribution box, **closing the panel removes the
+  line as well**.
+- **Attribution**: while a route is shown, the provider's `attributions` and
+  the route response's `attributions` are added in the same three places as the
+  search results' attributions.
+- **Waiting and failures**: after more than 2 seconds, "Finding the route is
+  taking longer than usual" (the preparing text for providers with `warm`).
+  A failure shows its reason inside the route view (`route-error`,
+  `role="alert"`) with "Try again" (`route-retry`; key and site failures show
+  the reason only). The map and the search keep working.
+- **What is sent out**: the longitude/latitude of the origin (current location
+  or map center) and of the destination, and the mode. **Even when a marker is
+  the destination, only its coordinates go to the provider** (not its name,
+  address or description). With the current location as the origin, that
+  position goes to the provider: mention it in your page's privacy notice.
 
 ### POI media and templates
 
@@ -685,7 +770,7 @@ legacy class names, the list of parts and the CSS variables are in the
 [migration guide](migration-ui-shadow-dom.md) (it lists the main
 parts only); the source of truth for the part names is
 `src/element/maplat-ui.ts`, `src/element/slider.ts`, `src/element/search.ts`
-and `src/element/search-places.ts` (`search-*`, `location-attribution`), `src/element/share.ts`
+`src/element/search-places.ts` and `src/element/search-route.ts` (`search-*`, `location-attribution`, `route-*`), `src/element/share.ts`
 (`qr-code`) and `src/element/poi-html.ts` (`poi-html`, `poi-iframe`).
 The three variables are `--maplat-poi-media-theme-color` /
 `--maplat-poi-media-navigation-color` (the colours of the POI media swiper,

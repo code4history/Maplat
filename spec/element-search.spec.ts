@@ -768,10 +768,12 @@ describe("外へ送らない（マーカーの検索は端末の中だけ）", (
       source.matchAll(/from\s*["']([^"']+)["']/g),
       m => m[1]
     );
-    // 検索・経路の提供元を呼ぶ所は search-places.ts に分けてある（そこも、headless のセッションを通してだけ呼ぶ）
+    // 検索・経路の提供元を呼ぶ所は search-places.ts（検索）と search-route.ts（経路）に分けてある
+    // （そこも、headless のセッションを通してだけ呼ぶ）
     expect(imports.sort()).toEqual([
       "../headless/poi-search",
       "./search-places",
+      "./search-route",
       "@maplat/core/common"
     ]);
     expect(source).toMatch(

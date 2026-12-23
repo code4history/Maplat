@@ -102,7 +102,8 @@ import '@maplat/ui/element';
 `enable-search` を付けると、地図に載っているマーカーを探す検索のパネルが出ます（端末の中だけで
 探します）。検索・経路の提供元（自分の位置情報 API を `MaplatLocationProvider` の形で渡すか、
 公開用の鍵で同梱の参照実装を有効にする）を渡すと、同じ欄で場所（住所・店舗・施設）も探し、
-種類ごとに並べて地図に印を出します。
+種類ごとに並べて地図に印を出します。提供元が経路（`route`）を持てば、選んだ結果への経路
+（徒歩、バス・電車）を調べて、地図に線で描きます。出発地は現在地か地図の中心です。
 
 ```javascript
 ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];

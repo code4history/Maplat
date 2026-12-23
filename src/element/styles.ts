@@ -615,6 +615,112 @@ export const MAPLAT_UI_CSS = `
   .search-attribution-toggle:hover { background-color: #e2e6ea; }
 }
 .search-attribution-toggle:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+/* 検索の一覧の側（状態の行・知らせ・失敗の理由・一覧）。経路の表示と入れ替わる。配置には関わらない */
+.search-list { display: contents; }
+.search-list[hidden] { display: none; }
+/* 一覧を出している間に経路が残っているときの、経路の表示へ戻る入口 */
+.search-route-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; flex: none; margin: 0; padding: 6px 8px; border-top: 1px solid #c9d8f0; background: #eef4fd; }
+.search-route-bar[hidden] { display: none; }
+.search-route-bar-text { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+/* 開いた行の「ここへの経路を調べる」 */
+.search-route-open { display: block; margin-bottom: 8px; }
+.search-route-blocked { margin: -4px 0 8px; color: #7a1010; font-size: 12px; }
+.search-route-open,
+.search-route-show,
+.route-back,
+.route-recenter,
+.route-retry,
+.route-clear,
+.route-radio {
+  flex: none;
+  margin: 0;
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid #a3a3a3;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  color: #212529;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.search-route-open { min-height: 36px; padding: 6px 10px; }
+.search-route-open:disabled,
+.route-radio:disabled { color: #767676; background-color: #eee; cursor: default; }
+@media (hover: hover) {
+  .search-route-open:not(:disabled):hover,
+  .search-route-show:hover,
+  .route-back:hover,
+  .route-recenter:hover,
+  .route-retry:hover,
+  .route-clear:hover,
+  .route-radio:not(:disabled):not([aria-checked="true"]):hover { background-color: #e2e6ea; }
+}
+.search-route-open:focus-visible,
+.search-route-show:focus-visible,
+.route-back:focus-visible,
+.route-recenter:focus-visible,
+.route-retry:focus-visible,
+.route-clear:focus-visible,
+.route-radio:focus-visible,
+.route-option:focus-visible,
+.route-steps summary:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+/* 経路の表示（検索の一覧と入れ替わる。中は縦に送れる） */
+.search-route { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 8px; border-top: 1px solid #ddd; }
+.search-route[hidden] { display: none; }
+.search-route > * { margin-top: 8px; margin-bottom: 0; }
+.route-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.route-title { flex: 1 1 8em; min-width: 0; margin: 0; font-size: 14px; font-weight: bold; overflow-wrap: anywhere; }
+.route-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.route-choice[hidden] { display: none; }
+.route-choice-label { flex: none; min-width: 3.5em; color: #555; }
+.route-radios { display: flex; flex-wrap: wrap; }
+.route-radio { border-radius: 0; margin-left: -1px; }
+.route-radio:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.route-radio:last-child { border-radius: 0 4px 4px 0; }
+/* 今の値は、色と太字と印（✓）で示す（色だけに頼らない） */
+.route-radio[aria-checked="true"] { position: relative; z-index: 1; border-color: rgba(120, 5, 8, .9); background-color: rgba(120, 5, 8, .9); color: #fff; font-weight: bold; }
+.route-radio[aria-checked="true"]::before { content: "\\2713\\00a0"; }
+.route-origin-note { color: #555; font-size: 12px; }
+.route-origin-note[hidden],
+.route-recenter[hidden],
+.route-summary[hidden],
+.route-error[hidden],
+.route-options[hidden],
+.route-legs[hidden],
+.route-steps[hidden],
+.route-outside-note[hidden] { display: none; }
+.route-status:empty { display: none; }
+.route-status { color: #333; }
+.route-error { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; border: 1px solid #f0c8c8; border-radius: 4px; background: #fdf0f0; color: #7a1010; }
+.route-error-text { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.route-error-text:empty { display: none; }
+.route-retry[hidden] { display: none; }
+.route-summary { font-size: 15px; font-weight: bold; overflow-wrap: anywhere; }
+.route-options { display: flex; flex-direction: column; gap: 4px; }
+.route-option { display: block; width: 100%; margin: 0; padding: 6px 8px 6px 28px; border: 1px solid #a3a3a3; border-radius: 4px; background-color: #fff; color: #212529; font: inherit; text-align: left; cursor: pointer; position: relative; touch-action: manipulation; }
+.route-option[aria-checked="true"] { border-color: rgba(120, 5, 8, .9); box-shadow: inset 0 0 0 1px rgba(120, 5, 8, .9); background-color: #fdf3f3; }
+.route-option[aria-checked="true"]::before { content: "\\2713"; position: absolute; left: 9px; top: 6px; color: rgb(120, 5, 8); font-weight: bold; }
+@media (hover: hover) {
+  .route-option:not([aria-checked="true"]):hover { background-color: #f1f3f5; }
+}
+.route-option-summary { display: block; font-weight: bold; overflow-wrap: anywhere; }
+.route-option-legs { display: block; color: #555; font-size: 12px; overflow-wrap: anywhere; }
+.route-legs { list-style: none; padding: 0; }
+.route-leg { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid #eee; }
+.route-leg:first-child { border-top: 0; }
+/* 色の印は、地図の線と同じ色・同じ線（徒歩は点線） */
+.route-leg-swatch { flex: none; width: 22px; height: 0; border-top: 5px solid var(--_leg-color, #7a4fc9); border-radius: 3px; }
+.route-leg[data-mode="walk"] .route-leg-swatch { border-top-style: dotted; border-radius: 0; }
+.route-leg-text { flex: 1; min-width: 0; }
+.route-leg-name { display: block; overflow-wrap: anywhere; }
+.route-leg-ends { display: block; color: #555; font-size: 12px; overflow-wrap: anywhere; }
+.route-leg-minutes { flex: none; color: #333; white-space: nowrap; }
+.route-steps summary { cursor: pointer; padding: 4px 0; }
+.route-steps ol { margin: 4px 0 0; padding-left: 1.6em; }
+.route-steps li { margin: 2px 0; overflow-wrap: anywhere; }
+.route-outside-note { color: #555; font-size: 12px; }
+.route-foot { display: flex; justify-content: flex-end; }
 .search-results { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid #ddd; }
 .search-results:empty { display: none; }
 .search-results ul { list-style: none; margin: 0; padding: 0; }
