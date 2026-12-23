@@ -133,6 +133,7 @@ it passes on to the child.
 | `enable-border` | `enableBorder` | boolean | `false` | no | Shows / hides the border button (only when the child `supports("envelopes")`); turning it off also clears the drawn borders (`setShowBorder(false)`) |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | no | Shows / hides the hide-marker button |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | no | Shows / hides the marker-list button (shown only while the map has POIs); turning it off closes the list |
+| `enable-search` | `enableSearch` | boolean | unset (not shown) | no | Shows / hides the search button and panel ([Marker search](#marker-search)); turning it off closes the panel and clears the search results |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | no | From the next POI balloon opened: an `html` / `url` body gets no inner scroll |
 | `presentation-mode` | `presentationMode` | boolean | `false` | no | `true` suppresses the toast shown on `outOfMap` and by the GPS button with `always-gps-on` (a `gps_out` result still shows its toast, and GPS errors still open the dialog) |
 | `compass-action` | `compassAction` | `"auto"` \| `"north"` \| `"rotation"` | `"auto"` | no | What the compass button does: `north` = `resetDirection()` (north up), `rotation` = `resetRotation()` (screen rotation 0), `auto` = `north` when the child's `north-up` is `true`, otherwise `rotation`. Another value warns once and counts as `auto` |
@@ -252,8 +253,9 @@ parentheses); the main parts are in the
 | Border (`border`) | after `ready`, with `enable-border` and `supports("envelopes")` | `setShowBorder()`; draws the extent of the maps with `setEnvelopes()` (25 colours in `listMaps()` order). Only the extent of the map at the front (centre) of the overlay-map slider is filled, whether a base map or a historical map is shown: switching maps brings the current map to the front, and moving the slider moves the fill to the map at the front |
 | Hide marker (`hide-marker`) | after `ready`, with `enable-hide-marker` | `setHideMarker()` |
 | Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
+| Search (`search`) + panel (`search-panel`) | after `ready`, with `enable-search` | Searches the markers on the map by name, address and description (on the device only; see [Marker search](#marker-search)). The button sits below Home in the top-left column. The panel is not a modal dialog, so the map and the list can be compared |
 | Share (`share`) + dialog (`share-modal`) | after `ready`, with `enable-share` | See [Sharing](#sharing) |
-| Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker and marker-list appear with the matching `enable-*` |
+| Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker, marker-list and search appear with the matching `enable-*` |
 | POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). The `url` iframe (`poi-iframe`, also in the marker list content) has `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` and `referrerpolicy="strict-origin-when-cross-origin"`, so the embedded page cannot move the app page itself to another page. Inside the frame, `alert` / `confirm` / `prompt` / `print` dialogs, `<a download>` downloads, pointer lock, presentation, screen orientation lock, `requestStorageAccess` and PDF display are blocked. In Chromium-based browsers a PDF put directly in `url` is not shown in the frame; open a PDF in a new tab with `directgo` (`blank`). For a same-origin (relative URL) page, the sandbox is not a boundary. The `Referer` sent to a cross-origin embedded page is the origin only (the full URL to the same origin, nothing from https to http). Selects the marker on the map |
 | POI menu (`poi-menu`, `poi-menu-item`) | on `clickMarkers` with several POIs | Choose one of the overlapping POIs |
 | GPS error dialog (`gps-modal`) | on GPS errors (denied, unavailable, timed out) | Title and message |
@@ -265,7 +267,65 @@ parentheses); the main parts are in the
 The controls, the transparency slider, the title and the map sliders are the
 targets of the auto-hide: they hide while the map is dragged (always) and, with
 `tap-ui-vanish`, on a tap on the map; they come back `tap-duration` after the
-map stops.
+map stops. The search button follows the same rule, but the search panel is
+never hidden (so that it does not disappear while you type or read the results).
+
+### Marker search
+
+With `enable-search`, a search button (`search`) appears in the top-left
+column. Pressing it opens the search panel (`search-panel`) and focuses the
+field (`search-input`).
+
+```html
+<maplat-ui app-id="sample" enable-search></maplat-ui>
+```
+
+- **What is searched**: the name, address and description (in the current
+  language) of the markers on the map (every layer of `listPoiLayers()`,
+  hidden layers included). The input is split at whitespace, and a marker
+  matches when every term is found in its name, address or description
+  (full-width / half-width and upper / lower case are not distinguished). Name
+  matches come first, then address, then description. The rule is that of
+  `searchPois` in `@maplat/ui/headless` (one implementation). At most 50
+  matches are returned; when that limit is reached the status line says
+  "50 or more".
+- **How a search is sent**: with Enter or the Search button (`search-submit`).
+  Nothing is searched while you type. The Enter that confirms an IME
+  composition does not search. Submitting an empty field shows a prompt.
+- **What leaves the device**: nothing. The search runs on the device only;
+  neither the term nor any marker data is sent anywhere. Nothing is written to
+  the state URL (`om:` and so on) or to `restore-session` either. Result rows
+  carry no marker image (fetching one would tell the image host which markers
+  matched).
+- **Results**: the status line (`search-status`, `role="status"`) shows the
+  count, and the list (`search-results`) follows. Beyond 10 rows per group,
+  "Show more" (`search-more`) reveals the rest. With no match, the message
+  quotes the term.
+- **Opening a row**: pressing a row (`search-result`) opens its content
+  (`search-result-detail`) right below and selects the marker
+  (`selectMarker`; the map moves to it). Pressing it again closes the row and
+  clears the selection. "Open marker details" (`search-open-marker`) opens the
+  POI popup, like `openMarker()`. A marker on a hidden layer does not appear on
+  the map when selected, so its row is labelled "Hidden layer".
+- **Closing and clearing**: closing the panel with the close button
+  (`search-close`), Esc or the search button keeps the results (the search
+  button gets `data-has-results` and a darker colour). "Clear search results"
+  (`search-clear`) sits at the right of the status line.
+- **While markers are hidden**: while markers are hidden
+  (`setHideMarker(true)`), the panel says why the results are not visible on
+  the map and offers "Show markers" (`search-show-markers`).
+- **After a map or language switch**: the same term is searched again on the
+  current map in the current language.
+- **Narrow screens**: below 600px the panel becomes a bottom sheet (as tall as
+  its content, up to 45% of the frame). While it is open, the parts it would
+  overlap (the map sliders, the transparency slider and the bottom-left and
+  bottom-right columns) are hidden. When an on-screen keyboard narrows the
+  visible area, the sheet moves up above it (`visualViewport`). The sheet's
+  entrance motion stops under `prefers-reduced-motion: reduce`.
+- On wide screens the map title is hidden while the panel overlaps it.
+
+The search adds no layer and no marker to the map (`poi_number` and the marker
+list are unchanged).
 
 ### POI media and templates
 
@@ -482,7 +542,8 @@ them with `maplat-ui::part(name)` and the CSS variables. The mapping from the
 legacy class names, the list of parts and the CSS variables are in the
 [migration guide](migration-ui-shadow-dom.md) (it lists the main
 parts only); the source of truth for the part names is
-`src/element/maplat-ui.ts`, `src/element/slider.ts`, `src/element/share.ts`
+`src/element/maplat-ui.ts`, `src/element/slider.ts`, `src/element/search.ts`
+(`search-*`), `src/element/share.ts`
 (`qr-code`) and `src/element/poi-html.ts` (`poi-html`, `poi-iframe`).
 The three variables are `--maplat-poi-media-theme-color` /
 `--maplat-poi-media-navigation-color` (the colours of the POI media swiper,

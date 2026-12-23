@@ -30,6 +30,7 @@
 | `.border`（枠線のボタン） | `::part(border)` | 地図の上の範囲の線の色は地図ごとに要素が決める（CSS 変数では変えられない） |
 | `.hide_marker` | `::part(hide-marker)` | |
 | マーカー一覧のボタン / 画面 | `::part(marker-list)` / `::part(marker-list-modal)` | 一覧の行は `::part(marker-list-layer)`・`::part(marker-list-poi)`。POI の行の下に開く本文（旧 `.list_poicontent_div`）は `::part(marker-list-poi-content)` |
+| 検索のボタン / パネル（旧 UI には無い） | `::part(search)` / `::part(search-panel)` | 欄と送信は `::part(search-form)`・`::part(search-input)`・`::part(search-submit)`・`::part(search-close)`。状態の行は `::part(search-status)`・`::part(search-clear)`、マーカーを隠しているときの知らせは `::part(search-notice)`・`::part(search-show-markers)`。一覧は `::part(search-results)`・`::part(search-group)`・`::part(search-group-title)`・`::part(search-result)`・`::part(search-result-detail)`・`::part(search-open-marker)`・`::part(search-more)` |
 | 共有のボタン / 画面 | `::part(share)` / `::part(share-modal)` | `::part(share-button)` は画面の中の SNS・コピーのボタン。QR は `::part(share-qr-app)`・`::part(share-qr-view)`（QR の SVG 自体は `::part(qr-code)`） |
 | `.ol-slidernew input`（透過度） | `::part(slider)` | `<input type="range">` |
 | `.base-swiper` / `.overlay-swiper` | `::part(map-slider)` | カードは `::part(map-slide)`（選択中は `map-slide map-slide-selected`）。前後のボタンは `::part(map-slider-prev)` / `::part(map-slider-next)` |
