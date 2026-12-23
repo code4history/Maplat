@@ -23,6 +23,24 @@ type Dict = Record<string, string>;
 
 const STRINGS: Record<string, Dict> = {
   ja: {
+    // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
+    "control.search_markers": "マーカーを検索",
+    "search.placeholder_markers": "この地図のマーカーを検索",
+    "search.submit": "検索",
+    "search.empty_query": "検索する語を入力してください",
+    "search.group_markers": "この地図のマーカー",
+    "search.count": "{{label}} {{count}} 件",
+    "search.count_limit":
+      "{{label}} {{count}} 件以上（先頭の {{count}} 件を表示）",
+    "search.no_results": "見つかりませんでした: {{query}}",
+    "search.more": "さらに表示（残り {{count}} 件）",
+    "search.open_marker": "マーカーの詳しい情報を開く",
+    "search.clear": "検索結果を消す",
+    "search.markers_hidden": "マーカーを非表示にしています",
+    "search.show_markers": "マーカーを表示する",
+    "search.layer_hidden": "非表示のレイヤ",
+    "html.help_etc_search_markers":
+      "${search.png}ボタン: この地図のマーカーを、名前・住所・説明から検索します。",
     "control.zoom_in": "拡大",
     "control.zoom_out": "縮小",
     "control.home": "ホーム位置復帰",
@@ -117,6 +135,24 @@ const STRINGS: Record<string, Dict> = {
       "${slider.png}スライダ: 表示中の地図の透明度を変更して、ベースマップが透けて見えるようにします。<br>絵地図、古地図の表示中にのみ動作し、ベースマップ表示時は動作しません。"
   },
   en: {
+    // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
+    "control.search_markers": "Search markers",
+    "search.placeholder_markers": "Search markers on this map",
+    "search.submit": "Search",
+    "search.empty_query": "Enter a search term",
+    "search.group_markers": "Markers on this map",
+    "search.count": "{{label}}: {{count}}",
+    "search.count_limit":
+      "{{label}}: {{count}} or more (showing the first {{count}})",
+    "search.no_results": "No results for: {{query}}",
+    "search.more": "Show more ({{count}} left)",
+    "search.open_marker": "Open marker details",
+    "search.clear": "Clear search results",
+    "search.markers_hidden": "Markers are hidden",
+    "search.show_markers": "Show markers",
+    "search.layer_hidden": "Hidden layer",
+    "html.help_etc_search_markers":
+      "${search.png} button: searches the markers on this map by name, address and description.",
     "control.zoom_in": "Zoom in",
     "control.zoom_out": "Zoom out",
     "control.home": "Return to Home Position",
@@ -235,6 +271,23 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'> Button: Shows map borders.<br>On a PC, hover over a map to select it and click to switch; on a smartphone, tap once to select a map and tap again to switch."
   },
   de: {
+    "control.search_markers": "Marker suchen",
+    "search.placeholder_markers": "Marker auf dieser Karte suchen",
+    "search.submit": "Suchen",
+    "search.empty_query": "Suchbegriff eingeben",
+    "search.group_markers": "Marker auf dieser Karte",
+    "search.count": "{{label}}: {{count}} Treffer",
+    "search.count_limit":
+      "{{label}}: {{count}} oder mehr Treffer (die ersten {{count}} werden angezeigt)",
+    "search.no_results": "Keine Treffer für: {{query}}",
+    "search.more": "Mehr anzeigen (noch {{count}})",
+    "search.open_marker": "Marker-Details öffnen",
+    "search.clear": "Suchergebnisse löschen",
+    "search.markers_hidden": "Marker sind ausgeblendet",
+    "search.show_markers": "Marker einblenden",
+    "search.layer_hidden": "Ausgeblendete Ebene",
+    "html.help_etc_search_markers":
+      "${search.png}-Taste: Durchsucht die Marker auf dieser Karte nach Name, Adresse und Beschreibung.",
     "control.zoom_in": "Vergrößern",
     "control.zoom_out": "Verkleinern",
     "control.compass_north": "Norden nach oben drehen",
@@ -248,6 +301,23 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>-Taste: Zeigt die Kartenrandlinien an.<br>Auf einem PC wählen Sie eine Karte mit der Maus aus und wechseln sie durch einen Klick, auf einem Smartphone wählen Sie eine Karte durch einen Klick aus und wechseln sie durch einen weiteren Klick."
   },
   es: {
+    "control.search_markers": "Buscar marcadores",
+    "search.placeholder_markers": "Buscar marcadores en este mapa",
+    "search.submit": "Buscar",
+    "search.empty_query": "Introduzca un término de búsqueda",
+    "search.group_markers": "Marcadores de este mapa",
+    "search.count": "{{label}} ({{count}})",
+    "search.count_limit":
+      "{{label}}: {{count}} o más (se muestran los primeros {{count}})",
+    "search.no_results": "Sin resultados para: {{query}}",
+    "search.more": "Mostrar más (quedan {{count}})",
+    "search.open_marker": "Abrir los detalles del marcador",
+    "search.clear": "Borrar los resultados de la búsqueda",
+    "search.markers_hidden": "Los marcadores están ocultos",
+    "search.show_markers": "Mostrar marcadores",
+    "search.layer_hidden": "Capa oculta",
+    "html.help_etc_search_markers":
+      "Botón ${search.png}: busca los marcadores de este mapa por nombre, dirección y descripción.",
     "control.zoom_in": "Acercar",
     "control.zoom_out": "Alejar",
     "control.compass_north": "Orientar al norte",
@@ -261,6 +331,23 @@ const OVERRIDES: Record<string, Dict> = {
       "Botón <img src='${border.png}'>: muestra los límites de los mapas.<br>En un PC, seleccione un mapa pasando el ratón por encima y cambie de mapa con un clic; en un teléfono, seleccione un mapa con un clic y cambie de mapa con otro clic."
   },
   fr: {
+    "control.search_markers": "Rechercher des marqueurs",
+    "search.placeholder_markers": "Rechercher des marqueurs sur cette carte",
+    "search.submit": "Rechercher",
+    "search.empty_query": "Saisissez un terme de recherche",
+    "search.group_markers": "Marqueurs de cette carte",
+    "search.count": "{{label}} : {{count}}",
+    "search.count_limit":
+      "{{label}} : {{count}} ou plus (les {{count}} premiers sont affichés)",
+    "search.no_results": "Aucun résultat pour : {{query}}",
+    "search.more": "Afficher plus ({{count}} restants)",
+    "search.open_marker": "Ouvrir les détails du marqueur",
+    "search.clear": "Effacer les résultats de la recherche",
+    "search.markers_hidden": "Les marqueurs sont masqués",
+    "search.show_markers": "Afficher les marqueurs",
+    "search.layer_hidden": "Calque masqué",
+    "html.help_etc_search_markers":
+      "Bouton ${search.png} : recherche les marqueurs de cette carte par nom, adresse et description.",
     "control.zoom_in": "Zoom avant",
     "control.zoom_out": "Zoom arrière",
     "control.compass_north": "Orienter vers le nord",
@@ -274,6 +361,23 @@ const OVERRIDES: Record<string, Dict> = {
       "Bouton <img src='${border.png}'> : affiche les limites des cartes.<br>Sur PC, sélectionnez une carte en la survolant avec la souris puis changez de carte d'un clic ; sur smartphone, sélectionnez une carte d'un premier clic et changez de carte d'un second clic."
   },
   id: {
+    "control.search_markers": "Cari penanda",
+    "search.placeholder_markers": "Cari penanda di peta ini",
+    "search.submit": "Cari",
+    "search.empty_query": "Masukkan kata pencarian",
+    "search.group_markers": "Penanda di peta ini",
+    "search.count": "{{label}}: {{count}} hasil",
+    "search.count_limit":
+      "{{label}}: {{count}} hasil atau lebih (menampilkan {{count}} pertama)",
+    "search.no_results": "Tidak ada hasil untuk: {{query}}",
+    "search.more": "Tampilkan lagi (sisa {{count}})",
+    "search.open_marker": "Buka detail penanda",
+    "search.clear": "Hapus hasil pencarian",
+    "search.markers_hidden": "Penanda sedang disembunyikan",
+    "search.show_markers": "Tampilkan penanda",
+    "search.layer_hidden": "Lapisan tersembunyi",
+    "html.help_etc_search_markers":
+      "Tombol ${search.png}: mencari penanda di peta ini berdasarkan nama, alamat, dan deskripsi.",
     "control.zoom_in": "Perbesar",
     "control.zoom_out": "Perkecil",
     "control.compass_north": "Arahkan ke utara",
@@ -287,6 +391,22 @@ const OVERRIDES: Record<string, Dict> = {
       "Tombol <img src='${border.png}'>: menampilkan garis batas peta.<br>Di PC, pilih peta dengan mengarahkan mouse lalu klik untuk mengganti peta; di ponsel, pilih peta dengan satu ketukan dan ganti peta dengan ketukan berikutnya."
   },
   ko: {
+    "control.search_markers": "마커 검색",
+    "search.placeholder_markers": "이 지도의 마커 검색",
+    "search.submit": "검색",
+    "search.empty_query": "검색어를 입력하세요",
+    "search.group_markers": "이 지도의 마커",
+    "search.count": "{{label}} {{count}}건",
+    "search.count_limit": "{{label}} {{count}}건 이상 (처음 {{count}}건 표시)",
+    "search.no_results": "검색 결과가 없습니다: {{query}}",
+    "search.more": "더 보기 (남은 {{count}}건)",
+    "search.open_marker": "마커 상세 정보 열기",
+    "search.clear": "검색 결과 지우기",
+    "search.markers_hidden": "마커를 숨기고 있습니다",
+    "search.show_markers": "마커 표시",
+    "search.layer_hidden": "숨긴 레이어",
+    "html.help_etc_search_markers":
+      "${search.png}버튼: 이 지도의 마커를 이름, 주소, 설명으로 검색합니다.",
     "control.zoom_in": "확대",
     "control.zoom_out": "축소",
     "control.compass_north": "북쪽을 위로",
@@ -300,6 +420,23 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>버튼: 지도의 경계를 표시합니다.<br>PC에서는 마우스를 올려 지도를 선택하고 클릭하여 전환합니다. 스마트폰에서는 한 번 탭하여 지도를 선택하고, 다시 탭하여 전환합니다."
   },
   th: {
+    "control.search_markers": "ค้นหาหมุด",
+    "search.placeholder_markers": "ค้นหาหมุดบนแผนที่นี้",
+    "search.submit": "ค้นหา",
+    "search.empty_query": "กรุณาป้อนคำค้นหา",
+    "search.group_markers": "หมุดบนแผนที่นี้",
+    "search.count": "{{label}} {{count}} รายการ",
+    "search.count_limit":
+      "{{label}} {{count}} รายการขึ้นไป (แสดง {{count}} รายการแรก)",
+    "search.no_results": "ไม่พบผลลัพธ์สำหรับ: {{query}}",
+    "search.more": "แสดงเพิ่มเติม (เหลืออีก {{count}} รายการ)",
+    "search.open_marker": "เปิดรายละเอียดของหมุด",
+    "search.clear": "ล้างผลการค้นหา",
+    "search.markers_hidden": "กำลังซ่อนหมุดอยู่",
+    "search.show_markers": "แสดงหมุด",
+    "search.layer_hidden": "เลเยอร์ที่ซ่อนอยู่",
+    "html.help_etc_search_markers":
+      "ปุ่ม ${search.png}: ค้นหาหมุดบนแผนที่นี้จากชื่อ ที่อยู่ และคำอธิบาย",
     "control.zoom_in": "ซูมเข้า",
     "control.zoom_out": "ซูมออก",
     "control.compass_north": "หันทิศเหนือขึ้นด้านบน",
@@ -313,6 +450,23 @@ const OVERRIDES: Record<string, Dict> = {
       "ปุ่ม <img src='${border.png}'>: แสดงเส้นขอบเขตของแผนที่<br>บนคอมพิวเตอร์ ให้เลื่อนเมาส์ไปเลือกแผนที่แล้วคลิกเพื่อสลับ ส่วนบนสมาร์ตโฟน ให้แตะหนึ่งครั้งเพื่อเลือกแผนที่ แล้วแตะอีกครั้งเพื่อสลับ"
   },
   vi: {
+    "control.search_markers": "Tìm điểm đánh dấu",
+    "search.placeholder_markers": "Tìm điểm đánh dấu trên bản đồ này",
+    "search.submit": "Tìm kiếm",
+    "search.empty_query": "Hãy nhập từ khóa tìm kiếm",
+    "search.group_markers": "Điểm đánh dấu trên bản đồ này",
+    "search.count": "{{label}}: {{count}} kết quả",
+    "search.count_limit":
+      "{{label}}: từ {{count}} kết quả trở lên (hiển thị {{count}} kết quả đầu tiên)",
+    "search.no_results": "Không tìm thấy kết quả cho: {{query}}",
+    "search.more": "Hiển thị thêm (còn {{count}})",
+    "search.open_marker": "Mở chi tiết điểm đánh dấu",
+    "search.clear": "Xóa kết quả tìm kiếm",
+    "search.markers_hidden": "Các điểm đánh dấu đang bị ẩn",
+    "search.show_markers": "Hiện các điểm đánh dấu",
+    "search.layer_hidden": "Lớp đang ẩn",
+    "html.help_etc_search_markers":
+      "Nút ${search.png}: Tìm các điểm đánh dấu trên bản đồ này theo tên, địa chỉ và mô tả.",
     "control.zoom_in": "Phóng to",
     "control.zoom_out": "Thu nhỏ",
     "control.compass_north": "Hướng bắc lên trên",
@@ -326,6 +480,22 @@ const OVERRIDES: Record<string, Dict> = {
       "Nút <img src='${border.png}'>: Hiển thị đường viền bản đồ.<br>Trên máy tính, chọn bản đồ bằng cách di chuột và nhấp để chuyển bản đồ, trên điện thoại, nhấp một lần để chọn và nhấp lần nữa để chuyển."
   },
   zh: {
+    "control.search_markers": "搜索标记",
+    "search.placeholder_markers": "搜索此地图上的标记",
+    "search.submit": "搜索",
+    "search.empty_query": "请输入搜索词",
+    "search.group_markers": "此地图上的标记",
+    "search.count": "{{label}} {{count}} 条",
+    "search.count_limit": "{{label}} {{count}} 条以上（显示前 {{count}} 条）",
+    "search.no_results": "未找到结果：{{query}}",
+    "search.more": "显示更多（剩余 {{count}} 条）",
+    "search.open_marker": "打开标记的详细信息",
+    "search.clear": "清除搜索结果",
+    "search.markers_hidden": "标记已隐藏",
+    "search.show_markers": "显示标记",
+    "search.layer_hidden": "已隐藏的图层",
+    "html.help_etc_search_markers":
+      "${search.png}按钮：按名称、地址和说明搜索此地图上的标记。",
     "control.zoom_in": "放大",
     "control.zoom_out": "缩小",
     "control.compass_north": "正北朝上",
@@ -339,6 +509,22 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>按钮：显示地图边界。<br>在电脑上用鼠标移到想看的地图上并点击切换；在手机上先点击选择地图，再次点击即可切换。"
   },
   "zh-TW": {
+    "control.search_markers": "搜尋標記",
+    "search.placeholder_markers": "搜尋此地圖上的標記",
+    "search.submit": "搜尋",
+    "search.empty_query": "請輸入搜尋詞",
+    "search.group_markers": "此地圖上的標記",
+    "search.count": "{{label}} {{count}} 筆",
+    "search.count_limit": "{{label}} {{count}} 筆以上（顯示前 {{count}} 筆）",
+    "search.no_results": "找不到結果：{{query}}",
+    "search.more": "顯示更多（剩餘 {{count}} 筆）",
+    "search.open_marker": "開啟標記的詳細資訊",
+    "search.clear": "清除搜尋結果",
+    "search.markers_hidden": "標記已隱藏",
+    "search.show_markers": "顯示標記",
+    "search.layer_hidden": "已隱藏的圖層",
+    "html.help_etc_search_markers":
+      "${search.png}按鈕：依名稱、地址和說明搜尋此地圖上的標記。",
     "control.zoom_in": "放大",
     "control.zoom_out": "縮小",
     "control.compass_north": "北方朝上",

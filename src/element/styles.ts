@@ -144,6 +144,8 @@ export const MAPLAT_UI_CSS = `
 }
 /* 押されている状態（旧は class の付け替えで表していた） */
 .ctl button[aria-pressed="true"] { background-color: rgba(120, 5, 8, .9); }
+/* 検索のパネルを閉じても結果が残っている間は、検索のボタンを濃くして示す */
+.ctl-search[data-has-results] button { background-color: rgba(120, 5, 8, .9); }
 /* 操作ボタンの自動非表示（旧 .ol-control.fade / .ol-slidercommon.fade） */
 .ctl.fade,
 .slider.fade,
@@ -231,6 +233,8 @@ export const MAPLAT_UI_CSS = `
   .map-title { width: calc(100% - 100px); left: 50px; }
   .frame.touch .map-title { width: calc(100% - 130px); left: 65px; }
 }
+/* 検索のパネルと重なる間は題名を隠す（場所は保つ。重なりは要素が実寸で確かめる） */
+.map-title.search-covered { visibility: hidden; }
 
 /* ---- 地図の切り替えスライダー（旧 .base-swiper / .overlay-swiper） ----
    位置は旧 CSS の値をそのまま使う（左＝背景の地図、右＝重ねる地図）。overlay: false でも
@@ -439,6 +443,188 @@ export const MAPLAT_UI_CSS = `
 .marker-list-modal .switch input:checked + .track::before { content: "ON"; left: 6px; right: auto; color: #fff; }
 .marker-list-modal .switch input:checked + .track::after { border-color: transparent; left: 44px; }
 .marker-list-modal .switch input:focus-visible + .track { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+
+/* ---- 検索のパネル（モーダルではない。地図と一覧を見比べる） ----
+   広い画面: 左上の操作ボタンの列の右隣に重ねる板（高さは中身に合わせ、下の地図スライダーの上まで）。
+   狭い画面（600px 未満）: 下から出る板。開いている間は、下の地図スライダー・透過度・左下と右下の列を隠す。
+   --_search-covered は、画面キーボードなどで枠の下側が見えなくなっている分（search.ts が実寸で入れる）。 */
+.search-panel {
+  position: absolute;
+  z-index: 4;
+  top: .5em;
+  /* 左端は、検索のボタンの右端の実寸から要素が入れる（タッチ端末のボタンの大きさ・safe-area・列の間隔の
+     指定に追随する）。入る前の値は、既定の大きさのボタンの右隣 */
+  left: var(--_search-left, calc(.5em + 2.0625em + 6px));
+  width: min(340px, calc(100% - 7em));
+  max-height: calc(100% - 65px - 2em - var(--_search-covered, 0px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #222;
+  border: 1px solid rgba(0, 0, 0, .2);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+  /* 位置の em を操作ボタンと同じ基準（ページの文字の大きさ）で測るため、箱の文字の大きさは継いだままにし、
+     中の文字の大きさは下の「.search-panel > *」で決める */
+  line-height: 1.42857;
+  overflow: hidden;
+}
+.search-panel > * { font-size: 14px; }
+.search-form { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px; flex: none; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid #a3a3a3;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font-family: inherit;
+  /* 16px 未満だと iOS Safari がフォーカスで画面を拡大する */
+  font-size: 16px;
+  line-height: normal;
+}
+/* ブラウザが出す消去の × は出さない（隣の「閉じる」と見分けがつかない） */
+.search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.search-input:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+.search-submit,
+.search-clear,
+.search-show-markers,
+.search-open-marker,
+.search-more {
+  flex: none;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #a3a3a3;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  color: #212529;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.search-submit { height: 36px; border-color: rgba(120, 5, 8, .9); background-color: rgba(120, 5, 8, .9); color: #fff; }
+@media (hover: hover) {
+  .search-clear:hover,
+  .search-show-markers:hover,
+  .search-open-marker:hover,
+  .search-more:hover { background-color: #e2e6ea; }
+  .search-submit:hover { background-color: rgb(120, 5, 8); }
+}
+.search-submit:focus-visible,
+.search-clear:focus-visible,
+.search-show-markers:focus-visible,
+.search-open-marker:focus-visible,
+.search-more:focus-visible,
+.search-panel .close:focus-visible,
+.search-panel button.search-result:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+.search-submit:focus-visible { outline-offset: 2px; }
+.search-panel .close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 28px;
+  font-weight: bold;
+  line-height: 1;
+  color: #000;
+  opacity: .5;
+  cursor: pointer;
+}
+.search-panel .close:hover,
+.search-panel .close:focus-visible { opacity: 1; }
+.search-status-row { display: flex; align-items: center; gap: 8px; padding: 0 8px; flex: none; }
+.search-status { flex: 1; min-width: 0; margin: 0; padding: 0 0 8px; overflow-wrap: anywhere; }
+.search-status:empty { display: none; }
+.search-clear { min-height: 32px; margin-bottom: 8px; padding: 3px 8px; }
+.search-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 6px 8px; flex: none; background: #fff8e1; border-top: 1px solid #f0e0a8; }
+.search-show-markers { min-height: 32px; padding: 3px 8px; }
+.search-results { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid #ddd; }
+.search-results:empty { display: none; }
+.search-results ul { list-style: none; margin: 0; padding: 0; }
+.search-group-title { margin: 0; padding: 6px 10px; background: #f2f2f2; font-size: 13px; font-weight: bold; line-height: 1.42857; }
+.search-item { border-top: 1px solid #eee; }
+.search-panel button.search-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.search-panel button.search-result:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .search-panel button.search-result:hover { background-color: #eee; }
+}
+.search-panel button.search-result:active { background-color: #ddd; }
+.search-panel button.search-result[aria-expanded="true"] { background-color: #f2f2f2; }
+.search-result-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.search-result .name { overflow-wrap: anywhere; }
+.search-result .sub { color: #555; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.search-badge { flex: none; padding: 1px 6px; border: 1px solid #a3a3a3; border-radius: 10px; color: #555; font-size: 11px; white-space: nowrap; }
+.search-result .chevron {
+  flex: none;
+  display: inline-block;
+  width: .6em;
+  height: .6em;
+  margin: 0 2px;
+  border: .1em solid #333;
+  border-left: 0;
+  border-bottom: 0;
+  box-sizing: border-box;
+  transform: rotate(45deg);
+}
+.search-result[aria-expanded="true"] .chevron { transform: rotate(135deg); }
+.search-result-detail { padding: 6px 10px 10px 30px; background-color: #f2f2f2; overflow-wrap: anywhere; }
+.search-detail-address { margin: 0 0 8px; color: #333; }
+.search-more { display: block; width: calc(100% - 20px); margin: 8px 10px; }
+@media screen and (max-width: 599px) {
+  .search-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: var(--_search-covered, 0px);
+    width: auto;
+    /* 高さは中身に合わせ、上限は枠の 45% まで（行を開いて選んだマーカーは地図の中央に寄るので、中央を板で隠さない） */
+    max-height: min(45%, 420px, calc(100% - var(--_search-covered, 0px) - .5em));
+    border-width: 1px 0 0;
+    border-radius: 10px 10px 0 0;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, .3);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* 板と重なる下の部品は、開いている間だけ隠す（閉じると戻る） */
+  .frame.search-open .map-switcher,
+  .frame.search-open .slider,
+  .frame.search-open .ctl-column-bottom-left,
+  .frame.search-open .ctl-column-bottom-right { display: none; }
+}
+/* 下からの出方（動きを減らす設定では出さない）。板を枠の外から動かすと、その間だけ要素の中に送れる余りが
+   でき、欄に打った字を見せようとブラウザが要素の中身を上へ送ってしまう（画面全体がずれる）。
+   板は動かさず、下から上へ見せていく */
+@media screen and (max-width: 599px) and (prefers-reduced-motion: no-preference) {
+  .search-panel { animation: search-sheet-in .18s ease-out; }
+}
+@keyframes search-sheet-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
 
 /* ---- 重なった POI の選択メニュー（旧 .ol-ctx-menu-container・幅 170px） ---- */
 .poi-menu {

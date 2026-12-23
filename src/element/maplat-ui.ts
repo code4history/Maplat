@@ -79,6 +79,7 @@ import {
   parseStateHash
 } from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
+import { SearchPanel, searchPanelTemplate } from "./search";
 import { pointInPolygon, polygonArea } from "../shared/geo";
 import { resolveRelativeLink } from "../shared/text";
 import { MAPLAT_UI_CSS } from "./styles";
@@ -178,6 +179,7 @@ const ATTR_SET_DOCUMENT_TITLE = uiAttr("set-document-title");
 const ATTR_ENABLE_BORDER = uiAttr("enable-border");
 const ATTR_ENABLE_HIDE_MARKER = uiAttr("enable-hide-marker");
 const ATTR_ENABLE_MARKER_LIST = uiAttr("enable-marker-list");
+const ATTR_ENABLE_SEARCH = uiAttr("enable-search");
 const ATTR_ENABLE_POI_HTML_NO_SCROLL = uiAttr("enable-poi-html-no-scroll");
 const ATTR_ENABLE_SHARE = uiAttr("enable-share");
 const ATTR_PRESENTATION_MODE = uiAttr("presentation-mode");
@@ -200,6 +202,7 @@ const UI_ATTRS: readonly AttrDef[] = [
   ATTR_ENABLE_BORDER,
   ATTR_ENABLE_HIDE_MARKER,
   ATTR_ENABLE_MARKER_LIST,
+  ATTR_ENABLE_SEARCH,
   ATTR_ENABLE_POI_HTML_NO_SCROLL,
   ATTR_ENABLE_SHARE,
   ATTR_PRESENTATION_MODE,
@@ -212,12 +215,13 @@ const UI_ATTRS: readonly AttrDef[] = [
   ATTR_PWA_SCOPE
 ];
 const UI_ATTR_BY_NAME = new Map(UI_ATTRS.map(d => [d.attr, d]));
-/** ヘルプの付随の行を出し入れする属性（旧 CSS の .share_help・.border_help 等と同じ条件）。 */
+/** ヘルプの付随の行を出し入れする属性（旧 CSS の .share_help・.border_help 等と同じ条件。検索の行も同じ出し入れ）。 */
 const HELP_GATED_ATTRS = new Set<AttrDef>([
   ATTR_ENABLE_SHARE,
   ATTR_ENABLE_BORDER,
   ATTR_ENABLE_HIDE_MARKER,
-  ATTR_ENABLE_MARKER_LIST
+  ATTR_ENABLE_MARKER_LIST,
+  ATTR_ENABLE_SEARCH
 ]);
 
 /**
@@ -450,9 +454,12 @@ const HELP_ICONS: Record<string, string> = {
   share: "share-from-square",
   border: "layer-group",
   hide_marker: "map-pin",
-  marker_list: "list"
+  marker_list: "list",
+  search: "magnifying-glass"
 };
 
+/** 検索のボタンと、その右隣に開くパネルの間（px）。 */
+const SEARCH_PANEL_GAP_PX = 6;
 /** showToast() のトーストの長さ。 */
 const TOAST_MS = 1500;
 /**
@@ -553,6 +560,7 @@ const TEMPLATE = `
     </div>
     <div class="ctl ctl-gps disable" part="gps"><button type="button"><span class="icon">${getIcon("location-crosshairs")}</span></button></div>
     <div class="ctl ctl-home" part="home"><button type="button"><span class="icon">${getIcon("house")}</span></button></div>
+    <div class="ctl ctl-search" part="search" hidden><button type="button" aria-expanded="false" aria-controls="search-panel"><span class="icon">${getIcon("magnifying-glass")}</span></button></div>
   </div>
   <div class="ctl ctl-compass disable" part="compass"><button type="button"><span class="icon needle">${getIcon("compass")}</span></button></div>
   <div class="ctl-column ctl-column-bottom-right">
@@ -566,6 +574,7 @@ const TEMPLATE = `
     <div class="ctl ctl-share" part="share" hidden><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("share-from-square")}</span></button></div>
   </div>
   <input class="slider" part="slider" type="range" min="0" max="100" step="1" value="100" hidden>
+${searchPanelTemplate(CLOSE_BUTTON("search-close"))}
   <div class="poi-menu" part="poi-menu" role="menu" hidden><ul></ul></div>
   <div class="modal map-info-modal" part="map-info-modal" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="map-info-title">
@@ -666,6 +675,7 @@ interface Parts {
   zoomOut: HTMLButtonElement;
   gps: HTMLElement;
   home: HTMLElement;
+  searchButton: HTMLElement;
   compass: HTMLElement;
   needle: HTMLElement;
   infoButton: HTMLElement;
@@ -804,6 +814,8 @@ export class MaplatUiElement extends BaseElement {
   #overlaySlider: MapSlider | null = null;
   // 重ねる地図のスライダーの中央のカード（枠線の塗りを先に追従させる。旧 updateEnvelope の isActive）
   #activeOverlayMapId: string | null = null;
+  // 検索のパネル（地図に載っているマーカーを端末の中で探す。モーダルではない）
+  #search: SearchPanel;
   #warned = new Set<string>();
   #setupListener: (() => void) | null = null;
   // 読み込んだ言語ファイルの辞書（内蔵の辞書 + 旧 UI の言語ファイル。null は内蔵の辞書だけ）。
@@ -908,6 +920,7 @@ export class MaplatUiElement extends BaseElement {
       zoomOut: q<HTMLButtonElement>(".zoom-out"),
       gps: q(".ctl-gps"),
       home: q(".ctl-home"),
+      searchButton: q(".ctl-search"),
       compass: q(".ctl-compass"),
       needle: q(".ctl-compass .needle"),
       infoButton: q(".ctl-info"),
@@ -965,6 +978,27 @@ export class MaplatUiElement extends BaseElement {
     };
     // タッチ端末はズームのボタンを隠す（旧 "ontouchstart" in window → .ol-touch .ol-zoom）
     if (this.#isTouch) this.#el.frame.classList.add("touch");
+    // 検索のパネルが要素に触れる口（要素の private には直接触れさせない）
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    this.#search = new SearchPanel(
+      q(".search-panel"),
+      q(".ctl-search button"),
+      {
+        get currentLang() {
+          return self.currentLang;
+        },
+        t: (key, option) => this.t(key, option),
+        poiLayers: () => this.#poiLayers(),
+        markersHidden: () => this.#hideMarker,
+        setHideMarker: flag => this.setHideMarker(flag),
+        selectMarker: id =>
+          this.#call("selectMarker", app => app.selectMarker(id)),
+        unselectMarker: () => this.#unselect(),
+        openMarker: id => this.openMarker(id),
+        layoutChanged: () => this.#syncSearchLayout()
+      }
+    );
     this.#wire();
     this.#renderTexts();
   }
@@ -1045,7 +1079,9 @@ export class MaplatUiElement extends BaseElement {
         if (this.#parseOwnAttribute(ATTR_ENABLE_MARKER_LIST) !== true)
           this.#closeMarkerList();
       }
-      // ヘルプの付随の行（共有・枠線・マーカーの非表示・マーカー一覧）と全体の図は enable-* に従う。
+      // 起動後に外されたら、パネルを閉じて結果も消す
+      if (uiDef === ATTR_ENABLE_SEARCH) this.#renderSearchButton();
+      // ヘルプの付随の行（共有・枠線・マーカーの非表示・マーカー一覧・検索）と全体の図は enable-* に従う。
       // 全体の図は実物のボタンの出し分けを読むので、ボタンを更新した後で作り直す
       if (HELP_GATED_ATTRS.has(uiDef) && !this.#el.help.hidden)
         this.#renderHelp();
@@ -1258,6 +1294,7 @@ export class MaplatUiElement extends BaseElement {
     if (flag) this.#call("hideAllMarkers", app => app.hideAllMarkers());
     else this.#call("showAllMarkers", app => app.showAllMarkers());
     this.#renderHideMarkerButton();
+    this.#search.syncMarkersHidden();
     this.#updateUrl();
   }
 
@@ -2160,6 +2197,8 @@ export class MaplatUiElement extends BaseElement {
     this.#closeShare();
     this.#closeHelp();
     this.#closeGpsModal();
+    // 検索のパネルは閉じて結果も消す（付け直したら最初から）
+    this.#renderSearchButton();
     this.#setBackgroundInert();
     // 上でモーダルとスプラッシュを閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
     this.#stopInertObserver();
@@ -2304,6 +2343,8 @@ export class MaplatUiElement extends BaseElement {
         if (this.#poiMenuList.length > 0) this.#closeMenu();
         if (this.#appReady) this.#countPois();
         if (!this.#el.markerList.hidden) this.#renderMarkerList();
+        // 検索の結果は「この地図のマーカー」なので、地図が替わったら同じ語で探し直す（端末の中だけ）
+        if (this.#appReady) this.#search.refresh();
         // 枠線の塗りは、重ねる地図のスライダーの中央の地図の範囲だけ（旧 updateEnvelope の isActive。
         // 切り替えた時点では #syncSliders が中央を今の地図に合わせている）。地図情報も今の地図で描き直す
         this.#updateEnvelope();
@@ -2333,6 +2374,7 @@ export class MaplatUiElement extends BaseElement {
         if (typeof state?.hideMarker === "number") {
           this.#hideMarker = state.hideMarker !== 0;
           this.#renderHideMarkerButton();
+          this.#search.syncMarkersHidden();
         }
         this.#updateUrl();
         break;
@@ -2411,6 +2453,8 @@ export class MaplatUiElement extends BaseElement {
         if (typeof detail === "number") {
           this.#poiCount = detail;
           this.#renderMarkerListButton();
+          // マーカーが増減したら、検索の結果も同じ語で探し直す（端末の中だけ）
+          if (this.#appReady) this.#search.refresh();
         }
         break;
       default:
@@ -2456,6 +2500,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderInfoButton();
     this.#renderBorderButton();
     this.#renderHideMarkerButton();
+    this.#renderSearchButton();
     this.#applyLang();
     this.#applyDocumentTitle();
     this.#applyStartupState(app);
@@ -2831,6 +2876,12 @@ export class MaplatUiElement extends BaseElement {
     el.markerList.addEventListener("click", evt => {
       if (evt.target === el.markerList) this.#closeMarkerList();
     });
+    // ---- 検索（ボタンでパネルを開閉する。パネルの中の操作は search.ts）----
+    el.searchButton.querySelector("button")!.addEventListener("click", () => {
+      if (!this.#searchEnabled()) return;
+      this.#closeMenu();
+      this.#search.toggle();
+    });
     // ---- 共有（旧 Share の操作ボタン・共有モーダル・POI の吹き出しの共有ボタン）----
     el.shareButton
       .querySelector("button")!
@@ -2895,6 +2946,15 @@ export class MaplatUiElement extends BaseElement {
       else if (!el.modal.hidden) this.#closePoi();
       else if (!el.poiMenu.hidden) this.#closeMenu();
       else if (!el.markerList.hidden) this.#closeMarkerList();
+      else if (this.#search.isOpen) {
+        // 検索のパネルはモーダルではないので、パネルか検索のボタンにフォーカスがあるときだけ Esc で閉じる
+        const path = evt.composedPath();
+        if (
+          path.includes(this.#search.element) ||
+          path.includes(el.searchButton)
+        )
+          this.#search.close();
+      }
     });
   }
 
@@ -2960,6 +3020,8 @@ export class MaplatUiElement extends BaseElement {
     );
     el.shareClose.querySelector(".sr-only")!.textContent = this.t("html.close");
     el.shareClose.title = this.t("html.close");
+    label(el.searchButton, "control.search_markers");
+    this.#search.renderTexts();
     label(el.helpButton, "control.help");
     el.helpTitle.textContent = this.t("html.help_title");
     el.helpClose.querySelector(".sr-only")!.textContent = this.t("html.close");
@@ -3348,6 +3410,62 @@ export class MaplatUiElement extends BaseElement {
       .setAttribute("aria-pressed", this.#hideMarker ? "true" : "false");
   }
 
+  // ---- 検索（ボタンとパネル。探すのは地図に載っているマーカーだけで、端末の中で行う）----
+
+  /** enable-search が真のときだけ検索を出す。 */
+  #searchEnabled(): boolean {
+    return this.#parseOwnAttribute(ATTR_ENABLE_SEARCH) === true;
+  }
+
+  /** 検索のボタンの出し入れ。出さないとき（enable-search が偽・地図の準備前）は、パネルを閉じて結果も消す。 */
+  #renderSearchButton() {
+    const shown = this.#searchEnabled() && this.#appReady;
+    this.#el.searchButton.hidden = !shown;
+    if (!shown) this.#search.reset();
+    this.#syncSearchLayout();
+  }
+
+  /**
+   * 検索のパネルの開閉・結果の有無・画面の大きさに、まわりの部品を合わせる:
+   *   - 検索のボタンの aria-expanded と、閉じても結果が残っている印（data-has-results）
+   *   - 枠の class（狭い画面で、板と重なる下の部品を CSS が隠す）
+   *   - パネルの左端（広い画面。検索のボタンの右隣）
+   *   - 地図の題名は、パネルと重なる間だけ隠す（実寸で確かめる）
+   */
+  #syncSearchLayout() {
+    const el = this.#el;
+    const open = this.#search.isOpen;
+    el.searchButton
+      .querySelector("button")!
+      .setAttribute("aria-expanded", open ? "true" : "false");
+    el.searchButton.toggleAttribute(
+      "data-has-results",
+      this.#search.hasResults
+    );
+    el.frame.classList.toggle("search-open", open);
+    el.title.classList.remove("search-covered");
+    if (!open) return;
+    // パネルの左端は、検索のボタンの右端の実寸に合わせる（ボタンが自動非表示で隠れている間は前の値のまま）
+    const button = el.searchButton.getBoundingClientRect();
+    if (button.width > 0) {
+      const left = button.right - el.frame.getBoundingClientRect().left;
+      this.#search.element.style.setProperty(
+        "--_search-left",
+        `${Math.round(left) + SEARCH_PANEL_GAP_PX}px`
+      );
+    }
+    const a = this.#search.element.getBoundingClientRect();
+    const b = el.title.getBoundingClientRect();
+    const overlaps =
+      a.width > 0 &&
+      b.width > 0 &&
+      a.left < b.right &&
+      b.left < a.right &&
+      a.top < b.bottom &&
+      b.top < a.bottom;
+    el.title.classList.toggle("search-covered", overlaps);
+  }
+
   // ---- 共有（旧 maplat_control.ts の Share・ui_init.ts の共有モーダルと共有ボタンの処理・ui_marker.ts の吹き出しの共有）----
 
   /** enable-share が真のときだけボタンを出す（旧 enable_share）。 */
@@ -3564,6 +3682,7 @@ export class MaplatUiElement extends BaseElement {
       item("html.help_etc_hide_marker");
     if (this.#parseOwnAttribute(ATTR_ENABLE_MARKER_LIST) === true)
       item("html.help_etc_marker_list");
+    if (this.#searchEnabled()) item("html.help_etc_search_markers");
     item("html.help_etc_slider");
     body.appendChild(list);
     // 旧と同じ末尾のクレジット（href は固定値。DOM で組む）
@@ -3686,6 +3805,12 @@ export class MaplatUiElement extends BaseElement {
     const topLeft = this.#helpFigureStack("help-phone-stack-top-left");
     topLeft.appendChild(this.#helpFigureButton("gps", "location-crosshairs"));
     topLeft.appendChild(this.#helpFigureButton("home", "house"));
+    this.#helpFigureVisible(
+      topLeft,
+      "search",
+      "magnifying-glass",
+      !this.#el.searchButton.hidden
+    );
     ui.appendChild(topLeft);
 
     const topRight = this.#helpFigureStack("help-phone-stack-top-right");
@@ -4651,6 +4776,7 @@ export class MaplatUiElement extends BaseElement {
       this.#setListLayerOpen(li, false);
     this.#closeListPoiContents(ul);
     this.#unselect();
+    this.#search.markerClosed();
   }
 
   /** 一覧の層のパネル（POI の一覧）を開閉する（見た目だけ。中の本文は #closeListPoiContents で閉じる）。 */
@@ -5019,6 +5145,8 @@ export class MaplatUiElement extends BaseElement {
       return;
     }
     this.#unselect();
+    // 検索のパネルの開いている行のマーカーなら、行に合わせて選び直す（吹き出しを閉じても行は開いたまま）
+    this.#search.markerClosed(poiKey(this.#poi));
     this.#poi = null;
     this.#closeModal(this.#el.modal);
     this.#el.poiBody.replaceChildren();
@@ -5229,6 +5357,7 @@ export interface MaplatUiElement {
   pwaScope: string | undefined;
   appEnvelope: boolean | undefined;
   enableMarkerList: boolean | undefined;
+  enableSearch: boolean | undefined;
   enablePoiHtmlNoScroll: boolean | undefined;
   presentationMode: boolean | undefined;
   tapDuration: number | undefined;

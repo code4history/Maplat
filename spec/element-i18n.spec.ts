@@ -355,3 +355,111 @@ describe("読み込みと描画の順序", () => {
     );
   });
 });
+
+// 検索のパネルの文言は src/element/i18n.ts（内蔵の辞書と層 B の上書き）にだけある。言語ファイルの検査
+// （用語集の検査・spec/locales.spec.ts）の対象の外なので、ここで 11 言語の全キーを機械で確かめる。
+describe("検索のパネルの文言（11 言語の全キー）", () => {
+  const source = readFileSync(
+    resolve(__dirname, "../src/element/i18n.ts"),
+    "utf-8"
+  );
+  /** 内蔵の辞書（STRINGS）の ja の節から、検索の文言のキーを機械で取る。 */
+  const KEYS = (() => {
+    const start = source.indexOf("const STRINGS");
+    const jaBlock = source.slice(start, source.indexOf("\n  en: {", start));
+    return Array.from(jaBlock.matchAll(/^ {4}"([\w.]+)":/gm), m => m[1]).filter(
+      key => /^(search\.|control\.search|html\.help_etc_search)/.test(key)
+    );
+  })();
+  /** 差し込み（{{name}}・${name.png}）の並び。 */
+  const slots = (text: string) =>
+    Array.from(text.matchAll(/\{\{\s*[\w.-]+\s*\}\}|\$\{[\w.]+\}/g), m =>
+      m[0].replace(/\s+/g, "")
+    ).sort();
+  const glossary = JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../docs/i18n/maplat-glossary.json"),
+      "utf-8"
+    )
+  ) as {
+    concepts: Array<{
+      id: string;
+      locales: Record<string, { acceptedForms: string[] }>;
+    }>;
+  };
+  const forms = (concept: string, lang: string) =>
+    glossary.concepts
+      .find(c => c.id === concept)!
+      .locales[lang].acceptedForms.map(f => f.toLowerCase());
+
+  it("キーを機械で取れている（検索のボタン・欄・一覧・ヘルプ）", () => {
+    expect(KEYS.length).toBeGreaterThanOrEqual(15);
+    for (const key of [
+      "control.search_markers",
+      "search.placeholder_markers",
+      "search.submit",
+      "search.count",
+      "search.no_results",
+      "html.help_etc_search_markers"
+    ])
+      expect(KEYS, key).toContain(key);
+  });
+
+  it.each(LANGS)(
+    "%s: 全キーが引ける・en と同じ文でない・差し込みが保たれる",
+    async lang => {
+      const ui = await mountUi(u => u.setAttribute("lang", lang));
+      const en = await mountUi(u => u.setAttribute("lang", "en"));
+      const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+      for (const key of KEYS) {
+        const text = ui.t(key);
+        expect(text, `${lang}: ${key}`).not.toBe(key);
+        expect(text.trim(), `${lang}: ${key}`).not.toBe("");
+        if (lang !== "en") expect(text, `${lang}: ${key}`).not.toBe(en.t(key));
+        expect(slots(text), `${lang}: ${key}`).toEqual(slots(ja.t(key)));
+      }
+    }
+  );
+
+  it.each(LANGS)(
+    "%s: マーカー・地図・レイヤーは用語集の語を使う",
+    async lang => {
+      const ui = await mountUi(u => u.setAttribute("lang", lang));
+      const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+      const pairs: Array<[string, string]> = [
+        ["マーカー", "marker"],
+        ["地図", "map"],
+        ["レイヤ", "layer"]
+      ];
+      for (const key of KEYS) {
+        const text = ui.t(key).toLowerCase();
+        for (const [word, concept] of pairs) {
+          if (!ja.t(key).includes(word)) continue;
+          expect(
+            forms(concept, lang).some(form => text.includes(form)),
+            `${lang}: ${key} (${concept}): ${ui.t(key)}`
+          ).toBe(true);
+        }
+      }
+    }
+  );
+
+  it("日本語は「ピン」「出典」を使わない", async () => {
+    const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+    for (const key of KEYS) {
+      expect(ja.t(key), key).not.toContain("ピン");
+      expect(ja.t(key), key).not.toContain("出典");
+    }
+  });
+
+  it("件数・語・残りの件数は差し込まれる", async () => {
+    const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+    expect(
+      ja.t("search.count", { label: ja.t("search.group_markers"), count: 2 })
+    ).toBe("この地図のマーカー 2 件");
+    expect(ja.t("search.no_results", { query: "寺" })).toBe(
+      "見つかりませんでした: 寺"
+    );
+    expect(ja.t("search.more", { count: 3 })).toBe("さらに表示（残り 3 件）");
+  });
+});

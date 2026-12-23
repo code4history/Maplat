@@ -187,6 +187,7 @@ describe("<maplat-ui> は <maplat-app> の公開面と @maplat/core/common だ�
       "src/element/maplat-ui.ts",
       "src/element/poi-html.ts",
       "src/element/pwa.ts",
+      "src/element/search.ts",
       "src/element/share.ts",
       "src/element/slider.ts",
       "src/element/styles.ts",

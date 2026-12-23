@@ -115,6 +115,7 @@ import '@maplat/ui/element';      // 層 B: <maplat-ui> を登録する（副作
 | `enable-border` | `enableBorder` | boolean | `false` | いいえ | 枠線のボタンを出し入れする（子が `supports("envelopes")` のときだけ）。偽にすると描いた枠線も消す（`setShowBorder(false)`） |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | いいえ | マーカー非表示のボタンを出し入れする |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | いいえ | マーカー一覧のボタンを出し入れする（地図に POI がある間だけ出す）。偽にすると一覧も閉じる |
+| `enable-search` | `enableSearch` | boolean | 未指定（出さない） | いいえ | 検索のボタンとパネルを出し入れする（[マーカーの検索](#マーカーの検索)）。偽にすると、パネルを閉じて検索の結果も消す |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | いいえ | 次に開く POI から、`html`・`url` の本文に内部のスクロールを持たせない |
 | `presentation-mode` | `presentationMode` | boolean | `false` | いいえ | `true` は `outOfMap` と、`always-gps-on` の GPS ボタンで出すトーストを止める（`gps_out` の結果のトーストと、GPS のエラーの画面は止めない） |
 | `compass-action` | `compassAction` | `"auto"` \| `"north"` \| `"rotation"` | `"auto"` | いいえ | コンパスのボタンを押したときの動き: `north`＝`resetDirection()`（北を上に）、`rotation`＝`resetRotation()`（画面の回転を 0 に）、`auto`＝子の `north-up` が `true` なら `north`、そうでなければ `rotation`。ほかの値は 1 回警告して `auto` として扱う |
@@ -223,8 +224,9 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | 枠線（`border`） | `ready` の後、`enable-border` かつ `supports("envelopes")` | `setShowBorder()`。`setEnvelopes()` で各地図の範囲を描く（`listMaps()` の順に 25 色）。塗るのは、重ねる地図のスライダーの正面（中央）に来ている地図の範囲だけ（背景の地図を見ているときも、古地図を見ているときも同じ。地図を切り替えると正面は今の地図に合い、スライダーを送ると塗りも正面の地図へ移る） |
 | マーカー非表示（`hide-marker`） | `ready` の後、`enable-hide-marker` | `setHideMarker()` |
 | マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
+| 検索（`search`）＋パネル（`search-panel`） | `ready` の後、`enable-search` | 地図に載っているマーカーを、名前・住所・説明から探す（端末の中だけ。[マーカーの検索](#マーカーの検索)）。ボタンは左上の列のホームの下。パネルはモーダルではなく、地図と一覧を見比べられる |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
-| ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧の行は、対応する `enable-*` のときに出す |
+| ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧・検索の行は、対応する `enable-*` のときに出す |
 | POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。`url` の iframe（`poi-iframe`。マーカー一覧の本文も同じ）は `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を持ち、埋め込んだページはアプリのページ自体を別のページへ移せない。枠の中では `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示が止まる。Chrome 系では `url` に PDF を直に入れても枠の中に表示されないので、PDF は `directgo`（`blank`）で新しいタブに開く。同じオリジン（相対 URL）のページには sandbox は境界にならない。`Referer` は別オリジンの埋め込み先にはオリジンだけを送る（同じオリジンへは全 URL、https から http へは送らない）。地図のマーカーを選ぶ |
 | POI のメニュー（`poi-menu`・`poi-menu-item`） | POI が複数の `clickMarkers` | 重なった POI から 1 つ選ぶ |
 | GPS のエラーの画面（`gps-modal`） | GPS のエラー（拒否・未取得・タイムアウト） | 題名と本文 |
@@ -235,7 +237,52 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 
 操作ボタン・透過度のスライダー・題名・地図の切り替えスライダーは、自動非表示の対象です:
 地図のドラッグ中は常に隠れ、`tap-ui-vanish` のときは地図のタップでも隠れます。地図が
-止まってから `tap-duration` の後に戻ります。
+止まってから `tap-duration` の後に戻ります。検索のボタンも同じですが、検索のパネルは
+隠しません（入力の途中・結果を見ている途中に消えないようにするためです）。
+
+### マーカーの検索
+
+`enable-search` を付けると、左上の列に検索のボタン（`search`）が出ます。押すと検索の
+パネル（`search-panel`）が開き、欄（`search-input`）にフォーカスが入ります。
+
+```html
+<maplat-ui app-id="sample" enable-search></maplat-ui>
+```
+
+- **探すもの**: 地図に載っているマーカー（`listPoiLayers()` の全レイヤー。非表示の
+  レイヤーも含む）の、今の言語の名前・住所・説明です。入れた語を空白で分け、全部の語が
+  名前・住所・説明のどれかに含まれるマーカーを出します（全角と半角・大文字と小文字は
+  区別しません）。並びは、名前に当たったもの → 住所 → 説明です。規則は
+  `@maplat/ui/headless` の `searchPois` と同じです（実装は 1 つ）。当たりは 50 件までで、
+  届いたときは状態の行に「50 件以上」と出します
+- **送り方**: Enter か「検索」ボタン（`search-submit`）で探します。打つたびには探しません。
+  IME の変換を確定する Enter では探しません。空のまま送ると、入力を促す文を出します
+- **外へ送るもの**: ありません。検索は端末の中だけで行い、入れた語もマーカーの中身も、
+  どこにも送りません。状態 URL（`om:` など）・`restore-session` にも書きません。一覧の行に
+  マーカーの画像は置きません（画像の取得が、当たったマーカーを画像の置き場所へ知らせる
+  ことになるためです）
+- **結果**: 状態の行（`search-status`。`role="status"`）に件数を、その下に一覧
+  （`search-results`）を出します。1 種類で 10 件を超える分は「さらに表示」
+  （`search-more`）で出します。0 件のときは、入れた語を添えて知らせます
+- **行を開く**: 行（`search-result`）を押すと、その下に本文（`search-result-detail`）が
+  開き、そのマーカーを選びます（`selectMarker`。地図が寄ります）。もう一度押すと閉じて
+  選択を外します。本文の「マーカーの詳しい情報を開く」（`search-open-marker`）は、
+  `openMarker()` と同じく POI の吹き出しを開きます。非表示のレイヤーのマーカーは選んでも
+  地図に出ないので、行に「非表示のレイヤ」と書きます
+- **閉じる・消す**: 閉じるボタン（`search-close`）・Esc・検索のボタンでパネルを閉じても、
+  結果は残ります（検索のボタンに `data-has-results` が付き、色が濃くなります）。
+  「検索結果を消す」（`search-clear`）は状態の行の右にあります
+- **マーカーを隠しているとき**: マーカー非表示（`setHideMarker(true)`）の間は、結果が
+  地図に見えない理由と「マーカーを表示する」（`search-show-markers`）を出します
+- **地図・言語を替えたとき**: 同じ語で、今の地図のマーカーを今の言語で探し直します
+- **狭い画面**: 幅 600px 未満では、パネルは下から出る板になります（高さは中身に合わせ、
+  枠の 45% まで）。開いている間は、重なる下の部品（地図の切り替えスライダー・透過度の
+  スライダー・左下と右下の列）を隠します。画面キーボードなどで見える範囲が狭まると、
+  板はその上へ上がります（`visualViewport`）。板が出る動きは
+  `prefers-reduced-motion: reduce` で止めます
+- 広い画面でパネルが地図の題名と重なる間は、題名を隠します
+
+検索は地図にレイヤーもマーカーも足しません（`poi_number`・マーカー一覧は変わりません）。
 
 ### POI のメディアとテンプレート
 
@@ -419,6 +466,7 @@ MaplatCore-Pro と組んだときは、ページは `ui.app` を通して子の 
 `maplat-ui::part(name)` と CSS 変数で当ててください。旧の class 名からの対応・部品の
 一覧・CSS 変数は [移行ガイド](migration-ui-shadow-dom.ja.md) にあります（主な部品だけです）。
 `part` 名の正本は `src/element/maplat-ui.ts`・`src/element/slider.ts`・
+`src/element/search.ts`（`search-*`）・
 `src/element/share.ts`（`qr-code`）・`src/element/poi-html.ts`（`poi-html`・`poi-iframe`）
 です。CSS 変数は
 `--maplat-poi-media-theme-color`・`--maplat-poi-media-navigation-color`（POI のメディアの

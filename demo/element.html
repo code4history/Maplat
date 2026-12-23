@@ -43,6 +43,8 @@
     // ?app=<appID> で開く設定ファイル（apps/<appID>.json）を替える（既定は sample。app-id は起動時のみのキー）
     const appParam = new URLSearchParams(location.search).get("app");
     if (appParam && /^[\w-]+$/.test(appParam)) ui.setAttribute("app-id", appParam);
+    // ?search=1 で検索のボタンとパネルを出す（地図に載っているマーカーを端末の中で探す）
+    if (new URLSearchParams(location.search).get("search") === "1") ui.setAttribute("enable-search", "");
     // ?cache=1 でタイルのキャッシュの節を有効にする（enable-cache も起動時のみのキー）
     if (new URLSearchParams(location.search).get("cache") === "1") ui.setAttribute("enable-cache", "");
     customElements.whenDefined("maplat-ui").then(() => ui.ready).then(
