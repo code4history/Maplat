@@ -275,10 +275,43 @@ describe("createLocationSession: search", () => {
       a.search.mock.calls[0] as unknown as [unknown, LocationCallContext]
     )[1];
     expect(context.lang).toBe("en");
-    // 429 では止めない（次の検索でまた呼ぶ）
+    // 429 では止めない（disabled に入れない）。待ち秒数を知らされたので、その間は提供元を呼ばず、
+    // 残りの秒数を持つ rate-limited を返す。過ぎたら、また呼ぶ
     expect(session.disabled.size).toBe(0);
+    const began = Date.now();
+    const now = vi.spyOn(Date, "now");
+    try {
+      now.mockReturnValue(began + 5000);
+      const again = await session.search({ text: "見本" });
+      expect(b.search).toHaveBeenCalledTimes(1);
+      expect(a.search).toHaveBeenCalledTimes(2);
+      const waiting = again[1];
+      expect(waiting.ok).toBe(false);
+      if (!waiting.ok) {
+        expect(waiting.error.code).toBe("rate-limited");
+        expect(waiting.error.reason).toBe("monthly-limit");
+        expect(waiting.error.retryAfterSec).toBeGreaterThan(0);
+        expect(waiting.error.retryAfterSec).toBeLessThanOrEqual(7);
+      }
+      now.mockReturnValue(began + 13000);
+      await session.search({ text: "見本" });
+      expect(b.search).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("待ち秒数を知らされない 429 は、次の検索でまた呼ぶ", async () => {
+    const limited = {
+      id: "limited",
+      search: vi.fn(async () => {
+        throw new LocationProviderError("rate-limited");
+      })
+    };
+    const session = createLocationSession([limited]);
     await session.search({ text: "見本" });
-    expect(b.search).toHaveBeenCalledTimes(2);
+    await session.search({ text: "見本" });
+    expect(limited.search).toHaveBeenCalledTimes(2);
   });
 
   it("空の入力では提供元を呼ばない", async () => {

@@ -383,6 +383,103 @@ describe("createInoProvider: route", () => {
     );
     expect(out.routes).toEqual([]);
   });
+
+  it("乗り換え: 直行の案（direct[]）も routes に入れる（乗り換えの案の後。線は [経度, 緯度] のまま）", async () => {
+    // 線は [[経度, 緯度], …]（並べ替えない）。口へ送る点は「緯度,経度」
+    const transitLine = [
+      [141.15, 39.7],
+      [141.2, 39.75]
+    ];
+    const directLine = [
+      [141.15, 39.7],
+      [141.18, 39.72],
+      [141.2, 39.75]
+    ];
+    const { fn, calls } = fakeFetch(
+      reply(200, {
+        itineraries: [
+          { minutes: 20, legs: [{ mode: "BUS", line: transitLine }] }
+        ],
+        direct: [
+          {
+            minutes: 48,
+            km: 3.6,
+            legs: [
+              { mode: "WALK", from: "出発地", to: "目的地", line: directLine }
+            ]
+          },
+          "not an object"
+        ]
+      })
+    );
+    const out = await createInoProvider({ apiKey: KEY, fetch: fn }).route!(
+      { from: [141.15, 39.7], to: [141.2, 39.75], mode: "transit" },
+      context()
+    );
+    expect(calls[0].url.searchParams.get("from")).toBe("39.7,141.15");
+    expect(out.routes).toHaveLength(2);
+    expect(out.routes[0].legs[0]).toEqual({ mode: "bus", line: transitLine });
+    expect(out.routes[1]).toEqual({
+      minutes: 48,
+      km: 3.6,
+      legs: [{ mode: "walk", from: "出発地", to: "目的地", line: directLine }]
+    });
+  });
+
+  it("乗り換え: 乗り換えの案が無く直行の案だけの応答も受ける。どちらも無ければ形の違う応答", async () => {
+    const only = fakeFetch(
+      reply(200, {
+        direct: [
+          {
+            legs: [
+              {
+                mode: "WALK",
+                line: [
+                  [1, 2],
+                  [3, 4]
+                ]
+              }
+            ]
+          }
+        ]
+      })
+    );
+    const out = await createInoProvider({ apiKey: KEY, fetch: only.fn }).route!(
+      { from: [1, 2], to: [3, 4], mode: "transit" },
+      context()
+    );
+    expect(out.routes).toHaveLength(1);
+    const none = fakeFetch(reply(200, { something: "else" }));
+    await expect(
+      createInoProvider({ apiKey: KEY, fetch: none.fn }).route!(
+        { from: [1, 2], to: [3, 4], mode: "transit" },
+        context()
+      )
+    ).rejects.toMatchObject({ code: "failed" });
+  });
+
+  it("徒歩: 線は [経度, 緯度] のまま写す（口へ送る点だけ「緯度,経度」）", async () => {
+    const { fn, calls } = fakeFetch(
+      reply(200, {
+        minutes: 3,
+        km: 0.2,
+        line: [
+          [139.542788, 36.24529],
+          [139.5431, 36.2456]
+        ]
+      })
+    );
+    const out = await createInoProvider({ apiKey: KEY, fetch: fn }).route!(
+      { from: [139.542788, 36.24529], to: [139.5431, 36.2456], mode: "walk" },
+      context()
+    );
+    expect(calls[0].url.searchParams.get("from")).toBe("36.24529,139.542788");
+    expect(calls[0].url.searchParams.get("to")).toBe("36.2456,139.5431");
+    expect(out.routes[0].legs[0].line).toEqual([
+      [139.542788, 36.24529],
+      [139.5431, 36.2456]
+    ]);
+  });
 });
 
 describe("createInoProvider: reverse・warm", () => {
@@ -744,7 +841,7 @@ describe("createInoProvider: セッションと合わせた動き（時間切れ
     expect(globalFetch).not.toHaveBeenCalled();
   });
 
-  it("429 の内訳と待ち秒数は、セッションを通しても保たれる（止めない）", async () => {
+  it("429 の内訳と待ち秒数は、セッションを通しても保たれる（止めないが、待ち秒数の間は呼ばない）", async () => {
     const { fn, mock } = fakeFetch(
       reply(
         429,
@@ -763,7 +860,20 @@ describe("createInoProvider: セッションと合わせた動き（時間切れ
       expect(part.error.retryAfterSec).toBe(60);
     }
     expect(session.disabled.size).toBe(0);
-    await session.search({ text: "x" });
-    expect(mock).toHaveBeenCalledTimes(2);
+    // 知らされた待ち秒数（60 秒）の間は、口を呼ばない。過ぎたら、また呼ぶ
+    const began = Date.now();
+    const now = vi.spyOn(Date, "now");
+    try {
+      now.mockReturnValue(began + 30000);
+      const [waiting] = await session.search({ text: "x" });
+      expect(mock).toHaveBeenCalledTimes(1);
+      expect(waiting.ok === false && waiting.error.code).toBe("rate-limited");
+      expect(waiting.ok === false && waiting.error.reason).toBe("daily-limit");
+      now.mockReturnValue(began + 61000);
+      await session.search({ text: "x" });
+      expect(mock).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
