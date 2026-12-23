@@ -239,6 +239,32 @@ CI=1 PLAYWRIGHT_SKIP_BROWSER_GC=1 node_modules/.bin/playwright test e2e/abc-maps
 - Node.js: v20 or v22（GitHub Actions で検証済みの LTS）
 - pnpm: 12 系（必須・`package.json` が pnpm を強制。CI も 12 系に固定している）
 
+### ブラウザ（POI のメディア）
+
+POI のメディア（`media`・`image` と、POI テンプレートの `<qy-swiper>`）は、同梱の
+Quyuan 2.0（中身は Chuci 2.0）で表示します。使う機能に応じて次が要ります。
+
+- **WebGL 2** — パノラマ・3D モデル・Gaussian の表示と、そのサムネイルの自動生成。
+- **IndexedDB** — サムネイルの無いスライドは、元メディアを fetch してサムネイルを
+  自動で作り、IndexedDB に最大 50 MB 保存します。IndexedDB が使えないときは
+  保存しないだけで、表示はできます。画像の `media` は本体をサムネイルに使うので、
+  自動生成の対象は `thumbnail` の無い動画・YouTube・3D モデル・Gaussian・パノラマと、
+  テンプレートの `thumbnail-url` の無いスライドです。自動で作らせたくないスライドには
+  `thumbnail`（`thumbnail-url`）を書きます。
+- **`https://i.ytimg.com`** — YouTube のスライドのサムネイルを、ここから取得します。
+
+ページに Content Security Policy を掛けているときは、使う機能に応じて次を許可します。
+
+- YouTube のサムネイル: `connect-src` と `img-src` に `https://i.ytimg.com`。
+  再生は `frame-src` に `https://www.youtube.com` と `https://www.youtube-nocookie.com`。
+- サムネイルの自動生成: `img-src` に `blob:` と `data:`、動画は `media-src` に `blob:`。
+  元メディアを fetch するので、メディアの配信元を `connect-src` に入れます。
+- Gaussian: `script-src` に `'wasm-unsafe-eval'`、`worker-src` に `blob:`。
+
+詳しくは [Chuci の README](https://github.com/code4history/Chuci#content-security-policy)
+を参照してください。POI テンプレート（`poiTemplate`・`iconTemplate`）を使うページでは、
+MaplatCore の README にあるとおり `script-src` に `'unsafe-eval'` も要ります。
+
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
 

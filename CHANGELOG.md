@@ -4,13 +4,33 @@
 
 ## [Unreleased]
 
+### Added
+- `@maplat/core` 1.4.0 に追随した。world file だけの地図（三角網なし）・EPSG:3857 以外の CRS の三角網の地図・`viewpointMode` を書いた地図を、今までの地図と同じに使える（#339）。地図データの書き方は MaplatCore の [地図データの仕様](https://github.com/code4history/MaplatCore/blob/master/docs/map-data.ja.md) を参照
+- POI のメディアのビューアに、画像の拡大・縮小・画面に合わせる・回転のボタンとキー（`+` `-` `0` `L` `R`）、操作の説明（「?」）、自動送りの停止ボタンが付いた（Quyuan 2.0 による）
+
 ### Changed
-- POI の `url` を出す iframe（吹き出しとマーカー一覧の本文）に `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を付けた。埋め込んだページは、表示・スクリプト・フォーム・別タブで開くリンクは使えるが、アプリのページ自体（最上位）を別のページへ移すことはできなくなる。あわせて、枠の中では次のものが止まる: `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示。Chrome 系では POI の `url` に PDF を直に入れても枠の中に表示されない。PDF は `directgo`（`blank`）で新しいタブに開く。埋め込み先に送る `Referer` は、ページの referrer の方針にかかわらず、別オリジンの埋め込み先にはオリジンだけになる（同じオリジンへは全 URL、https から http へは送らない）。Wikipedia・YouTube・OpenStreetMap・Google マップの埋め込みと一般のページで、表示と別タブのリンクが変わらないことを確かめた。埋め込んだページから最上位を移す動き（`target="_top"` のリンクなど）に頼っていた POI は、`directgo` を使う
+- **埋め込んだページの中の PDF の表示・ダイアログ・ダウンロードが止まる。** POI の `url` を出す iframe（吹き出しとマーカー一覧の本文）に `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を付けた
+  - 埋め込んだページは、表示・スクリプト・フォーム・別タブで開くリンクは使えるが、アプリのページ自体（最上位）を別のページへ移すことはできなくなる。最上位を移す動き（`target="_top"` のリンクなど）に頼っていた POI は、`directgo` を使う
+  - 枠の中で止まるもの: `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示
+  - Chrome 系では POI の `url` に PDF を直に入れても枠の中に表示されない。PDF は `directgo`（`blank`）で新しいタブに開く
+  - 埋め込み先に送る `Referer` は、ページの referrer の方針にかかわらず、別オリジンの埋め込み先にはオリジンだけになる（同じオリジンへは全 URL、https から http へは送らない）
+  - Wikipedia・YouTube・OpenStreetMap・Google マップの埋め込みと一般のページで、表示と別タブのリンクが変わらないことを確かめた
+- POI のメディアのスライダーとビューアを Quyuan 2.0（`@c4h/quyuan` `^2.0.0`。中身は Chuci 2.0）にした。`media`・`image` の書き方と、POI テンプレートの `<qy-swiper>`・`<qy-swiper-slide>` の書き方は変わらない。見た目と動きが変わる
+  - スライダーの背景が白から黒になる。白に戻すには、ページの CSS で `--cc-slider-background: white` を指定する
+  - サムネイルの無いスライド（`media` の `thumbnail` が無い動画・YouTube・3D モデル・Gaussian・パノラマと、テンプレートの `thumbnail-url` の無いスライド）は、元メディアを fetch してサムネイルを自動で作り、IndexedDB に最大 50 MB 保存する（YouTube は `https://i.ytimg.com` から取得）。`media` の画像は今までどおり本体をサムネイルに使う。`auto-thumbnail="false"` は POI テンプレートのサニタイズで落ちるので、Maplat の中からは自動サムネイルを止められない。作らせたくないスライドには `thumbnail`（`thumbnail-url`）を書く
+  - ビューアがモーダルになる（Tab はビューアの中で回り、裏のページはスクロールしない）
+  - パノラマ・3D モデル・Gaussian の表示に WebGL 2 が要る
+  - `type: "youtube"` は YouTube の動画だけを表示する（前は YouTube と判定できない HTTPS のページもそのまま枠に表示していた）
+  - 配布物の Quyuan の chunk（`dist/quyuan-*.js`）は three.js を同梱して大きくなり、Gaussian の描画は必要なときに別の chunk を読む。UMD 版（`dist/maplat_ui.umd.js`）も Quyuan を同梱するので大きくなる。ES モジュール版を自分で配信するときは `dist/` をまとめて置く
+  - Maplat が登録する Chuci の要素も 2.0 になる。ページから `cc-viewer-*` や `qy-viewer.open()` を直接使っていた場合は、[Quyuan の移行の手順](https://github.com/code4history/Quyuan/blob/master/docs/api/quyuan.ja.md#20-への移行) を参照
+  - CSP を掛けているページで足すものと、ブラウザの条件は README の「動作環境」の節。そのほかの変更は [Quyuan の CHANGELOG](https://github.com/code4history/Quyuan/blob/master/CHANGELOG.md) を参照
+- 地図を切り替えたときの縮尺と方角の引き継ぎが 1.3.0 と変わることがある（`@maplat/core` 1.4.0・`@maplat/transform` 1.2.0 の視点の変換による。[MaplatCore の CHANGELOG](https://github.com/code4history/MaplatCore/blob/master/CHANGELOG.md) を参照）
+- EPSG:3857・4326 以外の CRS の地図では proj4js を使う。ES モジュール版は必要なときだけ追加の chunk を読み、UMD 版は同梱する
 - 状態 URL（`state-url`）を開いたとき、`om:` の POI が `directgo` を持っていても遷移しなくなった（吹き出しも開かない）。`<maplat-ui>` は `directgo` の POI を `om:` に書かないので、要素が書いた URL の復元は変わらない。`openMarker()`（旧 API の `handleMarkerActionById()`）と `restore` プロパティの `openedMarker` は今までどおり遷移する
 - 状態 URL に書く地図・背景地図・隠した層・開いた POI の ID を、`encodeURIComponent` で書くようにした。`/`・`?`・`#` などを含む ID も読み直すと同じ ID に戻る。英数字・`_`・`-`・`.` だけの ID は書き方が変わらない。POI の ID の `#` は `%23` になる（例: `om:main%23p1`）。前の版が書いた URL（`om:main#p1`）も今までどおり読める
 
 ### Removed
-- デモ（Pages）に出ていた、タイル作成ツールが出した古い見本の HTML 2 本（`public/tiles/morioka_ndl_affine/googlemaps.html`・`openlayers.html`）を消した。アプリもデモも使っていない。npm の配布物には元から入っていない。Pages に出る `public/` の HTML も、`index.html` と同じく第三者の配布物に `integrity` を求める試験の対象にした
+- デモ（Pages）に出ていた、タイル作成ツールが出した古い見本の HTML 2 本（`public/tiles/morioka_ndl_affine/googlemaps.html`・`openlayers.html`）を消した。アプリもデモも使っていない。npm の配布物には元から入っていない
 
 ## [1.3.0] - 2026-12-07
 
