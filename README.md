@@ -300,6 +300,38 @@ Without `CI=1`, Playwright opens a visible browser window in an environment that
 - Node.js: v20 or v22 (LTS tested via GitHub Actions)
 - pnpm: 12.x (required; `package.json` enforces pnpm, and CI is pinned to 12.x)
 
+### Browser (POI media)
+
+POI media (`media` / `image`, and `<qy-swiper>` in POI templates) is shown with
+the bundled Quyuan 2.0 (Chuci 2.0 inside). Depending on the features you use,
+it needs the following.
+
+- **WebGL 2** — panorama, 3D model and Gaussian viewing, and automatic
+  thumbnails for them.
+- **IndexedDB** — a slide without a thumbnail gets an automatic one: the source
+  media is fetched and the result is stored in IndexedDB (up to 50 MB). Without
+  IndexedDB the thumbnails are just not stored; viewing still works. An image in
+  `media` uses itself as its thumbnail, so automatic thumbnails apply to videos,
+  YouTube, 3D models, Gaussian and panoramas without `thumbnail`, and to
+  template slides without `thumbnail-url`. Write `thumbnail` (`thumbnail-url`)
+  on a slide that should not get an automatic thumbnail.
+- **`https://i.ytimg.com`** — thumbnails of YouTube slides are fetched from here.
+
+If the page sets a Content Security Policy, allow the following for the features
+you use.
+
+- YouTube thumbnails: `https://i.ytimg.com` in `connect-src` and `img-src`.
+  Playback uses `https://www.youtube.com` and `https://www.youtube-nocookie.com`
+  in `frame-src`.
+- Automatic thumbnails: `blob:` and `data:` in `img-src`, and `blob:` in
+  `media-src` for videos. The source media is fetched, so add the origins that
+  serve your media to `connect-src`.
+- Gaussian: `'wasm-unsafe-eval'` in `script-src` and `blob:` in `worker-src`.
+
+See the [Chuci README](https://github.com/code4history/Chuci#content-security-policy)
+for details. A page that uses POI templates (`poiTemplate` / `iconTemplate`)
+also needs `'unsafe-eval'` in `script-src`, as the MaplatCore README says.
+
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
 
