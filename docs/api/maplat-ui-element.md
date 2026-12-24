@@ -751,8 +751,8 @@ with `?app=annotation-sample`). The place names are fictional.
   to it.
 - **Texts**: the default layer name and the tag (`annotation.layer_name`,
   `annotation.badge`) come in 11 languages.
-- **Without the element**: `@maplat/ui/headless` exports `parseAnnotations`,
-  `selectAnnotations` and `buildAnnotationIcon`
+- **Without the element**: `@maplat/ui/headless` exports `parseAnnotations`
+  and `selectAnnotations`
   ([Annotation layers](maplat-ui-headless.md#annotation-layers)).
 
 ### POI media and templates

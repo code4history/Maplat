@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { defineMockMaplatApp } from "@maplat/core/conformance";
 import { MAPLAT_UI_TAG } from "@maplat/core/common";
 import { defineMaplatUi, type MaplatUiElement } from "../src/element";
-import { ANNOTATION_LAYER_PREFIX } from "../src/headless";
+import { ANNOTATION_LAYER_PREFIX } from "../src/headless/annotation";
 
 defineMockMaplatApp();
 defineMaplatUi();

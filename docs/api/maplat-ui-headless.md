@@ -584,21 +584,20 @@ whatever converts it for the map being shown.
 
 ## Annotation layers
 
-The validation and drawing rules behind the annotation layers of `<maplat-ui>` (the
+The validation and visibility rules behind the annotation layers of `<maplat-ui>` (the
 `annotations` key of the app's setting file; see
 [Annotation layers](maplat-ui-element.md#annotation-layers)). It touches no DOM and
 no network.
 
 ```typescript
-import { parseAnnotations, selectAnnotations, buildAnnotationIcon, pickLocalized } from '@maplat/ui/headless';
+import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
 
 const { layers, warnings } = parseAnnotations(appData.annotations);   // untrusted input → checked layers
 const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
 for (const { layer, items } of visible) {
   for (const item of items) {
     const text = pickLocalized(item.text, 'en') ?? '';
-    const icon = buildAnnotationIcon(text, { color: layer.color, size: layer.size, lang: 'en' });
-    // icon.url is a data: URL of an SVG whose bottom centre is the position
+    // draw text at item.lnglat (or the old-map position item.x, item.y) with layer.color and layer.size
   }
 }
 ```
@@ -614,17 +613,6 @@ for (const { layer, items } of visible) {
 - **`selectAnnotations(layers, { mapId?, zoom? })`** — the layers and items that
   show for that map and Web Mercator zoom (`inZoomRange` is the single-range test).
   A layer without a visible item is left out.
-- **`buildAnnotationIcon(text, { color, size, selected?, lang?, measure? })`** — an
-  SVG image of the text (`\n` splits lines; a line over `ANNOTATION_LINE_MAX` (40)
-  characters is wrapped, up to `ANNOTATION_MAX_RENDER_LINES` (8) lines; see
-  `wrapAnnotationText`) with a white outline and a dot at the bottom centre. `lang`
-  is written to the SVG and picks the font list (`annotationFontStack(lang)`:
-  Japanese, Simplified and Traditional Chinese, Korean, others).
-  `measure(text, sizePx)` can be given (for example from a canvas); without it a
-  width estimate is used. Text and colour are escaped and checked, so no markup can
-  be injected.
-- **`annotationLayerKey(id)` / `isAnnotationKey(key)`** — the reserved POI layer id
-  (`maplat-ui-annotation:<id>`) and its test.
 
 ## See also
 

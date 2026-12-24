@@ -7,23 +7,26 @@ import { resolve } from "path";
 import {
   ANNOTATION_DEFAULT_COLOR,
   ANNOTATION_DEFAULT_SIZE,
-  ANNOTATION_LAYER_PREFIX,
-  ANNOTATION_LINE_MAX,
   ANNOTATION_MAX_ITEMS,
   ANNOTATION_MAX_ITEMS_PER_LAYER,
   ANNOTATION_MAX_LAYERS,
-  ANNOTATION_MAX_RENDER_LINES,
   ANNOTATION_TEXT_MAX,
+  inZoomRange,
+  parseAnnotations,
+  selectAnnotations
+} from "../src/headless";
+import * as publicApi from "../src/headless";
+import {
+  ANNOTATION_LAYER_PREFIX,
+  ANNOTATION_LINE_MAX,
+  ANNOTATION_MAX_RENDER_LINES,
   annotationFontStack,
   annotationLayerKey,
   buildAnnotationIcon,
   estimateTextWidth,
-  inZoomRange,
   isAnnotationKey,
-  parseAnnotations,
-  selectAnnotations,
   wrapAnnotationText
-} from "../src/headless";
+} from "../src/headless/annotation";
 
 const layer = (extra: Record<string, unknown> = {}) => ({
   id: "tr",
@@ -463,5 +466,26 @@ describe("外へ出さない", () => {
       ])
         expect(src, `${file}: ${word}`).not.toContain(word);
     }
+  });
+});
+
+describe("公開の入口（@maplat/ui/headless）", () => {
+  it("描き方の代用（文字の画像・予約のレイヤーの id）は公開しない", () => {
+    const names = Object.keys(publicApi);
+    for (const name of [
+      "ANNOTATION_FONT_STACK",
+      "ANNOTATION_LAYER_PREFIX",
+      "ANNOTATION_LINE_MAX",
+      "ANNOTATION_MAX_RENDER_LINES",
+      "annotationFontStack",
+      "annotationLayerKey",
+      "buildAnnotationIcon",
+      "estimateTextWidth",
+      "isAnnotationKey",
+      "wrapAnnotationText"
+    ])
+      expect(names).not.toContain(name);
+    expect(names).toContain("parseAnnotations");
+    expect(names).toContain("selectAnnotations");
   });
 });

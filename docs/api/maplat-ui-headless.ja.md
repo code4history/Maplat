@@ -483,19 +483,18 @@ store.remove(memo.id);
 ## 表記レイヤー
 
 `<maplat-ui>` の表記レイヤー（アプリの設定ファイルの `annotations`。
-[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査と描き方の規則です。DOM にも通信にも
+[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査と見え方の規則です。DOM にも通信にも
 触れません。
 
 ```typescript
-import { parseAnnotations, selectAnnotations, buildAnnotationIcon, pickLocalized } from '@maplat/ui/headless';
+import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
 
 const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤー
 const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
 for (const { layer, items } of visible) {
   for (const item of items) {
     const text = pickLocalized(item.text, 'ja') ?? '';
-    const icon = buildAnnotationIcon(text, { color: layer.color, size: layer.size, lang: 'ja' });
-    // icon.url は SVG の data: URL。下端の中央が位置
+    // item.lnglat（または古地図の座標 item.x・item.y）に、layer.color・layer.size で text を描く
   }
 }
 ```
@@ -508,14 +507,6 @@ for (const { layer, items } of visible) {
   （負の値は捨てて知らせます）。
 - **`selectAnnotations(layers, { mapId?, zoom? })`** — その地図・Web メルカトルの zoom で見えるレイヤーと
   表記（1 つも無いレイヤーは含めません）。範囲 1 つの判定は `inZoomRange` です。
-- **`buildAnnotationIcon(text, { color, size, selected?, lang?, measure? })`** — 文字（`\n` で行を分ける。
-  1 行が `ANNOTATION_LINE_MAX`（40）字を超えたら折り返し、`ANNOTATION_MAX_RENDER_LINES`（8）行まで。
-  `wrapAnnotationText` 参照）の SVG の画像（白い縁と、下端の中央の点つき）。`lang` は SVG に書かれ、書体の並びを
-  選びます（`annotationFontStack(lang)`。日本語・簡体字・繁体字・ハングル・それ以外）。`measure(text, sizePx)`
-  を渡せます（canvas で測るなど）。無ければ幅を見積もります。文字と色は逃がして確かめるので、マークアップを
-  差し込めません。
-- **`annotationLayerKey(id)`・`isAnnotationKey(key)`** — 予約の POI レイヤーの id
-  （`maplat-ui-annotation:<id>`）と、その判定。
 
 ## 関連
 

@@ -122,10 +122,10 @@ export type {
   MemoStore
 } from "./memo";
 // 表記レイヤー（地図の上に翻訳や説明の文字を置く。アプリの設定ファイルの `annotations` に作り手が書く）。
-// 設定の検査・見える表記の選び方・文字の画像（SVG）の作り方で、通信の口は持たない。
+// 設定の検査・見える表記の選び方で、通信の口は持たない。文字の画像（SVG）と予約のレイヤーの id は、
+// <maplat-ui> の中だけの描き方（Core に文字を置く口が無い間の代用）なので、ここからは公開しない。
 export {
   ANNOTATIONS_KEY,
-  ANNOTATION_LAYER_PREFIX,
   ANNOTATION_MAX_LAYERS,
   ANNOTATION_MAX_ITEMS_PER_LAYER,
   ANNOTATION_MAX_ITEMS,
@@ -133,30 +133,18 @@ export {
   ANNOTATION_DESC_MAX,
   ANNOTATION_MAX_LINES,
   ANNOTATION_DESC_MAX_LINES,
-  ANNOTATION_LINE_MAX,
-  ANNOTATION_MAX_RENDER_LINES,
   ANNOTATION_DEFAULT_COLOR,
   ANNOTATION_DEFAULT_SIZE,
   ANNOTATION_SIZE_MIN,
   ANNOTATION_SIZE_MAX,
-  ANNOTATION_FONT_STACK,
-  annotationFontStack,
-  wrapAnnotationText,
   parseAnnotations,
-  annotationLayerKey,
-  isAnnotationKey,
   inZoomRange,
-  selectAnnotations,
-  estimateTextWidth,
-  buildAnnotationIcon
+  selectAnnotations
 } from "./annotation";
 export type {
   AnnotationItem,
   AnnotationLayer,
   ParsedAnnotations,
   AnnotationContext,
-  AnnotationSelection,
-  MeasureText,
-  AnnotationIconOptions,
-  AnnotationIcon
+  AnnotationSelection
 } from "./annotation";

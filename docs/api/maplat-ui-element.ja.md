@@ -612,8 +612,8 @@ ui.inoApiKey = '<公開用の鍵>';
   表記の吹き出しには共有（コピー・X・Facebook・QR）を出しません。`desc` の無い表記は何も開きません。
   マーカーの一覧では、その行に矢印を出さず、押すと表記を選んで地図をそこへ移すだけです。
 - **文言**: 既定のレイヤー名と札（`annotation.layer_name`・`annotation.badge`）は 11 言語です。
-- **要素を使わないとき**: `@maplat/ui/headless` の `parseAnnotations`・`selectAnnotations`・
-  `buildAnnotationIcon` を使えます（[表記レイヤー](maplat-ui-headless.ja.md#表記レイヤー)）。
+- **要素を使わないとき**: `@maplat/ui/headless` の `parseAnnotations`・`selectAnnotations` を
+  使えます（[表記レイヤー](maplat-ui-headless.ja.md#表記レイヤー)）。
 
 ### POI のメディアとテンプレート
 
