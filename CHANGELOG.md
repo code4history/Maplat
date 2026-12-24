@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.4.0-rc.1] - 2026-12-24
 
 ### Added
 - `@maplat/core` 1.4.0 に追随した。world file だけの地図（三角網なし）・EPSG:3857 以外の CRS の三角網の地図・`viewpointMode` を書いた地図を、今までの地図と同じに使える（#339）。地図データの書き方は MaplatCore の [地図データの仕様](https://github.com/code4history/MaplatCore/blob/master/docs/map-data.ja.md) を参照

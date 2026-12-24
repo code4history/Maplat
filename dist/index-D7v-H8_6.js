@@ -1,5 +1,5 @@
-import { p as D, m as L, t as v, a as A, b as U, r as C, P as R, B as N } from "./index-DJzyYtRf.js";
-class P {
+import { p as D, m as L, G as v, a as A, b as C, r as U, x as R, C as N } from "./index-D-3y8eUP.js";
+class T {
   constructor() {
     this.disposed = !1;
   }
@@ -77,7 +77,7 @@ function ie(i, e) {
   for (let s = 0; s < n; s++)
     i[i.length] = t[s];
 }
-function T(i, e) {
+function O(i, e) {
   const t = i.length;
   if (t !== e.length)
     return !1;
@@ -104,10 +104,10 @@ function oe(i) {
   let e, t, n;
   return function() {
     const s = Array.prototype.slice.call(arguments);
-    return (!t || this !== n || !T(s, t)) && (n = this, t = s, e = i.apply(this, s)), e;
+    return (!t || this !== n || !O(s, t)) && (n = this, t = s, e = i.apply(this, s)), e;
   };
 }
-function O(i) {
+function P(i) {
   for (const e in i)
     delete i[e];
 }
@@ -140,7 +140,7 @@ class B {
     this.propagationStopped = !0;
   }
 }
-class H extends P {
+class H extends T {
   /**
    * @param {*} [target] Default event target for dispatched events.
    */
@@ -202,7 +202,7 @@ class H extends P {
    * @override
    */
   disposeInternal() {
-    this.listeners_ && O(this.listeners_);
+    this.listeners_ && P(this.listeners_);
   }
   /**
    * Get the listeners for a specified event type. Listeners are returned in the
@@ -238,7 +238,7 @@ class H extends P {
 }
 let b = null;
 function $() {
-  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-DINeLpvH.js").then(
+  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-Iwu0PW5j.js").then(
     () => {
     },
     (i) => {
@@ -342,7 +342,7 @@ function V(i) {
   }
   return p;
 }
-const F = /* @__PURE__ */ new Set([
+const G = /* @__PURE__ */ new Set([
   "init",
   "use",
   "services",
@@ -363,7 +363,7 @@ const F = /* @__PURE__ */ new Set([
   "languages",
   "resolvedLanguage"
 ]);
-function G(i) {
+function F(i) {
   const e = /* @__PURE__ */ new Set(), t = /* @__PURE__ */ new Set(), n = () => i(), o = {
     get language() {
       const r = n();
@@ -393,7 +393,7 @@ function G(i) {
   };
   return new Proxy(o, {
     get(r, a, u) {
-      return a in r || typeof a != "string" || !F.has(a) ? Reflect.get(r, a, u) : (I(
+      return a in r || typeof a != "string" || !G.has(a) ? Reflect.get(r, a, u) : (I(
         t,
         a,
         `ui.i18n.${a}() is not available on the compatibility layer (backed by <maplat-ui>).`
@@ -481,7 +481,7 @@ function j(i) {
   };
   return g;
 }
-function _(i, e) {
+function x(i, e) {
   const t = () => i()?.slider(e) ?? null, n = () => t()?.items ?? [], s = () => t()?.selectedMapID ?? null;
   return {
     get el() {
@@ -579,10 +579,10 @@ const q = [
   "markerList",
   "translateUI"
 ];
-let x = !1;
+let _ = !1;
 const W = "MaplatUi: the MaplatUi class is deprecated and will be removed in 2.0. Use the <maplat-ui> element (@maplat/ui/element) with <maplat-app> instead.";
 function Y() {
-  x || (x = !0, console.warn(W));
+  _ || (_ = !0, console.warn(W));
 }
 class k extends H {
   /** Core の `MaplatApp`（`lifecycle:setting-loaded` で入る。それまでは undefined）。 */
@@ -637,7 +637,7 @@ class k extends H {
   #l;
   /** 旧 API のコンストラクタ。`stateUrl` のときだけ、旧と同じく自分から起動を始める。 */
   constructor(e) {
-    super(), Y(), this.appOption = e ?? {}, this.html_id_seed = `${Math.floor(Math.random() * 9e3) + 1e3}`, this.#r = J(e), this.sliderNew = j(() => this.#e ?? null), this.contextMenu = V(() => this.#e ?? null), this.baseSwiper = _(() => this.#e ?? null, "base"), this.overlaySwiper = _(
+    super(), Y(), this.appOption = e ?? {}, this.html_id_seed = `${Math.floor(Math.random() * 9e3) + 1e3}`, this.#r = J(e), this.sliderNew = j(() => this.#e ?? null), this.contextMenu = V(() => this.#e ?? null), this.baseSwiper = x(() => this.#e ?? null, "base"), this.overlaySwiper = x(
       () => this.#e ?? null,
       "overlay"
     ), this.swipers = { base: this.baseSwiper, overlay: this.overlaySwiper }, this.enableShare = e.enableShare === !0, this.enableBorder = e.enableBorder === !0, this.enableHideMarker = e.enableHideMarker === !0, this.enableMarkerList = e.enableMarkerList === !0, this.enablePoiHtmlNoScroll = e.enablePoiHtmlNoScroll === !0, this.alwaysGpsOn = e.alwaysGpsOn === !0, this.disableNoimage = e.disableNoimage === !0, this.isTouch = typeof window < "u" && "ontouchstart" in window, this.appEnvelope = e.appEnvelope, this.waitReady = () => this.#a(), this.appOption.stateUrl === !0 && queueMicrotask(() => {
@@ -713,7 +713,7 @@ class k extends H {
   }
   /** 旧 `areaIndex`（4 点の多角形の面積）。 */
   areaIndex(e) {
-    return U(e);
+    return C(e);
   }
   /** 旧 `checkOverlayID`（重ねる地図の行にその地図があるか）。 */
   checkOverlayID(e) {
@@ -733,7 +733,7 @@ class k extends H {
   }
   /** 旧 `resolveRelativeLink`（相対 URL の解決）。 */
   resolveRelativeLink(e, t) {
-    return C(e, t);
+    return U(e, t);
   }
   /** 旧 `showToast`（短い知らせ）。 */
   showToast(e, t) {
@@ -805,7 +805,7 @@ class k extends H {
   /** 旧 `ui.i18n`（限定 facade。`docs/api/migration-ui-shadow-dom.ja.md` の「型の変化」を参照）。 */
   get i18n() {
     if (this.#e)
-      return this.#l ??= G(() => this.#e ?? null), this.#l;
+      return this.#l ??= F(() => this.#e ?? null), this.#l;
   }
   /**
    * 旧 `ui.i18n = …` は受けない（翻訳ライブラリのインスタンスはもう無い。限定 facade だけを返す）。
@@ -980,15 +980,15 @@ function Q(i, e) {
 }
 export {
   B,
-  P as D,
+  T as D,
   k as M,
   H as T,
   S as V,
   E as a,
   ee as b,
-  O as c,
+  P as c,
   ie as d,
-  T as e,
+  O as e,
   ae as f,
   te as g,
   re as h,

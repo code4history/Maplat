@@ -19,5 +19,5 @@ export interface StateUrlValues {
  * @returns "#!" で始まらない・地図（s:）が無いときは null（旧も地図が無ければ復元しない）
  */
 export declare function parseStateHash(hash: string): Restore | null;
-/** 状態を URL の "#!" の後ろの文字列にする（旧 updateUrl と同じ並び・同じ省略の規則）。 */
+/** 状態を URL の "#!" の後ろの文字列にする（旧 updateUrl と同じ並び・同じ省略の規則）。ID は `encodePart` で書く。 */
 export declare function buildStatePath(v: StateUrlValues): string;
