@@ -77,7 +77,9 @@ export interface MemoHost {
     items: MemoMenuItem[],
     clientX: number,
     clientY: number,
-    label: string
+    label: string,
+    /** タッチ・ペンの入口か（メニューの項目を押しやすい高さにする）。 */
+    touch?: boolean
   ): void;
   closeMenu(): void;
   /** 今の地図の中心（経緯度）。 */
@@ -182,6 +184,10 @@ export class MemoController {
   #unsubscribe: (() => void) | null = null;
   #storageListener: ((evt: StorageEvent) => void) | null = null;
   #enabled = false;
+  /** 長押しの回数（位置を調べている間に取り消された・次の長押しが来たことを見分ける）。 */
+  #pressSeq = 0;
+  /** 長押しで出したメニューが出ているか。 */
+  #menuShown = false;
   // 地図に描いている並びの写し（同じ並びなら描き直さない）
   #drawnKey = "";
   // 編集中のメモ（null なら追加）・追加するときの位置
@@ -338,21 +344,26 @@ export class MemoController {
   // ---- 長押し・メニュー ----
 
   /** 長押し・右クリックの位置に「ここにメモを追加」のメニューを出す。位置を経緯度にできないときは知らせる。 */
-  async onLongPress(clientX: number, clientY: number) {
+  async onLongPress(clientX: number, clientY: number, touch = false) {
     if (!this.#enabled) return;
     const app = this.#host.app();
     if (!app) return;
+    const seq = ++this.#pressSeq;
+    this.#menuShown = false;
     let point: { longitude: number; latitude: number } | null | undefined;
     try {
       point = await app.clientPointToLngLat(clientX, clientY);
     } catch {
       point = null;
     }
+    // 位置を調べている間に、押したまま動かされた（長押しの取り消し）・別の長押しが来た
+    if (seq !== this.#pressSeq) return;
     if (!point || !Number.isFinite(point.longitude)) {
       this.#host.toast(this.#host.t("memo.out_of_range"));
       return;
     }
     const lnglat: [number, number] = [point.longitude, point.latitude];
+    this.#menuShown = true;
     this.#host.menuAt(
       [
         {
@@ -363,8 +374,20 @@ export class MemoController {
       ],
       clientX,
       clientY,
-      this.#host.t("memo.menu_label")
+      this.#host.t("memo.menu_label"),
+      touch
     );
+  }
+
+  /**
+   * 長押しが成立した後に、押したまま大きく動かされた: メニューを閉じる（まだ出ていなければ出さない）。
+   * 長押しで出したメニューだけを閉じる。
+   */
+  cancelLongPress() {
+    this.#pressSeq++;
+    if (!this.#menuShown) return;
+    this.#menuShown = false;
+    this.#host.closeMenu();
   }
 
   // ---- 一覧 ----
@@ -582,6 +605,8 @@ export class MemoController {
     this.#q(".memo-delete-no").textContent = t("memo.delete_cancel");
     this.#resetDeleteConfirm();
     this.#showError("");
+    // 一覧の上に重ねるとき、一覧が半透明の背景越しに透けないよう、編集の間だけ一覧を隠す
+    this.#list.classList.toggle("behind", !this.#list.hidden);
     this.#host.openModal(this.#edit);
     titleInput.focus({ preventScroll: true });
   }
@@ -590,6 +615,7 @@ export class MemoController {
     if (this.#edit.hidden) return;
     this.#editingId = null;
     this.#pending = null;
+    this.#list.classList.remove("behind");
     this.#host.closeModal(this.#edit);
   }
 

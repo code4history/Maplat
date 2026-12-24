@@ -17,8 +17,12 @@ export const MEMO_TITLE_MAX = 100;
 export const MEMO_BODY_MAX = 2000;
 /** 1 つのアプリに置けるメモの数の上限。 */
 export const MEMO_MAX_COUNT = 500;
-/** 書き出し・読み込みの JSON の大きさの上限（文字数）。 */
-export const MEMO_IMPORT_MAX_CHARS = 2_000_000;
+/**
+ * 書き出し・読み込みの JSON の大きさの上限（文字数）。自分で書き出した最大のファイル
+ * （MEMO_MAX_COUNT 件・題と本文が上限いっぱいで、すべての文字が 2 文字ぶんに展開されるもの。整形つき）が
+ * 収まる大きさにしてある（spec/headless-memo.spec.ts で確かめる）。
+ */
+export const MEMO_IMPORT_MAX_CHARS = 2_500_000;
 /** 書き出しの JSON の形の名前と版。 */
 export const MEMO_EXPORT_FORMAT = "maplat-memos";
 export const MEMO_FORMAT_VERSION = 1;
@@ -115,6 +119,10 @@ const CONTROL =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
 
+// 対にならないサロゲート（JSON に書くと 6 文字に展開され、他の道具でも読めなくなる）
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
 /** 題の正規化（改行は空白 1 つにし、前後の空白を落とす・上限で切る）。 */
 export function cleanMemoTitle(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -122,6 +130,7 @@ export function cleanMemoTitle(value: unknown): string {
     value
       .replace(/\r\n?|\n/g, " ")
       .replace(CONTROL, "")
+      .replace(LONE_SURROGATE, "")
       .trim(),
     MEMO_TITLE_MAX
   );
@@ -131,7 +140,11 @@ export function cleanMemoTitle(value: unknown): string {
 export function cleanMemoBody(value: unknown): string {
   if (typeof value !== "string") return "";
   return clip(
-    value.replace(/\r\n?/g, "\n").replace(CONTROL, "").trim(),
+    value
+      .replace(/\r\n?/g, "\n")
+      .replace(CONTROL, "")
+      .replace(LONE_SURROGATE, "")
+      .trim(),
     MEMO_BODY_MAX
   );
 }
@@ -324,7 +337,9 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
   const stamp = () => now().toISOString();
 
   /** 保存先から読む。壊れていたら、別の名前に退避して空から始める。 */
-  const load = () => {
+  const load = (keep = false) => {
+    // 読み直し（keep）のときは、読めなかった・保存できていない分を消さないよう、今の中身を覚えておく
+    const previous = keep ? { memos, visible } : null;
     memos = [];
     visible = true;
     recovered = false;
@@ -334,6 +349,10 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
       raw = storage.getItem(key);
     } catch {
       persistent = false;
+      if (previous) {
+        memos = previous.memos;
+        visible = previous.visible;
+      }
       return;
     }
     if (raw === null) return;
@@ -344,6 +363,8 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
       const saved = data as Partial<Saved>;
       if (
         !isFiniteNumber(saved.version) ||
+        !Number.isInteger(saved.version) ||
+        saved.version < 1 ||
         saved.version > MEMO_FORMAT_VERSION ||
         !Array.isArray(saved.memos)
       )
@@ -351,7 +372,8 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
       const seen = new Set<string>();
       for (const item of saved.memos) {
         const memo = normalizeMemo(item, stamp());
-        if (memo && !seen.has(memo.id) && memos.length < MEMO_MAX_COUNT) {
+        // 上限を超える件も黙って切らない（追加は上限で断る。ほかの端末・版が書いた分を失わない）
+        if (memo && !seen.has(memo.id)) {
           seen.add(memo.id);
           memos.push(memo);
         }
@@ -484,17 +506,40 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
     },
     exportJson: () => serializeMemos(memos),
     importMemos(parsed, mode = "merge") {
+      // 渡された結果を信用せず、parseMemoJson と同じ確かめ（形・id・位置・正規化・同じ id の重なり）を通す
+      if (
+        parsed === null ||
+        typeof parsed !== "object" ||
+        !Array.isArray(parsed.memos)
+      )
+        throw new MemoError("format");
+      if (parsed.memos.length > MEMO_MAX_COUNT) throw new MemoError("limit");
+      const stamped = stamp();
+      const incoming = new Map<string, MapMemo>();
+      for (const raw of parsed.memos) {
+        const memo = normalizeMemo(raw, stamped);
+        if (memo && !incoming.has(memo.id)) incoming.set(memo.id, memo);
+      }
       const base = mode === "replace" ? [] : memos.slice();
       const byId = new Map(base.map(memo => [memo.id, memo]));
-      for (const memo of parsed.memos) byId.set(memo.id, memo);
+      for (const memo of incoming.values()) byId.set(memo.id, memo);
       if (byId.size > MEMO_MAX_COUNT) throw new MemoError("limit");
       memos = Array.from(byId.values());
       save();
       changed();
-      return parsed.memos.length;
+      return incoming.size;
     },
     reload() {
-      load();
+      const unsaved = !persistent && storage !== null;
+      const before = memos;
+      load(true);
+      if (unsaved && before !== memos) {
+        // 保存できていなかった分（容量超過でメモリにだけあるメモ）を、読み直した中身の上へ戻す
+        const byId = new Map(memos.map(memo => [memo.id, memo]));
+        for (const memo of before) byId.set(memo.id, memo);
+        memos = Array.from(byId.values());
+        save();
+      }
       changed();
     },
     subscribe(listener) {

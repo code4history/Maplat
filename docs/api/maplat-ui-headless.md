@@ -525,20 +525,30 @@ store.remove(memo.id);
     or a text (`MemoError` code `empty`), a valid `[longitude, latitude]`
     (`position`) and at most `MEMO_MAX_COUNT` (500) notes (`limit`); an unknown id
     is `not-found`. Titles are cut at `MEMO_TITLE_MAX` (100) and text at
-    `MEMO_BODY_MAX` (2000) code points; control characters are removed.
+    `MEMO_BODY_MAX` (2000) code points; control characters and unpaired
+    surrogates are removed.
   - `visible` (get / set): the "show on map" choice, saved with the notes.
-  - `exportJson()` / `importMemos(parsed, 'merge' | 'replace')` /
-    `reload()` (re-read the storage, e.g. on the `storage` event) /
+  - `exportJson()` / `importMemos(parsed, 'merge' | 'replace')` (checks every
+    entry again with the same rules as `parseMemoJson`, so a hand-made `parsed`
+    cannot put an invalid note in; it returns the number taken in) /
+    `reload()` (re-read the storage, e.g. on the `storage` event; notes that
+    could not be saved are kept and merged back, and if the storage cannot be read
+    the current notes stay) /
     `subscribe(listener)`.
   - A write that fails (quota, no storage) does not throw and does not lose the
     input: the notes stay in memory and `persistent` becomes `false` (it returns to
     `true` after the next write that works). A stored value that is broken or from
     a newer version is not read: it is copied to `<key>:broken` and the store
-    starts empty (`recovered` is `true`).
+    starts empty (`recovered` is `true`). A stored value with more than
+    `MEMO_MAX_COUNT` notes is read in full, not cut (adding is refused until you
+    delete some); a `version` must be a positive integer.
 - **`parseMemoJson(text): { memos, skipped }`** — reads an export. Invalid JSON, a
   wrong `format`, an unknown `version`, `memos` not an array, more than
   `MEMO_MAX_COUNT` notes or more than `MEMO_IMPORT_MAX_CHARS` characters throws
   `MemoError` (`format`, `limit`, `too-large`) **without reading anything**.
+  `MEMO_IMPORT_MAX_CHARS` (2,500,000) is sized so that the largest file the store
+  itself can export (500 notes, title and text at their limits, pretty-printed)
+  can be read back.
   Entries that are malformed (bad `id`, position outside ±180 / ±90, no title and
   no text) or repeat an id are skipped and counted in `skipped`; unknown keys are
   dropped.

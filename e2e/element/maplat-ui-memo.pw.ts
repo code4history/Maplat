@@ -365,6 +365,49 @@ test.describe("地図メモ（広い画面・マウス）", () => {
     await expect(menu(page)).toBeHidden();
   });
 
+  test("ページのマーカーの上の長押し: 離しても吹き出しは開かず、メモのメニューが残る。押したまま大きく動かすと閉じる", async ({
+    page
+  }) => {
+    await guardNetwork(page);
+    await openPage(page);
+    const size = page.viewportSize()!;
+    const marker = (await markerPoints(page)).find(
+      m => m.x > 150 && m.x < size.width - 150 && m.y > 200 && m.y < 600
+    );
+    expect(marker, "a page marker in view").toBeTruthy();
+    const x = Math.round(marker!.x);
+    const y = Math.round(marker!.y - 12);
+    // 長押しして離す（離した拍に Core がマーカーの click を出す）
+    await mouseHold(page, x, y);
+    await expect(menu(page)).toBeVisible();
+    await expect(menuItem(page)).toHaveCount(1);
+    await expect(menuItem(page)).toHaveText("ここにメモを追加");
+    await page.waitForTimeout(1200);
+    await expect(menu(page)).toBeVisible();
+    await expect(page.locator('[part="poi-modal"]')).toBeHidden();
+    await shot(page, "memo-wide-marker-longpress");
+    // 後の普通のクリックは、これまでどおりマーカーを開く
+    await page.mouse.click(300, 300);
+    await expect(menu(page)).toBeHidden();
+    await page.mouse.click(x, y);
+    await expect(
+      page.locator(
+        '[part="poi-modal"]:not([hidden]), [part="poi-menu"]:not([hidden])'
+      )
+    ).toHaveCount(1);
+    await page.mouse.click(300, 300);
+    // 押したまま 10 px を超えて動かすと、出ていたメニューは閉じる
+    await page.mouse.move(600, 420);
+    await page.mouse.down();
+    await page.waitForTimeout(HOLD_MS);
+    await expect(menu(page)).toBeVisible();
+    // メニューは押した点から右下へ開くので、重ならない左上へ動かす（マウスの事象は下のメニューには届かない）
+    await page.mouse.move(560, 380, { steps: 4 });
+    await expect(menu(page)).toBeHidden();
+    await page.mouse.up();
+    await expect(menu(page)).toBeHidden();
+  });
+
   test("表示のスイッチは、メモの印だけを出し入れする（ページのマーカーは変わらない）", async ({
     page
   }) => {
@@ -702,5 +745,44 @@ test.describe("地図メモ（狭い画面・タッチ）", () => {
 
     expect(errors).toEqual([]);
     expect(strayHits).toEqual([]);
+  });
+  test("ページのマーカーの上のタッチの長押し: 選択のメニューに置き換わらず、メモのメニュー（押しやすい高さ）が残る。メモの編集は一覧の上に透けない", async ({
+    page
+  }) => {
+    await guardNetwork(page);
+    await openPage(page);
+    const marker = (await markerPoints(page)).find(
+      m => m.x > 60 && m.x < NARROW.width - 60 && m.y > 150 && m.y < 650
+    );
+    expect(marker, "a page marker in view").toBeTruthy();
+    const x = Math.round(marker!.x);
+    const y = Math.round(marker!.y - 12);
+    await touchHold(page, x, y);
+    await expect(menu(page)).toBeVisible();
+    await expect(menuItem(page)).toHaveCount(1);
+    await expect(menuItem(page)).toHaveText("ここにメモを追加");
+    await page.waitForTimeout(1200);
+    await expect(menu(page)).toBeVisible();
+    await expect(menuItem(page)).toHaveCount(1);
+    await expect(page.locator('[part="poi-modal"]')).toBeHidden();
+    const height = (await menuItem(page).boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(44);
+    await shot(page, "memo-narrow-marker-longpress");
+
+    // 編集の画面を開いたとき、後ろの一覧（すべて削除など）が透けない
+    await menuItem(page).tap();
+    await titleInput(page).fill("透けない確認");
+    await save(page).tap();
+    await waitMemoStored(page, 1);
+    await memoButton(page).tap();
+    await expect(list(page)).toBeVisible();
+    await page.locator('[part="memo-item-main"]').first().tap();
+    await expect(editor(page)).toBeVisible();
+    await expect(list(page)).toBeHidden();
+    await shot(page, "memo-narrow-editor-over-list");
+    // 閉じると一覧に戻る
+    await page.locator('[part="memo-cancel"]').tap();
+    await expect(editor(page)).toBeHidden();
+    await expect(list(page)).toBeVisible();
   });
 });

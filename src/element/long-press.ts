@@ -34,6 +34,8 @@ export interface LongPressOptions {
   target: HTMLElement;
   /** 長押し・右クリックを見つけた。 */
   onLongPress: (point: LongPressPoint) => void;
+  /** 長押しが成立した後、押したまま slop より動かされた（メニューを閉じるための知らせ）。 */
+  onMovedAfter?: () => void;
   /** 今の押下から長押しを数え始めてよいか（地図の準備前・メニューが開いている間などは偽）。 */
   enabled?: () => boolean;
   delayMs?: number;
@@ -53,10 +55,13 @@ export function attachLongPress(options: LongPressOptions): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pressed: { id: number; x: number; y: number; type: string } | null = null;
   let lastFiredAt = -Infinity;
+  /** 長押しが成立し、まだ手が離れていない押下（動いたことを知らせるため）。 */
+  let held: { id: number; x: number; y: number } | null = null;
   const now = () =>
     typeof performance !== "undefined" ? performance.now() : Date.now();
 
   const cancel = () => {
+    held = null;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     pressed = null;
@@ -85,6 +90,7 @@ export function attachLongPress(options: LongPressOptions): () => void {
       if (!start || !enabled()) return;
       lastFiredAt = now();
       suppressNextClick();
+      held = { id: start.id, x: start.x, y: start.y };
       onLongPress({
         clientX: start.x,
         clientY: start.y,
@@ -95,8 +101,15 @@ export function attachLongPress(options: LongPressOptions): () => void {
   };
 
   const onMove = (evt: Event) => {
-    if (!pressed) return;
     const e = evt as PointerEvent;
+    if (held && e.pointerId === held.id) {
+      if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > slop) {
+        held = null;
+        options.onMovedAfter?.();
+      }
+      return;
+    }
+    if (!pressed) return;
     if (e.pointerId !== pressed.id) return;
     if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > slop)
       cancel();
@@ -104,6 +117,7 @@ export function attachLongPress(options: LongPressOptions): () => void {
 
   const onEnd = (evt: Event) => {
     const e = evt as PointerEvent;
+    if (held && e.pointerId === held.id) held = null;
     if (pressed && e.pointerId !== pressed.id) return;
     cancel();
   };

@@ -281,6 +281,7 @@ const STRINGS: Record<string, Dict> = {
     "memo.clear": "Delete all notes",
     "memo.clear_confirm":
       "This deletes all {{count}} notes. It cannot be undone.",
+    "memo.clear_confirm_one": "This deletes the note. It cannot be undone.",
     "memo.clear_yes": "Delete all",
     "memo.cancel": "Cancel",
     "memo.delete_cancel": "Don't delete",
@@ -307,12 +308,17 @@ const STRINGS: Record<string, Dict> = {
     "memo.updated": "Updated the note “{{name}}”",
     "memo.deleted": "Deleted the note “{{name}}”",
     "memo.cleared": "Deleted {{count}} notes",
+    "memo.cleared_one": "Deleted 1 note",
     "memo.shown": "Notes are shown on the map",
     "memo.hidden": "Notes are hidden from the map (they are not deleted)",
     "memo.exported": "Exported {{count}} notes",
+    "memo.exported_one": "Exported 1 note",
     "memo.imported": "Imported {{count}} notes",
+    "memo.imported_one": "Imported 1 note",
     "memo.imported_skipped":
-      "Imported {{count}} notes ({{skipped}} invalid entries were skipped)",
+      "Imported {{count}} notes (invalid entries skipped: {{skipped}})",
+    "memo.imported_skipped_one":
+      "Imported 1 note (invalid entries skipped: {{skipped}})",
     "memo.load_none": "There were no notes in the file",
     "memo.show_place": "Show on map",
     "memo.show_place_named": "Show the place of the note “{{name}}” on the map",
@@ -549,6 +555,8 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.clear": "Alle Notizen löschen",
     "memo.clear_confirm":
       "Alle {{count}} Notizen werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "memo.clear_confirm_one":
+      "Die Notiz wird gelöscht. Das lässt sich nicht rückgängig machen.",
     "memo.clear_yes": "Alle löschen",
     "memo.cancel": "Abbrechen",
     "memo.delete_cancel": "Nicht löschen",
@@ -575,12 +583,17 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.updated": "Notiz „{{name}}“ geändert",
     "memo.deleted": "Notiz „{{name}}“ gelöscht",
     "memo.cleared": "{{count}} Notizen gelöscht",
+    "memo.cleared_one": "1 Notiz gelöscht",
     "memo.shown": "Notizen werden auf der Karte angezeigt",
     "memo.hidden": "Notizen sind auf der Karte ausgeblendet (nicht gelöscht)",
     "memo.exported": "{{count}} Notizen exportiert",
+    "memo.exported_one": "1 Notiz exportiert",
     "memo.imported": "{{count}} Notizen importiert",
+    "memo.imported_one": "1 Notiz importiert",
     "memo.imported_skipped":
-      "{{count}} Notizen importiert ({{skipped}} ungültige Einträge übersprungen)",
+      "{{count}} Notizen importiert (ungültige Einträge übersprungen: {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 Notiz importiert (ungültige Einträge übersprungen: {{skipped}})",
     "memo.load_none": "Es gab keine Notizen zum Importieren",
     "memo.show_place": "Auf der Karte zeigen",
     "memo.show_place_named": "Ort der Notiz „{{name}}“ auf der Karte zeigen",
@@ -713,6 +726,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.clear": "Eliminar todas las notas",
     "memo.clear_confirm":
       "Se eliminarán las {{count}} notas. No se puede deshacer.",
+    "memo.clear_confirm_one": "Se eliminará la nota. No se puede deshacer.",
     "memo.clear_yes": "Eliminar todas",
     "memo.cancel": "Cancelar",
     "memo.delete_cancel": "No eliminar",
@@ -739,12 +753,17 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.updated": "Nota «{{name}}» modificada",
     "memo.deleted": "Nota «{{name}}» eliminada",
     "memo.cleared": "{{count}} notas eliminadas",
+    "memo.cleared_one": "1 nota eliminada",
     "memo.shown": "Las notas se muestran en el mapa",
     "memo.hidden": "Las notas están ocultas en el mapa (no se han eliminado)",
     "memo.exported": "{{count}} notas exportadas",
+    "memo.exported_one": "1 nota exportada",
     "memo.imported": "{{count}} notas importadas",
+    "memo.imported_one": "1 nota importada",
     "memo.imported_skipped":
-      "{{count}} notas importadas ({{skipped}} entradas no válidas omitidas)",
+      "{{count}} notas importadas (entradas no válidas omitidas: {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 nota importada (entradas no válidas omitidas: {{skipped}})",
     "memo.load_none": "No había notas que importar",
     "memo.show_place": "Ver en el mapa",
     "memo.show_place_named": "Ver en el mapa el lugar de la nota «{{name}}»",
@@ -876,6 +895,8 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.clear": "Supprimer toutes les notes",
     "memo.clear_confirm":
       "Les {{count}} notes seront supprimées. Cette action est irréversible.",
+    "memo.clear_confirm_one":
+      "La note sera supprimée. Cette action est irréversible.",
     "memo.clear_yes": "Tout supprimer",
     "memo.cancel": "Annuler",
     "memo.delete_cancel": "Ne pas supprimer",
@@ -902,13 +923,18 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.updated": "Note « {{name}} » modifiée",
     "memo.deleted": "Note « {{name}} » supprimée",
     "memo.cleared": "{{count}} notes supprimées",
+    "memo.cleared_one": "1 note supprimée",
     "memo.shown": "Les notes sont affichées sur la carte",
     "memo.hidden":
       "Les notes sont masquées sur la carte (elles ne sont pas supprimées)",
     "memo.exported": "{{count}} notes exportées",
+    "memo.exported_one": "1 note exportée",
     "memo.imported": "{{count}} notes importées",
+    "memo.imported_one": "1 note importée",
     "memo.imported_skipped":
-      "{{count}} notes importées ({{skipped}} entrées invalides ignorées)",
+      "{{count}} notes importées (entrées invalides ignorées : {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 note importée (entrées invalides ignorées : {{skipped}})",
     "memo.load_none": "Aucune note à importer",
     "memo.show_place": "Voir sur la carte",
     "memo.show_place_named":
@@ -2111,6 +2137,9 @@ function interpolate(text: string, option: Record<string, unknown>): string {
   });
 }
 
+/** 件数が 1 のときの単数形（`<key>_one`）を持つ言語。 */
+const SINGULAR_LANGS = new Set(["en", "de", "es", "fr"]);
+
 /**
  * 文言のキー → 文字列。strings（loadLanguage の戻り値）があればそれを、無ければ内蔵の辞書（層 B の上書きを
  * 重ねたもの）を使う。キーが無ければ en → キー。旧の辞書の入れ子（$t）と差し込み（{{name}}）を解く。
@@ -2122,7 +2151,13 @@ export function translateKey(
   strings?: Dict
 ): string {
   const dict = strings ?? { ...builtinStrings(lang), ...overrides(lang) };
-  const raw = dict[key] ?? STRINGS.en[key] ?? key;
+  // 件数が 1 のときだけ、単数形（`<key>_one`）があればそれを使う。単数形を持つ言語（SINGULAR_LANGS）だけ。
+  // ほかの言語は、辞書が en と重ねてあるので en の単数形が混ざらないよう、見に行かない
+  const one =
+    option && option.count === 1 && SINGULAR_LANGS.has(lang.split("-")[0])
+      ? dict[`${key}_one`]
+      : undefined;
+  const raw = one ?? dict[key] ?? STRINGS.en[key] ?? key;
   const nested = expandNesting(raw, dict);
   return option ? interpolate(nested, option) : nested;
 }

@@ -445,18 +445,22 @@ store.remove(memo.id);
   - `list()`・`get(id)`・`add({ title?, body?, lnglat })`・`update(id, patch)`・`remove(id)`・`clear()`:
     返す値は写しです。メモには題か本文（`MemoError` の `empty`）、正しい `[経度, 緯度]`（`position`）が要り、
     `MEMO_MAX_COUNT`（500）件までです（`limit`）。知らない id は `not-found`。題は `MEMO_TITLE_MAX`（100）、
-    本文は `MEMO_BODY_MAX`（2000）をコードポイントで数えて切り、制御文字は除きます。
+    本文は `MEMO_BODY_MAX`（2000）をコードポイントで数えて切り、制御文字と対にならないサロゲートは除きます。
   - `visible`（読み書き）: 「地図に表示」の選び方。メモと一緒に保存します。
-  - `exportJson()`・`importMemos(parsed, 'merge' | 'replace')`・`reload()`（保存先から読み直す。`storage` の
-    事象のときなど）・`subscribe(listener)`。
+  - `exportJson()`・`importMemos(parsed, 'merge' | 'replace')`（渡された結果も `parseMemoJson` と同じ規則で
+    1 件ずつ確かめ直すので、手で作った `parsed` でも不正なメモは入りません。取り込んだ件数を返します）・
+    `reload()`（保存先から読み直す。`storage` の事象のときなど。保存できていなかったメモは残して重ね、
+    保存先を読めなかったときは今のメモを残します）・`subscribe(listener)`。
   - 書き込みに失敗しても（容量・保存先なし）投げず、入力も失いません。メモはメモリに残り、`persistent` が
     `false` になります（次に書けたら `true` に戻ります）。保存の中身が壊れている・新しい版のときは読まずに
-    `<key>:broken` へ写し、空から始めます（`recovered` が `true`）。
+    `<key>:broken` へ写し、空から始めます（`recovered` が `true`）。保存の中身が `MEMO_MAX_COUNT` 件を超えていても黙って切らずに全部読みます
+    （減らすまで追加は断ります）。`version` は正の整数だけを受けます。
 - **`parseMemoJson(text): { memos, skipped }`** — 書き出しを読みます。JSON として壊れている・`format` が違う・
   知らない `version`・`memos` が配列でない・`MEMO_MAX_COUNT` を超える・`MEMO_IMPORT_MAX_CHARS` 文字を
   超えるときは、**何も読まずに** `MemoError`（`format`・`limit`・`too-large`）を投げます。1 件ずつの不正
   （`id`・位置が ±180 / ±90 の外・題も本文も無い）と id の重なりは読み飛ばして `skipped` に数えます。
-  知らないキーは捨てます。
+  知らないキーは捨てます。`MEMO_IMPORT_MAX_CHARS`（2,500,000）は、この保存庫が書き出す最大のファイル
+  （500 件・題と本文が上限いっぱい・整形つき）を読み戻せる大きさにしてあります。
 - **`serializeMemos(memos)`**・**`normalizeMemo(raw)`**・**`cleanMemoTitle`**・**`cleanMemoBody`**・
   **`isValidLngLat`**・**`memoDisplayTitle`**・**`isMemoError`** と、型 `MapMemo`・`MemoInput`・
   `MemoStorage`・`MemoStore`・`ParsedMemos`・`MemoErrorCode`。

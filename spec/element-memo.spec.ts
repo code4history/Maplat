@@ -14,6 +14,7 @@ import {
   attachLongPress
 } from "../src/element/long-press";
 import { memoStorageKey } from "../src/headless";
+import { translateKey } from "../src/element/i18n";
 
 defineMockMaplatApp();
 defineMaplatUi();
@@ -91,6 +92,12 @@ const press = (ui: Ui, x: number, y: number, init?: PointerEventInit) =>
   app(ui).dispatchEvent(pointer("pointerdown", x, y, init));
 const release = (ui: Ui, x: number, y: number, init?: PointerEventInit) =>
   app(ui).dispatchEvent(pointer("pointerup", x, y, init));
+
+/** 地図面の別の所を短く押す（次の押下）。 */
+const tapElsewhere = (ui: Ui) => {
+  press(ui, 5, 5, { pointerId: 9 });
+  release(ui, 5, 5, { pointerId: 9 });
+};
 
 const menuOpen = (ui: Ui) => !part(ui, "poi-menu").hidden;
 const menuItem = (ui: Ui) =>
@@ -438,6 +445,7 @@ describe("保存・再表示・編集・削除", () => {
     const ui = await mountUi();
     await addByLongPress(ui, "直す前");
     const poi = memoLayer(ui).pois[0];
+    tapElsewhere(ui); // 長押しの直後のマーカーの click は捨てるので、次の押下（タップ）から始める
     // 層 A がマーカーの押下を知らせる（clickMarker → clickMarkers）
     (app(ui) as any).dispatchEvent(
       new CustomEvent("clickMarker", { detail: poi })
@@ -484,6 +492,7 @@ describe("保存・再表示・編集・削除", () => {
   it("削除は確認（メモの題を書く）を経てから行い、取り消せる。削除すると印も消える", async () => {
     const ui = await mountUi();
     await addByLongPress(ui, "消すメモ");
+    tapElsewhere(ui); // 長押しの直後のマーカーの click は捨てるので、次の押下（タップ）から始める
     app(ui).dispatchEvent(
       new CustomEvent("clickMarkers", { detail: [memoLayer(ui).pois[0]] })
     );
@@ -673,7 +682,7 @@ describe("書き出し・読み込み", () => {
     const json = JSON.parse(await blob!.text());
     expect(json).toMatchObject({ format: "maplat-memos", version: 1 });
     expect(json.memos).toEqual(stored().memos);
-    expect(q(ui, ".memo-status").textContent).toContain("Exported 1 notes");
+    expect(q(ui, ".memo-status").textContent).toContain("Exported 1 note");
   });
 
   it("メモが無いときは書き出しを押せない", async () => {
@@ -710,7 +719,7 @@ describe("書き出し・読み込み", () => {
     expect(memoLayer(other)).toBeUndefined();
     memoButton(other).click();
     await importText(other, json);
-    expect(q(other, ".memo-status").textContent).toContain("Imported 1 notes");
+    expect(q(other, ".memo-status").textContent).toContain("Imported 1 note");
     expect(memoLayer(other).pois[0].lnglat).toEqual(lnglat);
     expect(stored().memos[0].title).toBe("持ち運ぶ");
   });
@@ -746,7 +755,9 @@ describe("書き出し・読み込み", () => {
         ]
       })
     );
-    expect(q(ui, ".memo-status").textContent).toContain("1 invalid");
+    expect(q(ui, ".memo-status").textContent).toBe(
+      "Imported 1 note (invalid entries skipped: 1)"
+    );
     expect(stored().memos.map((m: any) => m.id)).toEqual(["ok1"]);
   });
 
@@ -782,6 +793,153 @@ describe("保存できない端末", () => {
     expect(q(ui, ".memo-storage-note").textContent).toContain(
       "cannot be saved"
     );
+  });
+});
+
+describe("レビューの直し", () => {
+  const clickMarker = (ui: Ui, poi: unknown) => {
+    app(ui).dispatchEvent(new CustomEvent("clickMarker", { detail: poi }));
+    app(ui).dispatchEvent(new CustomEvent("clickMarkers", { detail: [poi] }));
+  };
+
+  it("長押しの直後のマーカーの click（Core が離した後に出す clickMarker・clickMarkers）は捨てる。次の押下からは、また開く", async () => {
+    const ui = await mountUi();
+    const page = SETTING.pois[0];
+    press(ui, 400, 300);
+    await wait(LONG);
+    expect(menuOpen(ui)).toBe(true);
+    // 押したまま（まだ離していない）
+    clickMarker(ui, page);
+    expect(menuOpen(ui)).toBe(true);
+    expect(q(ui, ".poi-modal").hidden).toBe(true);
+    // 離した拍
+    release(ui, 400, 300);
+    clickMarker(ui, page);
+    expect(menuOpen(ui)).toBe(true);
+    expect(q(ui, ".poi-modal").hidden).toBe(true);
+    // 次の押下（普通のタップ）からは、これまでどおりマーカーを開く
+    menuItem(ui).click();
+    expect(editor(ui).hidden).toBe(false);
+    q<HTMLButtonElement>(ui, ".memo-cancel").click();
+    tapElsewhere(ui);
+    clickMarker(ui, page);
+    expect(q(ui, ".poi-modal").hidden).toBe(false);
+  });
+
+  it("右クリックの直後のマーカーの click も、短い間だけ捨てる", async () => {
+    const ui = await mountUi();
+    app(ui).dispatchEvent(
+      new MouseEvent("contextmenu", {
+        clientX: 400,
+        clientY: 300,
+        bubbles: true,
+        cancelable: true,
+        composed: true
+      })
+    );
+    await wait(50);
+    clickMarker(ui, SETTING.pois[0]);
+    expect(q(ui, ".poi-modal").hidden).toBe(true);
+  });
+
+  it("次の押下からは、前の長押しの印を持ち越さない", async () => {
+    const ui = await mountUi();
+    press(ui, 400, 300);
+    await wait(LONG);
+    // 離す拍が来ないまま次の押下（タップ）が来ても、そのタップのマーカーは開く
+    press(ui, 100, 100, { pointerId: 2 });
+    release(ui, 100, 100, { pointerId: 2 });
+    clickMarker(ui, SETTING.pois[0]);
+    expect(q(ui, ".poi-modal").hidden).toBe(false);
+  });
+
+  it("長押しの成立後に、押したまま 10 px を超えて動かすとメニューを閉じる。しきい値内なら残る", async () => {
+    const ui = await mountUi();
+    press(ui, 400, 300);
+    await wait(LONG);
+    expect(menuOpen(ui)).toBe(true);
+    app(ui).dispatchEvent(pointer("pointermove", 405, 303));
+    expect(menuOpen(ui)).toBe(true);
+    app(ui).dispatchEvent(pointer("pointermove", 430, 330));
+    expect(menuOpen(ui)).toBe(false);
+    release(ui, 430, 330);
+    expect(menuOpen(ui)).toBe(false);
+  });
+
+  it("タッチ・ペンの長押しのメニューだけ touch の印が付く（マウスの右クリックには付けない）", async () => {
+    const ui = await mountUi();
+    press(ui, 400, 300);
+    await wait(LONG);
+    expect(part(ui, "poi-menu").classList.contains("touch")).toBe(true);
+    release(ui, 400, 300);
+    await wait(900);
+    app(ui).dispatchEvent(
+      new MouseEvent("contextmenu", {
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+        composed: true
+      })
+    );
+    await wait(20);
+    expect(menuOpen(ui)).toBe(true);
+    expect(part(ui, "poi-menu").classList.contains("touch")).toBe(false);
+  });
+
+  it("編集の画面を一覧の上に重ねる間、一覧に behind が付き（後ろが透けない）、閉じると外れる", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "透けない");
+    memoButton(ui).click();
+    expect(listModal(ui).classList.contains("behind")).toBe(false);
+    q<HTMLElement>(ui, ".memo-item-main").click();
+    expect(editor(ui).hidden).toBe(false);
+    expect(listModal(ui).classList.contains("behind")).toBe(true);
+    q<HTMLButtonElement>(ui, ".memo-cancel").click();
+    expect(listModal(ui).classList.contains("behind")).toBe(false);
+    expect(listModal(ui).hidden).toBe(false);
+  });
+
+  it("件数が 1 のときは単数形で知らせる（en・de・es・fr）。複数は今までどおり", async () => {
+    const t = (lang: string, key: string, count: number) =>
+      translateKey(lang, key, { count });
+    expect(t("en", "memo.cleared", 1)).toBe("Deleted 1 note");
+    expect(t("en", "memo.cleared", 2)).toBe("Deleted 2 notes");
+    expect(t("en", "memo.imported", 1)).toBe("Imported 1 note");
+    expect(t("en", "memo.exported", 1)).toBe("Exported 1 note");
+    expect(t("en", "memo.clear_confirm", 1)).toBe(
+      "This deletes the note. It cannot be undone."
+    );
+    expect(t("ja", "memo.imported", 1)).toBe("メモ 1 件を読み込みました");
+    for (const [lang, one] of [
+      ["de", "1 Notiz importiert"],
+      ["es", "1 nota importada"],
+      ["fr", "1 note importée"]
+    ] as const) {
+      expect(t(lang, "memo.imported", 1)).toBe(one);
+      expect(t(lang, "memo.imported", 3)).toContain("3");
+    }
+    // 単数形を持たない言語は、件数が 1 でも同じ文（en の単数形に落ちない）
+    for (const lang of ["id", "ko", "th", "vi", "zh", "zh-TW"])
+      expect(t(lang, "memo.imported", 1)).toContain("1");
+    expect(t("ko", "memo.imported", 1)).not.toContain("note");
+  });
+
+  it("app-id が無いまま enable-memo を付けたら、開発者向けの警告を 1 回だけ出す。app-id があれば出さない", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const withId = await mountUi();
+    expect(warn).not.toHaveBeenCalled();
+    withId.remove();
+    const ui = await mountUi(u => u.removeAttribute("app-id"));
+    const first = warn.mock.calls.filter(c =>
+      String(c[0]).includes("enable-memo")
+    );
+    expect(first).toHaveLength(1);
+    ui.removeAttribute("enable-memo");
+    ui.setAttribute("enable-memo", "");
+    expect(
+      warn.mock.calls.filter(c => String(c[0]).includes("enable-memo"))
+    ).toHaveLength(1);
   });
 });
 

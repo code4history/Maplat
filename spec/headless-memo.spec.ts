@@ -456,6 +456,100 @@ describe("書き出し・読み込み", () => {
   });
 });
 
+describe("レビューの直し（保存・読み込みの堅さ）", () => {
+  it("reload: 保存できていないメモ（容量超過でメモリにだけある分）を消さない", () => {
+    const storage = fakeStorage();
+    const s = store(storage);
+    s.add({ title: "保存済み", lnglat: [1, 1] });
+    storage.failWrites = true;
+    s.add({ title: "メモリだけ", lnglat: [2, 2] });
+    expect(s.persistent).toBe(false);
+    s.reload();
+    expect(s.list().map(m => m.title)).toEqual(["保存済み", "メモリだけ"]);
+    // 書けるようになれば、読み直しのときに保存へ戻る
+    storage.failWrites = false;
+    s.reload();
+    expect(s.persistent).toBe(true);
+    expect(store(storage).list()).toHaveLength(2);
+  });
+
+  it("reload: getItem が投げても今の中身を残す", () => {
+    const storage = fakeStorage();
+    const s = store(storage);
+    s.add({ title: "残る", lnglat: [1, 1] });
+    storage.getItem = () => {
+      throw new Error("denied");
+    };
+    s.reload();
+    expect(s.list().map(m => m.title)).toEqual(["残る"]);
+    expect(s.persistent).toBe(false);
+  });
+
+  it("importMemos は渡された結果も確かめ直す（不正な件・重複・形の違うものを通さない）", () => {
+    const s = store(null);
+    const bad = {
+      memos: [
+        { id: "ok1", title: "良", body: "", lnglat: [1, 2] },
+        { id: "ok1", title: "重複", body: "", lnglat: [3, 4] },
+        { id: "bad id!", title: "x", body: "", lnglat: [1, 2] },
+        { id: "far", title: "x", body: "", lnglat: [999, 0] },
+        { id: "empty", title: "", body: "", lnglat: [1, 2] }
+      ],
+      skipped: 0
+    } as unknown as Parameters<typeof s.importMemos>[0];
+    expect(s.importMemos(bad)).toBe(1);
+    expect(s.list().map(m => m.id)).toEqual(["ok1"]);
+    expect(s.list()[0].title).toBe("良");
+    expect(
+      codeOf(() =>
+        s.importMemos({} as unknown as Parameters<typeof s.importMemos>[0])
+      )
+    ).toBe("format");
+  });
+
+  it("保存の中身が上限を超えていても黙って切らない。version は正の整数だけ受ける", () => {
+    const key = memoStorageKey("sample");
+    const many = Array.from({ length: MEMO_MAX_COUNT + 3 }, (_, i) => ({
+      id: `n${i}`,
+      title: `t${i}`,
+      lnglat: [1, 1]
+    }));
+    const s = store(
+      fakeStorage({
+        [key]: JSON.stringify({ version: 1, visible: true, memos: many })
+      })
+    );
+    expect(s.list()).toHaveLength(MEMO_MAX_COUNT + 3);
+    expect(codeOf(() => s.add({ title: "x", lnglat: [1, 1] }))).toBe("limit");
+    for (const version of [0, -1, 0.5]) {
+      const t = store(
+        fakeStorage({
+          [key]: JSON.stringify({ version, memos: many })
+        })
+      );
+      expect(t.recovered).toBe(true);
+      expect(t.list()).toHaveLength(0);
+    }
+  });
+
+  it("自分で書き出した最大のファイルは、読み込みの上限に収まり、読み戻せる", () => {
+    const s = store(null);
+    // 題と本文を上限いっぱいにし、JSON で 2 文字に展開される文字（"・\\・絵文字）だけで埋める
+    const body = '"'.repeat(MEMO_BODY_MAX);
+    const title = "😀".repeat(MEMO_TITLE_MAX);
+    for (let i = 0; i < MEMO_MAX_COUNT; i++)
+      s.add({ title, body, lnglat: [-179.1234567, -89.1234567] });
+    const text = s.exportJson();
+    expect(text.length).toBeLessThanOrEqual(MEMO_IMPORT_MAX_CHARS);
+    expect(parseMemoJson(text).memos).toHaveLength(MEMO_MAX_COUNT);
+  });
+
+  it("対にならないサロゲートは落とす（JSON が他の道具で壊れない）", () => {
+    expect(cleanMemoBody("a\uD800b\uDC00c😀")).toBe("abc😀");
+    expect(cleanMemoTitle("\uDBFF")).toBe("");
+  });
+});
+
 describe("外へ出さない", () => {
   it("headless のメモのソースに、通信・読み込みの API を書かない", () => {
     const src = readFileSync(

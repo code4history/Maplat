@@ -188,6 +188,12 @@ const ATTR_COMPASS_ACTION: AttrDef = {
   prop: "compassAction",
   kind: "string"
 };
+/**
+ * 長押しの手が離れた（右クリックなら長押しが成立した）後も、Core のマーカーの click を捨て続ける最長の時間（ミリ秒）。
+ * 描画が重い端末では、離してから Core が click を出すまで 1 秒ほどかかることがある。次の押下（pointerdown）が来たら
+ * その時点で終わるので、長く取っても次の操作は捨てない。
+ */
+const MARKER_CLICK_GRACE_MS = 2500;
 const ATTR_SET_DOCUMENT_TITLE = uiAttr("set-document-title");
 const ATTR_ENABLE_BORDER = uiAttr("enable-border");
 const ATTR_ENABLE_HIDE_MARKER = uiAttr("enable-hide-marker");
@@ -846,6 +852,12 @@ export class MaplatUiElement extends BaseElement {
   #pendingMarker: MaplatPoi | null = null;
   // 地図（子の要素）の最後の pointerdown の位置（選択メニューの位置。子の要素の DOM の pointerdown）
   #lastPointer: { clientX: number; clientY: number } | null = null;
+  /**
+   * 長押しの直後に、Core が押下・離しから作って出すマーカーの click（clickMarker / clickMarkers）を捨てるための印。
+   * held は長押しの手がまだ地図の上にある間、until はそれが離れた後（または右クリックの後）の猶予の時刻。
+   */
+  #markerClickGate = { held: false, until: 0 };
+  #warnedMemoAppId = false;
   #sliderDragging = false;
   // 地図の切り替えスライダー（左＝背景の地図・右＝重ねる地図）
   #baseSlider: MapSlider | null = null;
@@ -1089,12 +1101,15 @@ export class MaplatUiElement extends BaseElement {
       openModal: modal => this.#openModal(modal),
       closeModal: modal => this.#closeModal(modal),
       toast: message => this.showToast(message),
-      menuAt: (items, clientX, clientY, label) => {
+      menuAt: (items, clientX, clientY, label, touch) => {
         const frame = this.#el.frame.getBoundingClientRect();
-        this.showMenu({
-          items,
+        // 汎用メニューと同じ口（旧 API の showMenu と同じく、重なった POI の一覧ではない）。
+        // タッチ・ペンの入口のときだけ、項目を押しやすい高さにする
+        this.#poiMenuList = [];
+        this.#showMenuInternal(() => items, {
           at: { x: clientX - frame.left, y: clientY - frame.top },
-          label
+          label,
+          touch: touch === true
         });
       },
       closeMenu: () => this.#closeMenu(),
@@ -2163,6 +2178,8 @@ export class MaplatUiElement extends BaseElement {
       if (generation !== this.#generation) return;
       const pe = evt as PointerEvent;
       if (pe.pointerType === "mouse" && pe.button !== 0) return;
+      // 次の押下からは、前の長押しの印を持ち越さない（離す拍が来なかったときの取り残し）
+      this.#markerClickGate = { held: false, until: 0 };
       dragged = false;
       dragStart = { x: pe.clientX, y: pe.clientY };
     };
@@ -2178,6 +2195,12 @@ export class MaplatUiElement extends BaseElement {
     };
     const onMapPointerUp = () => {
       dragStart = null;
+      // 長押しの手が離れた: 離した拍で Core が出すマーカーの click まで、少しだけ捨て続ける
+      const gate = this.#markerClickGate;
+      if (gate.held) {
+        gate.held = false;
+        gate.until = performance.now() + MARKER_CLICK_GRACE_MS;
+      }
       // ドラッグとみなしたら、地図が動かず moveEnd が来ない場合でも tap-duration の後に戻す
       // （moveEnd が来れば #scheduleFade が張り直すので、旧の「moveEnd の後」の挙動は保たれる。n2）
       if (dragged) this.#scheduleFade();
@@ -2204,7 +2227,21 @@ export class MaplatUiElement extends BaseElement {
         !this.#sliderDragging,
       onLongPress: point => {
         if (generation !== this.#generation) return;
-        void this.#memo.onLongPress(point.clientX, point.clientY);
+        // 長押しの後にマーカーの吹き出し・選択メニューが開いて、メモのメニューを消さないようにする
+        this.#markerClickGate = {
+          held: !point.contextMenu,
+          until: performance.now() + MARKER_CLICK_GRACE_MS
+        };
+        // 地図の位置を調べる前に、押された位置を覚える（メニューを出す位置）
+        void this.#memo.onLongPress(
+          point.clientX,
+          point.clientY,
+          point.pointerType === "touch" || point.pointerType === "pen"
+        );
+      },
+      onMovedAfter: () => {
+        if (generation !== this.#generation) return;
+        this.#memo.cancelLongPress();
       }
     });
     // 子が書き戻した状態（map-id・transparency・display-mode）を、層 B が流しているキーなら層 B の属性へも映す
@@ -2594,6 +2631,7 @@ export class MaplatUiElement extends BaseElement {
         this.#scheduleFade();
         break;
       case "clickMarker": {
+        if (this.#dropMarkerClick()) break;
         // 実装は clickMarker に続けて同じ拍で clickMarkers（重なる全部）を出す。clickMarkers が来なければ
         // （clickMarker だけを出す実装）単独で開く
         if (!detail || typeof detail !== "object") break;
@@ -2609,6 +2647,7 @@ export class MaplatUiElement extends BaseElement {
       }
       case "clickMarkers": {
         this.#pendingMarker = null;
+        if (this.#dropMarkerClick()) break;
         const list = this.#resolveClickedMarkers(
           Array.isArray(detail)
             ? (detail as unknown[]).filter(
@@ -3932,8 +3971,14 @@ export class MaplatUiElement extends BaseElement {
     return this.#parseOwnAttribute(ATTR_ENABLE_MEMO) === true;
   }
 
-  /** メモの保存の入れ物を分けるアプリの識別（子の app-id ＞ 層 B の app-id ＞ appOption ＞ "sample"）。 */
-  #memoAppKey(): string {
+  /** 長押しの直後のマーカーの click か（捨てる）。 */
+  #dropMarkerClick(): boolean {
+    const gate = this.#markerClickGate;
+    return gate.held || performance.now() < gate.until;
+  }
+
+  /** メモの保存の入れ物を分けるアプリの識別（子の app-id ＞ 層 B の app-id ＞ appOption）。無ければ undefined。 */
+  #memoExplicitAppId(): string | undefined {
     const app = this.#app;
     const own = this.#layerAValue("appId");
     const option = this.#ownAppOption();
@@ -3942,9 +3987,25 @@ export class MaplatUiElement extends BaseElement {
       app?.getAttribute("app-id") ??
       (typeof own === "string" ? own : undefined) ??
       (typeof option?.appid === "string" ? option.appid : undefined) ??
-      (typeof option?.appId === "string" ? option.appId : undefined) ??
-      "sample";
-    return String(id);
+      (typeof option?.appId === "string" ? option.appId : undefined);
+    return id === undefined || id === null || id === ""
+      ? undefined
+      : String(id);
+  }
+
+  /** メモの保存の入れ物を分けるアプリの識別（無ければ "sample"）。 */
+  #memoAppKey(): string {
+    return this.#memoExplicitAppId() ?? "sample";
+  }
+
+  /** app-id が無いまま enable-memo を付けたとき、保存の名前が共通の sample になることを開発者へ 1 回だけ知らせる。 */
+  #warnMemoWithoutAppId() {
+    if (this.#warnedMemoAppId || this.#memoExplicitAppId() !== undefined)
+      return;
+    this.#warnedMemoAppId = true;
+    console.warn(
+      '[maplat-ui] enable-memo is set without app-id: notes are saved under the shared name "sample" and will be mixed with other apps on the same origin. Set app-id to keep them separate.'
+    );
   }
 
   /** 地図メモのボタンの出し入れ。出さないとき（enable-memo が偽・地図の準備前）は、画面を閉じて地図の印も消す。 */
@@ -3952,7 +4013,10 @@ export class MaplatUiElement extends BaseElement {
     const shown = this.#memoEnabled() && this.#appReady;
     this.#el.memoButton.hidden = !shown;
     this.#memo.setEnabled(shown);
-    if (shown) this.#memo.sync();
+    if (shown) {
+      this.#warnMemoWithoutAppId();
+      this.#memo.sync();
+    }
   }
 
   /** 検索のボタンの出し入れ。出さないとき（enable-search が偽・地図の準備前）は、パネルを閉じて結果も消す。 */
@@ -5598,9 +5662,14 @@ export class MaplatUiElement extends BaseElement {
 
   #showMenuInternal(
     provider: () => MaplatMenuItem[],
-    options: { at?: { x: number; y: number }; label?: string } = {}
+    options: {
+      at?: { x: number; y: number };
+      label?: string;
+      touch?: boolean;
+    } = {}
   ) {
     const menu = this.#el.poiMenu;
+    menu.classList.toggle("touch", options.touch === true);
     this.#menuProvider = provider;
     this.#menuItems = provider();
     this.#menuLabel = options.label ?? this.t("menu.poi_candidates");

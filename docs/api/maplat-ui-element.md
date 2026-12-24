@@ -572,8 +572,13 @@ default.
   a note here" opens at the pressed place; choosing it opens the editor
   (`memo-edit-modal`) with the title (`memo-title-input`) and text
   (`memo-body-input`). "Add note" saves it. A drag, a pinch and a short tap are
-  not long presses and still move the map as before, and the click that follows
-  a long press does not reach the map (no marker opens behind it). Without a long
+  not long presses and still move the map as before. After a long press the map
+  does not get the click it would otherwise make: the DOM `click`, and the
+  marker clicks `<maplat-app>` raises when the button or finger is let go
+  (`clickMarker` / `clickMarkers`, dropped by `<maplat-ui>` until the next press, 2.5 s at most), so no marker bubble or marker menu opens over the memo menu.
+  If the hand moves more than 10 px while still pressed, the menu closes. On a
+  touch or pen long press the menu items are 44 px tall; the right-click menu is
+  unchanged. Without a long
   press — by keyboard, or where a long press is hard — use the memo button, then
   "Add a note at the map center".
 - **What a note is**: a title (up to 100 characters), a text (up to 2000) and a
@@ -581,7 +586,9 @@ default.
   and last changed. At least one of title and text is needed; at most 500 notes
   per app. Notes are plain text: they are drawn as text, never as HTML.
 - **Where it is saved**: only in the `localStorage` of this browser on this
-  device, under `maplat-memo:v1:<app-id>` (`sample` when `app-id` is unset), so
+  device, under `maplat-memo:v1:<app-id>` (`sample` when `app-id` is unset, and then the
+  notes of every app without an `app-id` on the same origin mix: set `app-id`;
+  `enable-memo` without it logs one console warning), so
   every app keeps its own notes. **Nothing is sent anywhere**: not the notes, and
   not the positions; they are not written to the state URL or `restore-session`
   either. When the device cannot save (private browsing, quota), the notes work

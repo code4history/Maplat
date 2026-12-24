@@ -474,6 +474,8 @@ export const MAPLAT_UI_CSS = `
 
 /* ---- 地図メモ（一覧と編集の 2 枚のモーダル）。表示の切り替えのスイッチは、マーカー一覧のスイッチと同じ部品 ---- */
 .memo-modal .body { padding: 12px 15px 15px; }
+/* 編集の画面を重ねている間は、後ろの一覧を隠す（半透明の背景越しに透けない） */
+.memo-modal.behind { visibility: hidden; }
 .memo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .memo-visible { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .memo-modal .memo-visible .switch { margin: 0 0 0 8px; }
@@ -922,6 +924,8 @@ export const MAPLAT_UI_CSS = `
 }
 .poi-menu button:hover,
 .poi-menu button:focus-visible { background-color: #333; color: #eee; outline: none; }
+/* タッチ・ペンの長押しで出したメニューだけ、指で押しやすい高さにする */
+.poi-menu.touch button { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 .poi-menu .icon { flex: none; width: auto; height: 20px; }
 .poi-menu .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
