@@ -136,6 +136,39 @@ text (with the provider's attribution as a source line at the end), and the
 result's longitude/latitude the position. The same result is not added twice, and
 a note says why when the 500-note limit is reached.
 
+Map authors can also put labels of their own on the map — translations of place
+names, short explanations — as **annotation layers**. They are written in the app's
+setting file under `annotations`, separate from the POI layers, and shown as text on
+the map. They follow the app's language, can be limited to a zoom range, and appear
+in the marker list (with a "Labels" tag) with a switch of their own, so they can be
+shown and hidden apart from your POI layers. (The notes above belong to the user and
+stay on the device; annotations belong to the map author and are delivered with the
+app.) The text on the map is plain text; the explanation (`desc`) is the same
+sanitized HTML as the `desc` of a POI. Up to 300 labels in all (200 per layer), and
+`x` / `y` positions must be 0 or greater.
+Labels do not avoid each other; separate overlapping ones with `minZoom`. The place
+names below are fictional:
+
+```json
+{
+  "annotations": [
+    {
+      "id": "translation",
+      "name": { "ja": "地名の翻訳", "en": "Place name translations" },
+      "minZoom": 15,
+      "color": "#7a1f1f",
+      "items": [
+        {
+          "text": { "ja": "見本神社", "en": "Sample Shrine" },
+          "lnglat": [139.536, 36.251],
+          "desc": { "ja": "架空の神社です。", "en": "A fictional shrine." }
+        }
+      ]
+    }
+  ]
+}
+```
+
 See [`docs/api/maplat-ui-element.md`](docs/api/maplat-ui-element.md) for the
 attributes, properties, methods and events and the `::part()` / CSS variables.
 The `MaplatUi` class is deprecated and stays available in 1.x; it closes in the

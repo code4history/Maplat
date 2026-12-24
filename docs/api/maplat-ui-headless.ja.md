@@ -480,6 +480,34 @@ store.remove(memo.id);
 `MapMemo` は `{ id, title, body, lnglat: [経度, 緯度], createdAt, updatedAt }`（時刻は ISO 8601・UTC）です。
 位置はいつも経緯度です。今の地図の座標への変換は、描く側が行います。
 
+## 表記レイヤー
+
+`<maplat-ui>` の表記レイヤー（アプリの設定ファイルの `annotations`。
+[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査と見え方の規則です。DOM にも通信にも
+触れません。
+
+```typescript
+import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
+
+const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤー
+const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
+for (const { layer, items } of visible) {
+  for (const item of items) {
+    const text = pickLocalized(item.text, 'ja') ?? '';
+    // item.lnglat（または古地図の座標 item.x・item.y）に、layer.color・layer.size で text を描く
+  }
+}
+```
+
+- **`parseAnnotations(raw): { layers, warnings }`** — 設定の値を検査します（`AnnotationLayer[]`: `id`・`key`・
+  `name`・`mapID`・`hide`・`minZoom`・`maxZoom`・`color`・`size`・`items`）。形の合わない項目は捨てて理由を
+  `warnings` に返し、文字は整え（制御文字・行数・長さ。`desc` の改行は残し、タグは描くときに POI の
+  `desc` と同じく洗います）、数に上限を置きます（`ANNOTATION_MAX_LAYERS` 20・
+  `ANNOTATION_MAX_ITEMS_PER_LAYER` 200・`ANNOTATION_MAX_ITEMS` 300）。`x`・`y` は 0 以上だけ受けます
+  （負の値は捨てて知らせます）。
+- **`selectAnnotations(layers, { mapId?, zoom? })`** — その地図・Web メルカトルの zoom で見えるレイヤーと
+  表記（1 つも無いレイヤーは含めません）。範囲 1 つの判定は `inZoomRange` です。
+
 ## 関連
 
 - [`<maplat-ui>` 要素 API](maplat-ui-element.ja.md) — これらの関数を使う Custom Element

@@ -133,6 +133,7 @@ describe("@maplat/ui/headless は @maplat/core/common の型だけに依る", ()
       "assets/parts/cc_by.png",
       "assets/parts/odbl.png",
       "assets/parts/pd.png",
+      "src/headless/annotation.ts",
       "src/headless/bytes.ts",
       "src/headless/copy.ts",
       "src/headless/index.ts",

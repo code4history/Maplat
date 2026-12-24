@@ -582,6 +582,38 @@ A `MapMemo` is `{ id, title, body, lnglat: [lng, lat], createdAt, updatedAt }`
 (ISO 8601 UTC times). The position is always a longitude/latitude: draw it with
 whatever converts it for the map being shown.
 
+## Annotation layers
+
+The validation and visibility rules behind the annotation layers of `<maplat-ui>` (the
+`annotations` key of the app's setting file; see
+[Annotation layers](maplat-ui-element.md#annotation-layers)). It touches no DOM and
+no network.
+
+```typescript
+import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
+
+const { layers, warnings } = parseAnnotations(appData.annotations);   // untrusted input → checked layers
+const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
+for (const { layer, items } of visible) {
+  for (const item of items) {
+    const text = pickLocalized(item.text, 'en') ?? '';
+    // draw text at item.lnglat (or the old-map position item.x, item.y) with layer.color and layer.size
+  }
+}
+```
+
+- **`parseAnnotations(raw): { layers, warnings }`** — checks the setting value
+  (`AnnotationLayer[]`: `id`, `key`, `name`, `mapID`, `hide`, `minZoom`, `maxZoom`,
+  `color`, `size`, `items`). Wrong entries are dropped and explained in `warnings`;
+  texts are cleaned (control characters, line count, length; the line breaks of
+  `desc` are kept, and its markup is left for the drawing step to sanitize like the
+  `desc` of a POI) and the counts are limited (`ANNOTATION_MAX_LAYERS` 20,
+  `ANNOTATION_MAX_ITEMS_PER_LAYER` 200, `ANNOTATION_MAX_ITEMS` 300). `x` and `y`
+  must be 0 or greater (a negative value is dropped with a warning).
+- **`selectAnnotations(layers, { mapId?, zoom? })`** — the layers and items that
+  show for that map and Web Mercator zoom (`inZoomRange` is the single-range test).
+  A layer without a visible item is left out.
+
 ## See also
 
 - [`<maplat-ui>` element API](maplat-ui-element.md) — the Custom Element that

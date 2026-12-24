@@ -86,6 +86,7 @@ import {
 import { MapSlider, type MapSliderItem } from "./slider";
 import { SearchPanel, searchPanelTemplate, type SearchMark } from "./search";
 import { MemoController, MEMO_LAYER_ID, memoTemplate } from "./memo";
+import { AnnotationController } from "./annotation";
 import { attachLongPress } from "./long-press";
 import type { RouteLine } from "./search-route";
 import {
@@ -868,6 +869,8 @@ export class MaplatUiElement extends BaseElement {
   #search: SearchPanel;
   // 地図メモ（地図の長押し・右クリックで足す、題・本文・位置のメモ。端末の中にだけ保存する）
   #memo: MemoController;
+  // 表記レイヤー（作り手が設定ファイルの annotations に書いた、地図の上の翻訳や説明の文字）
+  #annotation: AnnotationController;
   // 検索・経路の提供元（locationProviders）と、鍵があるときだけ足す同梱の参照実装（inoApiKey・inoApiOrigin）
   #locationProviders: MaplatLocationProvider[] = [];
   #inoApiKey: string | undefined;
@@ -1062,8 +1065,7 @@ export class MaplatUiElement extends BaseElement {
         poiLayers: () => this.#poiLayers(),
         markersHidden: () => this.#hideMarker,
         setHideMarker: flag => this.setHideMarker(flag),
-        selectMarker: id =>
-          this.#call("selectMarker", app => app.selectMarker(id)),
+        selectMarker: id => this.#selectMarker(id),
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
         layoutChanged: () => this.#syncSearchLayout(),
@@ -1121,9 +1123,24 @@ export class MaplatUiElement extends BaseElement {
         this.#call("setViewpoint", app =>
           app.setViewpoint({ longitude, latitude })
         ),
-      selectMarker: id =>
-        this.#call("selectMarker", app => app.selectMarker(id)),
+      selectMarker: id => this.#selectMarker(id),
       unselectMarker: () => this.#unselect()
+    });
+    this.#annotation = new AnnotationController({
+      get currentLang() {
+        return self.currentLang;
+      },
+      t: (key, option) => this.t(key, option),
+      app: () => (this.#app && this.#appReady ? this.#app : null),
+      appData: () => this.#readAppData(),
+      mapId: () => this.#currentMapId,
+      zoom: () => {
+        const zoom = this.#viewpoint?.mercZoom;
+        return typeof zoom === "number" ? zoom : undefined;
+      },
+      call: (name, fn) => this.#call(name, fn),
+      warn: message =>
+        this.#warnOnce(`annotation:${message}`, `[maplat-ui] ${message}`)
     });
     this.#wire();
     this.#renderTexts();
@@ -2323,6 +2340,7 @@ export class MaplatUiElement extends BaseElement {
     // メモの印も同じく片付ける（保存したメモは消さない。付け直したら描き直す）
     this.#memo.closeAll();
     this.#memo.removeFromMap();
+    this.#annotation.removeFromMap();
     this.#locationSession?.cancel();
     this.#locationSession = undefined;
     document.removeEventListener("keydown", this.#onDocumentKeyDown, true);
@@ -2506,6 +2524,9 @@ export class MaplatUiElement extends BaseElement {
         break;
       case "mapChanged":
         this.#currentMapId = (detail as MapMeta | undefined)?.mapID ?? null;
+        // 表記は、新しい地図に属さない（mapID を指した）レイヤーの中身を先に空にする。古地図の座標（x・y）の表記が、
+        // 新しい地図の座標として描かれて見えないように、ほかの描き直しより前に合わせる
+        if (this.#appReady) this.#syncAnnotations();
         this.#rememberOldMap(this.#currentMapId);
         this.#currentMeta = (detail as MapMeta | undefined) ?? null;
         this.#renderTitle();
@@ -2529,6 +2550,8 @@ export class MaplatUiElement extends BaseElement {
         if (detail && typeof detail === "object")
           this.#viewpoint = { ...(detail as Viewpoint) };
         this.#renderCompass();
+        // 拡大の範囲を持つ表記は、拡大が替わると見える・見えないが替わる
+        if (this.#appReady) this.#syncAnnotations();
         // 地図が動いた後は、経路の出発地（地図の中心）を今の中心で調べ直す操作を出す
         this.#search.viewMoved();
         break;
@@ -2627,6 +2650,7 @@ export class MaplatUiElement extends BaseElement {
         // 視点の連続変化が止まったら URL を書く（旧 mapObject の moveend）
         if (detail && typeof detail === "object")
           this.#viewpoint = { ...(detail as Viewpoint) };
+        if (this.#appReady) this.#syncAnnotations();
         this.#updateUrl();
         this.#search.viewMoved();
         // 視点が止まったら、旧 moveend と同じく tap-duration の後にボタンを戻す
@@ -2717,6 +2741,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderHideMarkerButton();
     this.#renderSearchButton();
     this.#renderMemoButton();
+    this.#syncAnnotations();
     this.#applyLang();
     this.#applyDocumentTitle();
     this.#applyStartupState(app);
@@ -3295,6 +3320,8 @@ export class MaplatUiElement extends BaseElement {
   #applyLang() {
     this.#renderTexts();
     this.#renderTitle();
+    // 表記の文字は言語ごと。画像を作り直す
+    if (this.#appReady) this.#syncAnnotations();
     if (!this.#el.markerList.hidden) this.#renderMarkerList();
     if (!this.#el.poiMenu.hidden) {
       if (this.#menuProvider) this.#menuItems = this.#menuProvider();
@@ -3959,6 +3986,15 @@ export class MaplatUiElement extends BaseElement {
       this.#memo.openEdit(memoId);
       return;
     }
+    // 押されたのが表記なら、説明があるときだけ吹き出しを開く（文字だけの表記は、押しても何も開かない）
+    if (
+      this.#annotation.isAnnotation(poi) &&
+      !this.#annotation.hasDescription(poi)
+    ) {
+      this.#closeMenu();
+      this.#unselect();
+      return;
+    }
     const key = poiKey(poi);
     const mark = key !== undefined ? this.#searchMarks.get(key) : undefined;
     if (mark && mark.target === undefined) {
@@ -4125,7 +4161,9 @@ export class MaplatUiElement extends BaseElement {
     const show =
       this.#parseOwnAttribute(ATTR_ENABLE_SHARE) === true &&
       this.#stateUrlOn() &&
-      !!this.#poi;
+      !!this.#poi &&
+      // 表記（作り手の翻訳や説明の文字）の吹き出しには、共有（コピー・X・Facebook・QR）を出さない
+      !this.#annotation.isAnnotation(this.#poi);
     el.poiShare.hidden = !show;
     if (show)
       void renderQr(
@@ -5386,6 +5424,13 @@ export class MaplatUiElement extends BaseElement {
     }
   }
 
+  /** 表記レイヤーを今の言語・地図・拡大に合わせる。描き直したら、一覧とボタンも合わせる。 */
+  #syncAnnotations() {
+    if (!this.#annotation.sync()) return;
+    this.#countPois();
+    if (!this.#el.markerList.hidden) this.#renderMarkerList();
+  }
+
   #countPois() {
     this.#poiCount = this.#poiLayers().reduce((n, l) => n + l.pois.length, 0);
     this.#renderMarkerListButton();
@@ -5474,8 +5519,11 @@ export class MaplatUiElement extends BaseElement {
     ul.replaceChildren();
     for (const layer of this.#poiLayers()) {
       const name = this.translateText(layer.name) || "";
+      // 表記レイヤー（作り手の翻訳や説明の文字）は、印と「表記」の札でマーカーのレイヤーと見分ける。
+      // 行の印は、地図に置く文字の画像ではなくレイヤーの印を使う
+      const annotation = this.#annotation.isLayer(layer.namespaceID);
       const li = document.createElement("li");
-      li.className = "layer";
+      li.className = annotation ? "layer annotation" : "layer";
       li.setAttribute("part", "marker-list-layer");
       li.dataset.layerKey = layer.namespaceID;
 
@@ -5497,6 +5545,13 @@ export class MaplatUiElement extends BaseElement {
       text.className = "name";
       text.textContent = name;
       toggle.append(chevron, icon, text);
+      if (annotation) {
+        const kind = document.createElement("span");
+        kind.className = "kind";
+        kind.setAttribute("part", "marker-list-layer-kind");
+        kind.textContent = this.t("annotation.badge");
+        toggle.append(kind);
+      }
 
       // 層の表示・非表示（旧 layer_onoff の ON/OFF の切り替え）
       const sw = document.createElement("label");
@@ -5532,10 +5587,28 @@ export class MaplatUiElement extends BaseElement {
         const pin = document.createElement("img");
         pin.className = "icon";
         pin.alt = "";
-        pin.src = poiIconUrl(this.#defaultPin(), poi.icon, layer.icon);
+        pin.src = annotation
+          ? poiIconUrl(this.#defaultPin(), layer.icon)
+          : poiIconUrl(this.#defaultPin(), poi.icon, layer.icon);
         const label = document.createElement("span");
         label.className = "name";
         label.textContent = this.translateText(poi.name) || "";
+        // 説明の無い表記は、開く本文が無い: 矢印を出さず、押すと選んで地図をそこへ移すだけにする
+        const plainLabel =
+          annotation &&
+          this.#annotation.isAnnotation(poi) &&
+          !this.#annotation.hasDescription(poi);
+        if (plainLabel) {
+          button.classList.add("plain");
+          button.append(pin, label);
+          button.addEventListener("click", () => {
+            this.#closeListPoiContents(pois);
+            if (id !== undefined) this.#selectMarker(id);
+          });
+          item.append(button);
+          pois.appendChild(item);
+          continue;
+        }
         // 旧 poiListItemHtml と同じく、POI の行にもレイヤーと同じ印を置く（開くと下向き）
         const chevron = document.createElement("span");
         chevron.className = "chevron";
@@ -5618,8 +5691,15 @@ export class MaplatUiElement extends BaseElement {
     button.setAttribute("aria-expanded", "true");
     this.#renderPoiContent(content, this.#listPoiDatum(poi));
     const id = poiKey(poi);
-    if (id !== undefined)
-      this.#call("selectMarker", app => app.selectMarker(id));
+    if (id !== undefined) this.#selectMarker(id);
+  }
+
+  /** POI を選ぶ（視点が移る）。表記は、選ばれたときの画像をこのとき作って持たせる。 */
+  #selectMarker(id: string) {
+    this.#call("selectMarker", app => {
+      this.#annotation.prepareSelection(app, id);
+      app.selectMarker(id);
+    });
   }
 
   // ---- 汎用メニュー（旧 contextmenu/*・ui_marker.ts の showContextMenu・POI の重なりの選択）----
@@ -5786,8 +5866,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderPoi(data);
     this.#openModal(this.#el.modal);
     const id = data.namespaceID;
-    if (id !== undefined)
-      this.#call("selectMarker", app => app.selectMarker(id));
+    if (id !== undefined) this.#selectMarker(id);
     // 状態 URL に開いた POI（om）を書いてから、吹き出しの共有の QR を作る
     this.#updateUrl();
     this.#renderPoiShare();

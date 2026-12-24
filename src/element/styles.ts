@@ -416,6 +416,18 @@ export const MAPLAT_UI_CSS = `
 .marker-list-modal button.poi:active { background-color: #ccc; }
 .marker-list-modal .icon { flex: none; width: 32px; height: 32px; object-fit: contain; }
 .marker-list-modal .name { overflow-wrap: anywhere; }
+/* 表記レイヤーの札（マーカーのレイヤーと見分ける。文字だけで伝わり、色に頼らない） */
+.marker-list-modal .kind {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid #1f6f55;
+  border-radius: 10px;
+  color: #1f6f55;
+  background: #fff;
+  font-size: .9em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
 /* 旧 .dli-chevron（閉じて右向き・開いて下向き） */
 .marker-list-modal .chevron {
   flex: none;
