@@ -704,8 +704,8 @@ with `?app=annotation-sample`). The place names are fictional.
   characters is wrapped, up to 8 lines in all; markup in it is shown as text), a
   position (**either** `lnglat: [longitude, latitude]` **or** both `x` and `y`,
   which are passed to `<maplat-app>` unchanged, like the `x` and `y` of a POI; they
-  need the layer's `mapID`; **`x` and `y` must be positive numbers** — an item with
-  0 or less is dropped with a console warning, until MaplatCore#240 is fixed),
+  need the layer's `mapID`; **`x` and `y` must be 0 or greater** — an item with
+  a negative value is dropped with a console warning),
   `desc` (optional explanation, a string or per language, up to 2000 characters;
   **the same sanitized HTML as the `desc` of a POI**: allowed tags such as `<b>` and
   `<a>` stay, `<script>`, event attributes and `javascript:` do nothing, and a line

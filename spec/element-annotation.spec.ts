@@ -380,8 +380,8 @@ describe("押したときの扱い", () => {
   });
 });
 
-describe("x・y（古地図の座標）は正の数だけ", () => {
-  it("0 以下は捨てて、コンソールに知らせる（MaplatCore#240 が直るまで）", async () => {
+describe("x・y（古地図の座標）は 0 以上", () => {
+  it("0（画像の端）は置き、負の値は捨ててコンソールに知らせる", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const ui = await mountUi({
       ...BASE,
@@ -391,19 +391,21 @@ describe("x・y（古地図の座標）は正の数だけ", () => {
           mapID: "old1",
           items: [
             { text: "正", x: 10, y: 20 },
-            { text: "x が 0", x: 0, y: 20 },
-            { text: "y が 0", x: 10, y: 0 }
+            { text: "左上の角", x: 0, y: 0 },
+            { text: "x が負", x: -1, y: 20 },
+            { text: "y が負", x: 10, y: -1 }
           ]
         }
       ]
     });
     expect(names(ui, `${ANNOTATION_LAYER_PREFIX}old`)).toEqual([
-      `${ANNOTATION_LAYER_PREFIX}old:0`
+      `${ANNOTATION_LAYER_PREFIX}old:0`,
+      `${ANNOTATION_LAYER_PREFIX}old:1`
     ]);
     const messages = warn.mock.calls.map(c => String(c[0]));
-    expect(messages.filter(m => m.includes("must be positive"))).toHaveLength(
-      2
-    );
+    expect(
+      messages.filter(m => m.includes("must be 0 or greater"))
+    ).toHaveLength(2);
   });
 });
 

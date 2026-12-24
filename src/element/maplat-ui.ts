@@ -1065,8 +1065,7 @@ export class MaplatUiElement extends BaseElement {
         poiLayers: () => this.#poiLayers(),
         markersHidden: () => this.#hideMarker,
         setHideMarker: flag => this.setHideMarker(flag),
-        selectMarker: id =>
-          this.#call("selectMarker", app => app.selectMarker(id)),
+        selectMarker: id => this.#selectMarker(id),
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
         layoutChanged: () => this.#syncSearchLayout(),
@@ -1124,8 +1123,7 @@ export class MaplatUiElement extends BaseElement {
         this.#call("setViewpoint", app =>
           app.setViewpoint({ longitude, latitude })
         ),
-      selectMarker: id =>
-        this.#call("selectMarker", app => app.selectMarker(id)),
+      selectMarker: id => this.#selectMarker(id),
       unselectMarker: () => this.#unselect()
     });
     this.#annotation = new AnnotationController({

@@ -610,7 +610,7 @@ for (const { layer, items } of visible) {
   `desc` are kept, and its markup is left for the drawing step to sanitize like the
   `desc` of a POI) and the counts are limited (`ANNOTATION_MAX_LAYERS` 20,
   `ANNOTATION_MAX_ITEMS_PER_LAYER` 200, `ANNOTATION_MAX_ITEMS` 300). `x` and `y`
-  must be positive numbers (0 or less is dropped with a warning).
+  must be 0 or greater (a negative value is dropped with a warning).
 - **`selectAnnotations(layers, { mapId?, zoom? })`** — the layers and items that
   show for that map and Web Mercator zoom (`inZoomRange` is the single-range test).
   A layer without a visible item is left out.

@@ -164,7 +164,7 @@ describe("parseAnnotations", () => {
     expect(layers[0].items[2].desc).toContain("<b>太字</b>");
   });
 
-  it("x・y は正の数だけ受ける（0 以下は捨てて知らせる。MaplatCore#240 が直るまで）", () => {
+  it("x・y は 0 以上だけ受ける（0 は画像の端。負の値は捨てて知らせる）", () => {
     const { layers, warnings } = parseAnnotations([
       layer({
         mapID: "old1",
@@ -174,13 +174,21 @@ describe("parseAnnotations", () => {
           { text: "y0", x: 5, y: 0 },
           { text: "neg", x: -3, y: 5 },
           { text: "both", x: 0, y: 0 },
+          { text: "負の y", x: 5, y: -0.1 },
           { text: "lnglat 優先", lnglat: [139, 36], x: 0, y: 0 }
         ]
       })
     ]);
-    expect(layers[0].items.map(i => i.text)).toEqual(["ok", "lnglat 優先"]);
-    expect(warnings).toHaveLength(4);
-    expect(warnings[0]).toContain("positive");
+    expect(layers[0].items.map(i => i.text)).toEqual([
+      "ok",
+      "x0",
+      "y0",
+      "both",
+      "lnglat 優先"
+    ]);
+    expect(layers[0].items[3]).toMatchObject({ x: 0, y: 0 });
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain("0 or greater");
   });
 
   it("拡大の範囲: 範囲外の値は捨て、min が max より大きければ両方捨てる", () => {

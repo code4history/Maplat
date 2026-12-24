@@ -368,3 +368,37 @@ for (const [label, viewport] of [
     });
   });
 }
+
+test("古地図の座標 0（画像の左端・上端）に置いた表記でも、例外を出さずにほかの表記と一緒に描く", async ({
+  page
+}) => {
+  await guardNetwork(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  const config = await (
+    await page.request.get("/apps/annotation-sample.json")
+  ).json();
+  config.annotations = [
+    {
+      id: "corner",
+      mapID: "tatebayashi_ojozu",
+      items: [
+        { text: "左上の角", x: 0, y: 0 },
+        { text: "左端", x: 0, y: 500 },
+        { text: "見本の内側", x: 1000, y: 1000 }
+      ]
+    }
+  ];
+  await page.route("**/apps/annotation-sample.json", route =>
+    route.fulfill({ json: config })
+  );
+  await openPage(page);
+  await expect
+    .poll(
+      async () =>
+        (await layerOf(page, "maplat-ui-annotation:corner"))?.pois.length
+    )
+    .toBe(3);
+  await page.waitForTimeout(1000);
+  expect(errors).toEqual([]);
+});

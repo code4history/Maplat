@@ -6,8 +6,7 @@
 //   - 文字（`text`）と補足の説明（`desc`）は、多言語の値（{ja: …, en: …}）で書ける。選び方は pickLocalized と同じ。
 //     `text` は地図に置く文字（タグは文字として出る）。`desc` は POI の desc と同じ「洗った HTML」（許可した
 //     タグだけが残り、script・イベントの属性・javascript: は働かない。改行は <br> になる）
-//   - x・y は正の数だけ受ける（0 以下は捨てて知らせる。Core の判定 `data.x && data.y` が 0 を「無い」と
-//     扱うため。MaplatCore#240 が直るまで）
+//   - x・y は 0 以上だけ受ける（0 は画像の左端・上端。負の値は画像の外なので、捨てて知らせる）
 //   - 設定ファイルの値は信頼できない入力として扱う: 形の合わないものは捨てて理由を warnings に返し、数にも上限を置く
 //
 // DOM にも <maplat-ui> の内部にも依存しない純粋なロジックだけ（依存の規則は spec/headless-deps.spec.ts）。
@@ -241,11 +240,8 @@ export function parseAnnotations(raw: unknown): ParsedAnnotations {
           );
           return;
         }
-        // Core は x・y を `data.x && data.y` で判定し、0 を「無い」と扱って例外にする（MaplatCore#240）
-        if (rawItem.x <= 0 || rawItem.y <= 0) {
-          warnings.push(
-            `${itemWhere}: x and y must be positive numbers (0 or less is not supported yet); skipped.`
-          );
+        if (rawItem.x < 0 || rawItem.y < 0) {
+          warnings.push(`${itemWhere}: x and y must be 0 or greater; skipped.`);
           return;
         }
         item.x = rawItem.x;
