@@ -497,6 +497,60 @@ const parts = await session.search({ text: 'sample station' });
   | `rail` | `#1c8f4a` | 5 | Solid |
   | anything else | `#7a4fc9` | 5 | Solid |
 
+## Map notes
+
+The storage, validation and export of the map notes behind the `enable-memo`
+screen. It touches no DOM and no network: the storage is passed in as an object
+shaped like `localStorage`.
+
+```typescript
+import { createMemoStore, parseMemoJson } from '@maplat/ui/headless';
+
+const store = createMemoStore({ storage: localStorage, appKey: 'sample' });
+const memo = store.add({ title: 'Old well', body: 'Stone well', lnglat: [139.54, 36.25] });
+store.update(memo.id, { body: 'Stone well, cold in summer' });
+store.list();                       // MapMemo[]
+store.visible = false;              // the "show on map" choice (saved)
+const json = store.exportJson();    // { format: 'maplat-memos', version: 1, memos }
+store.importMemos(parseMemoJson(json), 'merge');
+store.remove(memo.id);
+```
+
+- **`createMemoStore({ storage, appKey, now?, newId? }): MemoStore`** — reads and
+  writes the synchronous `MemoStorage` (`getItem` / `setItem`) under
+  `memoStorageKey(appKey)` (`maplat-memo:v1:<appKey>`), so each app has its own
+  notes. With `storage: null` it works in memory only.
+  - `list()`, `get(id)`, `add({ title?, body?, lnglat })`, `update(id, patch)`,
+    `remove(id)`, `clear()`: the values returned are copies. A note needs a title
+    or a text (`MemoError` code `empty`), a valid `[longitude, latitude]`
+    (`position`) and at most `MEMO_MAX_COUNT` (500) notes (`limit`); an unknown id
+    is `not-found`. Titles are cut at `MEMO_TITLE_MAX` (100) and text at
+    `MEMO_BODY_MAX` (2000) code points; control characters are removed.
+  - `visible` (get / set): the "show on map" choice, saved with the notes.
+  - `exportJson()` / `importMemos(parsed, 'merge' | 'replace')` /
+    `reload()` (re-read the storage, e.g. on the `storage` event) /
+    `subscribe(listener)`.
+  - A write that fails (quota, no storage) does not throw and does not lose the
+    input: the notes stay in memory and `persistent` becomes `false` (it returns to
+    `true` after the next write that works). A stored value that is broken or from
+    a newer version is not read: it is copied to `<key>:broken` and the store
+    starts empty (`recovered` is `true`).
+- **`parseMemoJson(text): { memos, skipped }`** — reads an export. Invalid JSON, a
+  wrong `format`, an unknown `version`, `memos` not an array, more than
+  `MEMO_MAX_COUNT` notes or more than `MEMO_IMPORT_MAX_CHARS` characters throws
+  `MemoError` (`format`, `limit`, `too-large`) **without reading anything**.
+  Entries that are malformed (bad `id`, position outside ±180 / ±90, no title and
+  no text) or repeat an id are skipped and counted in `skipped`; unknown keys are
+  dropped.
+- **`serializeMemos(memos)`**, **`normalizeMemo(raw)`**, **`cleanMemoTitle`**,
+  **`cleanMemoBody`**, **`isValidLngLat`**, **`memoDisplayTitle`**,
+  **`isMemoError`** and the types `MapMemo`, `MemoInput`, `MemoStorage`,
+  `MemoStore`, `ParsedMemos`, `MemoErrorCode`.
+
+A `MapMemo` is `{ id, title, body, lnglat: [lng, lat], createdAt, updatedAt }`
+(ISO 8601 UTC times). The position is always a longitude/latitude: draw it with
+whatever converts it for the map being shown.
+
 ## See also
 
 - [`<maplat-ui>` element API](maplat-ui-element.md) — the Custom Element that

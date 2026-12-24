@@ -432,9 +432,12 @@ export const MAPLAT_UI_CSS = `
 .marker-list-modal li.layer.open > .layer-row .chevron { transform: rotate(135deg); }
 .marker-list-modal button.poi[aria-expanded="true"] .chevron { transform: rotate(135deg); }
 /* 旧 input.markerlist + label.check（ON/OFF の切り替え） */
-.marker-list-modal .switch { flex: none; position: relative; display: inline-block; width: 60px; height: 28px; margin: 0 15px 0 8px; cursor: pointer; }
-.marker-list-modal .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.marker-list-modal .switch .track {
+.marker-list-modal .switch,
+.memo-modal .switch { flex: none; position: relative; display: inline-block; width: 60px; height: 28px; margin: 0 15px 0 8px; cursor: pointer; }
+.marker-list-modal .switch input,
+.memo-modal .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.marker-list-modal .switch .track,
+.memo-modal .switch .track {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -444,8 +447,10 @@ export const MAPLAT_UI_CSS = `
   color: #969696;
   pointer-events: none;
 }
-.marker-list-modal .switch .track::before { content: "OFF"; position: absolute; top: 4px; right: 6px; }
-.marker-list-modal .switch .track::after {
+.marker-list-modal .switch .track::before,
+.memo-modal .switch .track::before { content: "OFF"; position: absolute; top: 4px; right: 6px; }
+.marker-list-modal .switch .track::after,
+.memo-modal .switch .track::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -458,10 +463,95 @@ export const MAPLAT_UI_CSS = `
   background-color: #fff;
   transition: .2s;
 }
-.marker-list-modal .switch input:checked + .track { border-color: #4db4e4; background-color: #4db4e4; }
-.marker-list-modal .switch input:checked + .track::before { content: "ON"; left: 6px; right: auto; color: #fff; }
-.marker-list-modal .switch input:checked + .track::after { border-color: transparent; left: 44px; }
-.marker-list-modal .switch input:focus-visible + .track { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+.marker-list-modal .switch input:checked + .track,
+.memo-modal .switch input:checked + .track { border-color: #4db4e4; background-color: #4db4e4; }
+.marker-list-modal .switch input:checked + .track::before,
+.memo-modal .switch input:checked + .track::before { content: "ON"; left: 6px; right: auto; color: #fff; }
+.marker-list-modal .switch input:checked + .track::after,
+.memo-modal .switch input:checked + .track::after { border-color: transparent; left: 44px; }
+.marker-list-modal .switch input:focus-visible + .track,
+.memo-modal .switch input:focus-visible + .track { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+
+/* ---- 地図メモ（一覧と編集の 2 枚のモーダル）。表示の切り替えのスイッチは、マーカー一覧のスイッチと同じ部品 ---- */
+.memo-modal .body { padding: 12px 15px 15px; }
+.memo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.memo-visible { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.memo-modal .memo-visible .switch { margin: 0 0 0 8px; }
+.memo-status { margin: 0 0 8px; min-height: 1.4em; color: #1d5c1d; overflow-wrap: anywhere; }
+.memo-status:empty { min-height: 0; margin: 0; }
+.memo-empty { margin: 8px 0 12px; color: #555; }
+.memo-items { list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid #ddd; }
+.memo-item { display: flex; align-items: stretch; gap: 6px; border-bottom: 1px solid #ddd; }
+.memo-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.memo-item-title { font-weight: 600; overflow-wrap: anywhere; }
+.memo-item-body { color: #444; font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.memo-item-date { color: #777; font-size: 12px; }
+.memo-item-show { align-self: center; flex: none; }
+.memo-btn {
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #a3a3a3;
+  border-radius: 4px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.memo-btn.primary { border-color: #b85f00; background: #e8860c; color: #fff; font-weight: 600; }
+.memo-btn.danger { border-color: #a11; color: #a11; }
+.memo-btn.danger:not(:disabled):hover { background: #fbeaea; }
+.memo-btn:disabled { opacity: .45; cursor: default; }
+.memo-btn:focus-visible,
+.memo-item-main:focus-visible,
+.memo-more-summary:focus-visible,
+.memo-input:focus-visible,
+.memo-visible:focus-within { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+@media (hover: hover) {
+  .memo-btn:not(:disabled):not(.primary):hover { background: #eee; }
+  .memo-item-main:hover { background: #f3f3f3; }
+}
+.memo-more { border-top: 1px solid #ddd; padding-top: 8px; }
+.memo-more-summary { cursor: pointer; color: #333; }
+.memo-more-body { padding-top: 8px; }
+.memo-storage-note { margin: 0 0 8px; color: #555; font-size: 13px; }
+.memo-more-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.memo-clear { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.memo-clear-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.memo-form { display: flex; flex-direction: column; gap: 10px; }
+.memo-field { display: flex; flex-direction: column; gap: 4px; }
+.memo-label { font-weight: 600; font-size: 14px; }
+.memo-input { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #a3a3a3; border-radius: 4px; font: inherit; font-size: 16px; }
+.memo-body-input { resize: vertical; min-height: 7em; }
+.memo-position { margin: 0; color: #555; font-size: 13px; }
+.memo-error { margin: 0; padding: 6px 8px; border-left: 4px solid #a11; background: #fbeaea; color: #7a1010; overflow-wrap: anywhere; }
+.memo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.memo-delete-area { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.memo-delete-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.memo-delete-text,
+.memo-clear-text { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .memo-item { flex-wrap: wrap; }
+  .memo-item-show { margin: 0 0 8px; }
+  .memo-delete-area { margin-left: 0; width: 100%; }
+}
 
 /* ---- 検索のパネル（モーダルではない。地図と一覧を見比べる） ----
    広い画面: 左上の操作ボタンの列の右隣に重ねる板（高さは中身に合わせ、下の地図スライダーの上まで）。

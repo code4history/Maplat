@@ -421,6 +421,49 @@ const parts = await session.search({ text: '見本駅' });
   | `rail` | `#1c8f4a` | 5 | 実線 |
   | そのほか | `#7a4fc9` | 5 | 実線 |
 
+## 地図メモ
+
+`enable-memo` の画面の裏にある、地図メモの保存・検証・書き出しです。DOM にも通信にも触れません。保存先は
+`localStorage` と同じ形のオブジェクトを渡します。
+
+```typescript
+import { createMemoStore, parseMemoJson } from '@maplat/ui/headless';
+
+const store = createMemoStore({ storage: localStorage, appKey: 'sample' });
+const memo = store.add({ title: '古い井戸', body: '石組みの井戸', lnglat: [139.54, 36.25] });
+store.update(memo.id, { body: '石組みの井戸。夏でも冷たい' });
+store.list();                       // MapMemo[]
+store.visible = false;              // 「地図に表示」の選び方（保存される）
+const json = store.exportJson();    // { format: 'maplat-memos', version: 1, memos }
+store.importMemos(parseMemoJson(json), 'merge');
+store.remove(memo.id);
+```
+
+- **`createMemoStore({ storage, appKey, now?, newId? }): MemoStore`** — 同期の `MemoStorage`
+  （`getItem` / `setItem`）の `memoStorageKey(appKey)`（`maplat-memo:v1:<appKey>`）を読み書きします。
+  アプリごとにメモが分かれます。`storage: null` ならメモリの中だけで動きます。
+  - `list()`・`get(id)`・`add({ title?, body?, lnglat })`・`update(id, patch)`・`remove(id)`・`clear()`:
+    返す値は写しです。メモには題か本文（`MemoError` の `empty`）、正しい `[経度, 緯度]`（`position`）が要り、
+    `MEMO_MAX_COUNT`（500）件までです（`limit`）。知らない id は `not-found`。題は `MEMO_TITLE_MAX`（100）、
+    本文は `MEMO_BODY_MAX`（2000）をコードポイントで数えて切り、制御文字は除きます。
+  - `visible`（読み書き）: 「地図に表示」の選び方。メモと一緒に保存します。
+  - `exportJson()`・`importMemos(parsed, 'merge' | 'replace')`・`reload()`（保存先から読み直す。`storage` の
+    事象のときなど）・`subscribe(listener)`。
+  - 書き込みに失敗しても（容量・保存先なし）投げず、入力も失いません。メモはメモリに残り、`persistent` が
+    `false` になります（次に書けたら `true` に戻ります）。保存の中身が壊れている・新しい版のときは読まずに
+    `<key>:broken` へ写し、空から始めます（`recovered` が `true`）。
+- **`parseMemoJson(text): { memos, skipped }`** — 書き出しを読みます。JSON として壊れている・`format` が違う・
+  知らない `version`・`memos` が配列でない・`MEMO_MAX_COUNT` を超える・`MEMO_IMPORT_MAX_CHARS` 文字を
+  超えるときは、**何も読まずに** `MemoError`（`format`・`limit`・`too-large`）を投げます。1 件ずつの不正
+  （`id`・位置が ±180 / ±90 の外・題も本文も無い）と id の重なりは読み飛ばして `skipped` に数えます。
+  知らないキーは捨てます。
+- **`serializeMemos(memos)`**・**`normalizeMemo(raw)`**・**`cleanMemoTitle`**・**`cleanMemoBody`**・
+  **`isValidLngLat`**・**`memoDisplayTitle`**・**`isMemoError`** と、型 `MapMemo`・`MemoInput`・
+  `MemoStorage`・`MemoStore`・`ParsedMemos`・`MemoErrorCode`。
+
+`MapMemo` は `{ id, title, body, lnglat: [経度, 緯度], createdAt, updatedAt }`（時刻は ISO 8601・UTC）です。
+位置はいつも経緯度です。今の地図の座標への変換は、描く側が行います。
+
 ## 関連
 
 - [`<maplat-ui>` 要素 API](maplat-ui-element.ja.md) — これらの関数を使う Custom Element

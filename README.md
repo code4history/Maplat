@@ -116,6 +116,19 @@ center:
 ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];
 ```
 
+With `enable-memo` users can put their own notes on the map. Long-press the map
+(on a mouse: hold the button, or right-click) and choose "Add a note here", then
+type a title and text. The notes are saved only in the browser on that device
+(never sent anywhere; kept separately per `app-id`), drawn as orange markers in a
+layer of their own that can be switched on and off apart from your markers, and
+shown at the same place on every map of the app, old or modern. The memo button
+(bottom right) opens the list, where notes can be edited, shown on the map,
+exported to a JSON file and imported again:
+
+```html
+<maplat-ui app-id="sample" enable-memo></maplat-ui>
+```
+
 See [`docs/api/maplat-ui-element.md`](docs/api/maplat-ui-element.md) for the
 attributes, properties, methods and events and the `::part()` / CSS variables.
 The `MaplatUi` class is deprecated and stays available in 1.x; it closes in the

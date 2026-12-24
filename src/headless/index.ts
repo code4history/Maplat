@@ -78,3 +78,35 @@ export { searchPois, POI_SEARCH_LIMIT } from "./poi-search";
 export type { PoiSearchHit } from "./poi-search";
 export { createInoProvider, INO_DEFAULT_ORIGIN, INO_KEY_HEADER } from "./ino";
 export type { InoProviderOptions } from "./ino";
+// 地図メモ（利用者が地図の上に置く、題・本文・位置のメモ）。保存先は渡された localStorage と同じ形の入れ物だけで、
+// 通信の口を持たない。
+export {
+  MEMO_TITLE_MAX,
+  MEMO_BODY_MAX,
+  MEMO_MAX_COUNT,
+  MEMO_IMPORT_MAX_CHARS,
+  MEMO_EXPORT_FORMAT,
+  MEMO_FORMAT_VERSION,
+  MemoError,
+  isMemoError,
+  isValidLngLat,
+  cleanMemoTitle,
+  cleanMemoBody,
+  normalizeMemo,
+  serializeMemos,
+  parseMemoJson,
+  memoStorageKey,
+  createMemoStore,
+  memoDisplayTitle
+} from "./memo";
+export type {
+  MapMemo,
+  MemoInput,
+  MemoStorage,
+  MemoExport,
+  MemoErrorCode,
+  ParsedMemos,
+  MemoStoreOptions,
+  MemoImportMode,
+  MemoStore
+} from "./memo";

@@ -90,6 +90,9 @@
       const appParam = new URLSearchParams(location.search).get("app");
       if (appParam && /^[\w-]+$/.test(appParam))
         ui.setAttribute("app-id", appParam);
+      // ?memo=1 で地図メモ（地図の長押し・右クリックでメモを足す。端末の中にだけ保存する）を出す
+      if (new URLSearchParams(location.search).get("memo") === "1")
+        ui.setAttribute("enable-memo", "");
       // ?search=1 で検索のボタンとパネルを出す（地図に載っているマーカーを端末の中で探す）
       if (new URLSearchParams(location.search).get("search") === "1")
         ui.setAttribute("enable-search", "");
