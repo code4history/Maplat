@@ -65,6 +65,7 @@ const shadow = (ui: Ui) => ui.shadowRoot!;
 const part = (ui: Ui, name: string) =>
   shadow(ui).querySelector(`[part~="${name}"]`) as HTMLElement;
 const wait = (ms = 10) => new Promise(r => setTimeout(r, ms));
+const click = (el: HTMLElement) => el.click();
 
 async function mountUi(
   setting: Record<string, unknown> = { ...BASE, annotations: ANNOTATIONS },
@@ -106,8 +107,9 @@ describe("表記が出る", () => {
     expect(decode(layer.pois[0].icon)).toContain("見本城跡");
     expect(decode(layer.pois[0].icon)).not.toContain("Sample Castle Ruins");
     expect(layer.pois[0].lnglat).toEqual([139.701, 35.701]);
-    // 拡大の範囲（minZoom 16）の外（既定の拡大は 14）では出さない
-    expect(app(ui).getPoiLayer(GUIDE)).toBeUndefined();
+    // 拡大の範囲（minZoom 16）の外（既定の拡大は 14）では、レイヤーは在って中身（pois）が空
+    expect(app(ui).getPoiLayer(GUIDE)).toBeDefined();
+    expect(app(ui).getPoiLayer(GUIDE).pois).toHaveLength(0);
   });
 
   it("ページのマーカー（POI）のレイヤーには手を付けない", async () => {
@@ -259,13 +261,15 @@ describe("POI のレイヤーと独立に切り替わる", () => {
 describe("拡大・地図で見える表記が替わる", () => {
   it("拡大すると範囲に入った表記が足され、戻すと外される", async () => {
     const ui = await mountUi();
-    expect(app(ui).getPoiLayer(GUIDE)).toBeUndefined();
+    expect(names(ui, GUIDE)).toEqual([]);
     app(ui).setViewpoint({ mercZoom: 17 });
     await wait(60);
     expect(names(ui, GUIDE)).toEqual([`${GUIDE}:0`]);
     app(ui).setViewpoint({ mercZoom: 12 });
     await wait(60);
-    expect(app(ui).getPoiLayer(GUIDE)).toBeUndefined();
+    // 範囲の外でもレイヤーは残し、中身だけを空にする
+    expect(app(ui).getPoiLayer(GUIDE)).toBeDefined();
+    expect(names(ui, GUIDE)).toEqual([]);
     // 見える並びが変わらない移動では描き直さない（同じ POI のレイヤーのまま）
     const before = app(ui).getPoiLayer(TR);
     app(ui).setViewpoint({ mercZoom: 11 });
@@ -285,7 +289,7 @@ describe("拡大・地図で見える表記が替わる", () => {
       ]
     });
     const key = `${ANNOTATION_LAYER_PREFIX}old`;
-    expect(app(ui).getPoiLayer(key)).toBeUndefined();
+    expect(names(ui, key)).toEqual([]);
     app(ui).changeMap("old2");
     await wait(60);
     const poi = app(ui).getPoiLayer(key)?.pois[0];
@@ -295,7 +299,58 @@ describe("拡大・地図で見える表記が替わる", () => {
     expect(poi.lnglat?.[0]).toBeUndefined();
     app(ui).changeMap("old1");
     await wait(60);
-    expect(app(ui).getPoiLayer(key)).toBeUndefined();
+    expect(app(ui).getPoiLayer(key)).toBeDefined();
+    expect(names(ui, key)).toEqual([]);
+  });
+
+  it("地図を切り替えた瞬間に、新しい地図に属さない x・y のレイヤーの中身を先に空にする", async () => {
+    const ui = await mountUi({
+      ...BASE,
+      annotations: [
+        {
+          id: "old",
+          mapID: "old1",
+          items: [{ text: "古地図の上", x: 100, y: 200 }]
+        }
+      ]
+    });
+    const key = `${ANNOTATION_LAYER_PREFIX}old`;
+    expect(names(ui, key)).toHaveLength(1);
+    // 切り替えの通知（mapChanged）が来た時点で、ほかの描き直しを待たずに空になっている
+    let atNotice: number | undefined;
+    app(ui).addEventListener("mapChanged", () => {
+      atNotice = app(ui).getPoiLayer(key)?.pois.length;
+    });
+    app(ui).changeMap("old2");
+    await wait(60);
+    expect(names(ui, key)).toEqual([]);
+    expect(atNotice).toBe(0);
+  });
+
+  it("隠した表記のレイヤーは、拡大の範囲の外へ出ても隠したままで、戻っても隠れている（隠した状態を失わない）", async () => {
+    const ui = await mountUi();
+    app(ui).setViewpoint({ mercZoom: 17 });
+    await wait(60);
+    expect(names(ui, GUIDE)).toHaveLength(1);
+    app(ui).hidePoiLayer(GUIDE);
+    app(ui).setViewpoint({ mercZoom: 12 });
+    await wait(60);
+    // 範囲の外: レイヤーは在って、隠したまま・中身は空・隠した層の並び（状態 URL に書く値）にも残る
+    expect(app(ui).getPoiLayer(GUIDE).hide).toBe(true);
+    expect(names(ui, GUIDE)).toEqual([]);
+    expect(String(app(ui).state.hideLayer ?? "").split(",")).toContain(GUIDE);
+    app(ui).setViewpoint({ mercZoom: 17 });
+    await wait(60);
+    expect(names(ui, GUIDE)).toHaveLength(1);
+    expect(app(ui).getPoiLayer(GUIDE).hide).toBe(true);
+  });
+
+  it("見える並びが替わったレイヤーだけを描き直す（ほかのレイヤーは同じ POI のまま）", async () => {
+    const ui = await mountUi();
+    const tr = app(ui).getPoiLayer(TR);
+    app(ui).setViewpoint({ mercZoom: 17 });
+    await wait(60);
+    expect(app(ui).getPoiLayer(TR)).toBe(tr);
   });
 });
 
@@ -322,5 +377,171 @@ describe("押したときの扱い", () => {
     await wait(30);
     expect(poiModal.hidden).toBe(false);
     expect(part(ui, "poi-title").textContent).toBe("見本城跡");
+  });
+});
+
+describe("x・y（古地図の座標）は正の数だけ", () => {
+  it("0 以下は捨てて、コンソールに知らせる（MaplatCore#240 が直るまで）", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ui = await mountUi({
+      ...BASE,
+      annotations: [
+        {
+          id: "old",
+          mapID: "old1",
+          items: [
+            { text: "正", x: 10, y: 20 },
+            { text: "x が 0", x: 0, y: 20 },
+            { text: "y が 0", x: 10, y: 0 }
+          ]
+        }
+      ]
+    });
+    expect(names(ui, `${ANNOTATION_LAYER_PREFIX}old`)).toEqual([
+      `${ANNOTATION_LAYER_PREFIX}old:0`
+    ]);
+    const messages = warn.mock.calls.map(c => String(c[0]));
+    expect(messages.filter(m => m.includes("must be positive"))).toHaveLength(
+      2
+    );
+  });
+});
+
+describe("選んだときの画像は、選ぶ直前に作る", () => {
+  it("初めは通常の画像だけ。押した表記にだけ、選ばれたときの画像（縁が黄色）が付く", async () => {
+    const ui = await mountUi();
+    const pois = () => app(ui).getPoiLayer(TR).pois;
+    expect(pois().every((p: any) => p.selectedIcon === undefined)).toBe(true);
+    const castle = pois()[0];
+    app(ui).dispatchEvent(
+      new CustomEvent("clickMarkers", { detail: [castle], bubbles: false })
+    );
+    await wait(30);
+    expect(decode(pois()[0].selectedIcon)).toContain("#ffd54a");
+    expect(decode(pois()[0].selectedIcon)).toContain("見本城跡");
+    expect(pois()[1].selectedIcon).toBeUndefined();
+  });
+
+  it("同じ言語・色・大きさ・文字の画像は 1 つを使い回す", async () => {
+    const ui = await mountUi({
+      ...BASE,
+      annotations: [
+        {
+          id: "same",
+          items: [
+            { text: "同じ", lnglat: [139.7, 35.7] },
+            { text: "同じ", lnglat: [139.71, 35.71] }
+          ]
+        }
+      ]
+    });
+    const pois = app(ui).getPoiLayer(`${ANNOTATION_LAYER_PREFIX}same`).pois;
+    expect(pois).toHaveLength(2);
+    expect(pois[0].icon).toBe(pois[1].icon);
+  });
+});
+
+describe("説明（desc）は POI の desc と同じ洗った HTML", () => {
+  const evil =
+    '<b>太字</b>\n二行目<img src=x onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">リンク</a>';
+
+  it("許可したタグは残り、改行は <br> になる。script・イベントの属性・javascript: は働かない", async () => {
+    const ui = await mountUi({
+      ...BASE,
+      annotations: [
+        {
+          id: "html",
+          items: [{ text: "神社", lnglat: [139.7, 35.7], desc: evil }]
+        }
+      ]
+    });
+    const poi = app(ui).getPoiLayer(`${ANNOTATION_LAYER_PREFIX}html`).pois[0];
+    app(ui).dispatchEvent(
+      new CustomEvent("clickMarkers", { detail: [poi], bubbles: false })
+    );
+    await wait(30);
+    const desc = part(ui, "poi-body").querySelector(".poi-desc")!;
+    expect(desc.querySelector("b")!.textContent).toBe("太字");
+    expect(desc.innerHTML).toMatch(/<br>二行目/);
+    expect(desc.querySelector("script")).toBeNull();
+    expect(desc.innerHTML).not.toMatch(/onerror|alert\(2\)/);
+    for (const a of Array.from(desc.querySelectorAll("a")))
+      expect(a.getAttribute("href") ?? "").not.toMatch(/^javascript:/i);
+  });
+
+  it("地図の文字（text）は、タグがあっても文字として画像に入る", async () => {
+    const ui = await mountUi({
+      ...BASE,
+      annotations: [
+        {
+          id: "tag",
+          items: [{ text: "<b>x</b>", lnglat: [139.7, 35.7] }]
+        }
+      ]
+    });
+    const svg = decode(
+      app(ui).getPoiLayer(`${ANNOTATION_LAYER_PREFIX}tag`).pois[0].icon
+    );
+    expect(svg).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(svg).not.toContain("<b>");
+  });
+});
+
+describe("一覧と吹き出し", () => {
+  const rowsOf = (ui: Ui) =>
+    Array.from(
+      shadow(ui).querySelectorAll<HTMLElement>('[part~="marker-list-layer"]')
+    );
+
+  it("説明の無い表記の行は、矢印（開閉）を出さず、押すと選んで移るだけ。本文は開かない", async () => {
+    const ui = await mountUi();
+    const select = vi.spyOn(app(ui), "selectMarker");
+    part(ui, "marker-list").querySelector("button")!.click();
+    const row = rowsOf(ui)[1];
+    const buttons = Array.from(
+      row.querySelectorAll<HTMLButtonElement>("button.poi")
+    );
+    const [castle, shrine] = buttons;
+    // 説明のある表記（見本城跡）は今までどおり矢印と本文を持つ
+    expect(castle.querySelector(".chevron")).not.toBeNull();
+    expect(castle.getAttribute("aria-expanded")).toBe("false");
+    // 説明の無い表記（見本神社）
+    expect(shrine.querySelector(".chevron")).toBeNull();
+    expect(shrine.hasAttribute("aria-expanded")).toBe(false);
+    shrine.click();
+    expect(select).toHaveBeenCalledWith(`${TR}:1`);
+    expect(shrine.parentElement!.querySelector(".poi-content")).toBeNull();
+    // 選んだときの画像が付く
+    expect(decode(app(ui).getPoiLayer(TR).pois[1].selectedIcon)).toContain(
+      "#ffd54a"
+    );
+    castle.click();
+    expect(castle.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      castle.parentElement!.querySelector(".poi-content")!.textContent
+    ).toContain("架空の城跡です。");
+  });
+
+  it("表記の吹き出しには、共有（コピー・X・Facebook・QR）を出さない。ふつうのマーカーには出る", async () => {
+    const ui = await mountUi(undefined, {
+      "enable-marker-list": "",
+      "enable-share": "",
+      "state-url": ""
+    });
+    const share = part(ui, "poi-share");
+    const castle = app(ui).getPoiLayer(TR).pois[0];
+    app(ui).dispatchEvent(
+      new CustomEvent("clickMarkers", { detail: [castle], bubbles: false })
+    );
+    await wait(30);
+    expect(part(ui, "poi-modal").hidden).toBe(false);
+    expect(share.hidden).toBe(true);
+    click(part(ui, "poi-close"));
+    const shop = app(ui).getMarker("main#p1");
+    app(ui).dispatchEvent(
+      new CustomEvent("clickMarkers", { detail: [shop], bubbles: false })
+    );
+    await wait(30);
+    expect(share.hidden).toBe(false);
   });
 });

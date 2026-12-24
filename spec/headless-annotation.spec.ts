@@ -8,16 +8,21 @@ import {
   ANNOTATION_DEFAULT_COLOR,
   ANNOTATION_DEFAULT_SIZE,
   ANNOTATION_LAYER_PREFIX,
+  ANNOTATION_LINE_MAX,
+  ANNOTATION_MAX_ITEMS,
   ANNOTATION_MAX_ITEMS_PER_LAYER,
   ANNOTATION_MAX_LAYERS,
+  ANNOTATION_MAX_RENDER_LINES,
   ANNOTATION_TEXT_MAX,
+  annotationFontStack,
   annotationLayerKey,
   buildAnnotationIcon,
   estimateTextWidth,
   inZoomRange,
   isAnnotationKey,
   parseAnnotations,
-  selectAnnotations
+  selectAnnotations,
+  wrapAnnotationText
 } from "../src/headless";
 
 const layer = (extra: Record<string, unknown> = {}) => ({
@@ -139,17 +144,43 @@ describe("parseAnnotations", () => {
     expect(Array.from(second.text as string)).toHaveLength(ANNOTATION_TEXT_MAX);
   });
 
-  it("説明（desc）は改行を空白にまとめる。無ければ持たない", () => {
+  it("説明（desc）は改行を残す（HTML への洗いは描くとき）。無ければ持たない", () => {
     const { layers } = parseAnnotations([
       layer({
         items: [
-          { text: "a", lnglat: [139, 36], desc: "一行目\n二行目" },
-          { text: "b", lnglat: [139, 36] }
+          { text: "a", lnglat: [139, 36], desc: "一行目\n\n二行目\r\n三行目" },
+          { text: "b", lnglat: [139, 36] },
+          {
+            text: "c",
+            lnglat: [139, 36],
+            desc: "<b>太字</b><script>alert(1)</script>"
+          }
         ]
       })
     ]);
-    expect(layers[0].items[0].desc).toBe("一行目 二行目");
+    expect(layers[0].items[0].desc).toBe("一行目\n二行目\n三行目");
     expect(layers[0].items[1].desc).toBeUndefined();
+    // タグはここでは消さない（POI の desc と同じく、描くときに洗った HTML にする）
+    expect(layers[0].items[2].desc).toContain("<b>太字</b>");
+  });
+
+  it("x・y は正の数だけ受ける（0 以下は捨てて知らせる。MaplatCore#240 が直るまで）", () => {
+    const { layers, warnings } = parseAnnotations([
+      layer({
+        mapID: "old1",
+        items: [
+          { text: "ok", x: 1, y: 2 },
+          { text: "x0", x: 0, y: 5 },
+          { text: "y0", x: 5, y: 0 },
+          { text: "neg", x: -3, y: 5 },
+          { text: "both", x: 0, y: 0 },
+          { text: "lnglat 優先", lnglat: [139, 36], x: 0, y: 0 }
+        ]
+      })
+    ]);
+    expect(layers[0].items.map(i => i.text)).toEqual(["ok", "lnglat 優先"]);
+    expect(warnings).toHaveLength(4);
+    expect(warnings[0]).toContain("positive");
   });
 
   it("拡大の範囲: 範囲外の値は捨て、min が max より大きければ両方捨てる", () => {
@@ -193,6 +224,28 @@ describe("parseAnnotations", () => {
     const b = parseAnnotations([layer({ items })]);
     expect(b.layers[0].items).toHaveLength(ANNOTATION_MAX_ITEMS_PER_LAYER);
     expect(b.warnings).toHaveLength(1);
+  });
+
+  it("全体の上限も効く（レイヤーをまたいで数える）", () => {
+    const layers = Array.from({ length: 3 }, (_, l) =>
+      layer({
+        id: `l${l}`,
+        items: Array.from(
+          { length: ANNOTATION_MAX_ITEMS_PER_LAYER },
+          (_, i) => ({
+            text: `t${l}-${i}`,
+            lnglat: [139, 36]
+          })
+        )
+      })
+    );
+    const parsed = parseAnnotations(layers);
+    const total = parsed.layers.reduce((n, l) => n + l.items.length, 0);
+    expect(total).toBe(
+      Math.min(ANNOTATION_MAX_ITEMS, 3 * ANNOTATION_MAX_ITEMS_PER_LAYER)
+    );
+    expect(ANNOTATION_MAX_ITEMS).toBeLessThanOrEqual(300);
+    expect(ANNOTATION_MAX_ITEMS_PER_LAYER).toBeLessThanOrEqual(200);
   });
 });
 
@@ -321,6 +374,49 @@ describe("buildAnnotationIcon（文字の画像）", () => {
       buildAnnotationIcon("ab", { color: "#000", size: 14, selected: true }).url
     );
     expect(sel).toContain("#ffd54a");
+  });
+
+  it("1 行が長いときは折り返す（空白があればその後ろで。字数の上限は 1 行 40 字）", () => {
+    const long = "あ".repeat(ANNOTATION_LINE_MAX + 5);
+    expect(wrapAnnotationText(long)).toEqual([
+      "あ".repeat(ANNOTATION_LINE_MAX),
+      "あ".repeat(5)
+    ]);
+    const words = `${"abcdefgh ".repeat(5)}tail`;
+    const lines = wrapAnnotationText(words);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines)
+      expect(Array.from(line).length).toBeLessThanOrEqual(ANNOTATION_LINE_MAX);
+    expect(lines.join(" ").replace(/\s+/g, " ")).toBe(words.trim());
+    // 描く行の数にも上限がある
+    expect(
+      wrapAnnotationText("い".repeat(ANNOTATION_LINE_MAX * 20))
+    ).toHaveLength(ANNOTATION_MAX_RENDER_LINES);
+    const one = buildAnnotationIcon("あ", { color: "#000", size: 14 });
+    const wrapped = buildAnnotationIcon(long, { color: "#000", size: 14 });
+    expect(wrapped.height).toBeGreaterThan(one.height);
+    expect(decode(wrapped.url).match(/<text /g)).toHaveLength(4);
+  });
+
+  it("SVG に lang を入れ、書体の並びを言語に合わせる（zh・ko で日本の字形にならない）", () => {
+    const svgOf = (lang?: string) =>
+      decode(
+        buildAnnotationIcon("漢字", { color: "#000", size: 14, lang }).url
+      );
+    expect(svgOf("zh-TW")).toContain('lang="zh-TW"');
+    expect(svgOf("zh-TW")).toContain("PingFang TC");
+    expect(svgOf("zh-TW")).not.toContain("Hiragino");
+    expect(svgOf("zh")).toContain("PingFang SC");
+    expect(svgOf("zh-Hans")).toContain("Noto Sans CJK SC");
+    expect(svgOf("ko")).toContain("Apple SD Gothic Neo");
+    expect(svgOf("ja")).toContain("Hiragino Sans");
+    expect(svgOf("ja")).toContain('lang="ja"');
+    expect(svgOf("en")).toContain('lang="en"');
+    // 言語が無い・不正な値は lang を書かない（属性に差し込ませない）
+    expect(svgOf(undefined)).not.toContain("lang=");
+    expect(svgOf('"><script>')).not.toContain("lang=");
+    expect(annotationFontStack("zh-HK")).toBe(annotationFontStack("zh-Hant"));
+    expect(annotationFontStack("fr")).toContain("system-ui");
   });
 
   it("測る関数を渡せる（0・NaN を返したら見積もりに戻る）", () => {

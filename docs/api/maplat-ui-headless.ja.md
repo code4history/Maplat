@@ -487,14 +487,14 @@ store.remove(memo.id);
 触れません。
 
 ```typescript
-import { parseAnnotations, selectAnnotations, buildAnnotationIcon } from '@maplat/ui/headless';
+import { parseAnnotations, selectAnnotations, buildAnnotationIcon, pickLocalized } from '@maplat/ui/headless';
 
 const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤー
 const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
 for (const { layer, items } of visible) {
   for (const item of items) {
     const text = pickLocalized(item.text, 'ja') ?? '';
-    const icon = buildAnnotationIcon(text, { color: layer.color, size: layer.size });
+    const icon = buildAnnotationIcon(text, { color: layer.color, size: layer.size, lang: 'ja' });
     // icon.url は SVG の data: URL。下端の中央が位置
   }
 }
@@ -502,13 +502,18 @@ for (const { layer, items } of visible) {
 
 - **`parseAnnotations(raw): { layers, warnings }`** — 設定の値を検査します（`AnnotationLayer[]`: `id`・`key`・
   `name`・`mapID`・`hide`・`minZoom`・`maxZoom`・`color`・`size`・`items`）。形の合わない項目は捨てて理由を
-  `warnings` に返し、文字は整え（制御文字・行数・長さ）、数に上限を置きます（`ANNOTATION_MAX_LAYERS`・
-  `ANNOTATION_MAX_ITEMS_PER_LAYER`・`ANNOTATION_MAX_ITEMS`）。
+  `warnings` に返し、文字は整え（制御文字・行数・長さ。`desc` の改行は残し、タグは描くときに POI の
+  `desc` と同じく洗います）、数に上限を置きます（`ANNOTATION_MAX_LAYERS` 20・
+  `ANNOTATION_MAX_ITEMS_PER_LAYER` 200・`ANNOTATION_MAX_ITEMS` 300）。`x`・`y` は正の数だけ受けます
+  （0 以下は捨てて知らせます）。
 - **`selectAnnotations(layers, { mapId?, zoom? })`** — その地図・Web メルカトルの zoom で見えるレイヤーと
   表記（1 つも無いレイヤーは含めません）。範囲 1 つの判定は `inZoomRange` です。
-- **`buildAnnotationIcon(text, { color, size, selected?, measure? })`** — 文字（`\n` で行を分ける）の SVG の
-  画像（白い縁と、下端の中央の点つき）。`measure(text, sizePx)` を渡せます（canvas で測るなど）。無ければ幅を
-  見積もります。文字と色は逃がして確かめるので、マークアップを差し込めません。
+- **`buildAnnotationIcon(text, { color, size, selected?, lang?, measure? })`** — 文字（`\n` で行を分ける。
+  1 行が `ANNOTATION_LINE_MAX`（40）字を超えたら折り返し、`ANNOTATION_MAX_RENDER_LINES`（8）行まで。
+  `wrapAnnotationText` 参照）の SVG の画像（白い縁と、下端の中央の点つき）。`lang` は SVG に書かれ、書体の並びを
+  選びます（`annotationFontStack(lang)`。日本語・簡体字・繁体字・ハングル・それ以外）。`measure(text, sizePx)`
+  を渡せます（canvas で測るなど）。無ければ幅を見積もります。文字と色は逃がして確かめるので、マークアップを
+  差し込めません。
 - **`annotationLayerKey(id)`・`isAnnotationKey(key)`** — 予約の POI レイヤーの id
   （`maplat-ui-annotation:<id>`）と、その判定。
 

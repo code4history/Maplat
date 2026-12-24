@@ -2526,6 +2526,9 @@ export class MaplatUiElement extends BaseElement {
         break;
       case "mapChanged":
         this.#currentMapId = (detail as MapMeta | undefined)?.mapID ?? null;
+        // 表記は、新しい地図に属さない（mapID を指した）レイヤーの中身を先に空にする。古地図の座標（x・y）の表記が、
+        // 新しい地図の座標として描かれて見えないように、ほかの描き直しより前に合わせる
+        if (this.#appReady) this.#syncAnnotations();
         this.#rememberOldMap(this.#currentMapId);
         this.#currentMeta = (detail as MapMeta | undefined) ?? null;
         this.#renderTitle();
@@ -2535,8 +2538,6 @@ export class MaplatUiElement extends BaseElement {
         // POI の重なりのメニューだけ: 旧 API の showContextMenu の汎用メニューは、旧 UI でも地図の
         // 切り替えでは閉じなかった（閉じるのは地図の pointerdown。旧 ui_marker.ts の closeMenuHandler）
         if (this.#poiMenuList.length > 0) this.#closeMenu();
-        // 表記は、地図ごとに見える・見えないが替わる（mapID を指した表記）。描き直したら一覧も作り直す
-        if (this.#appReady) this.#syncAnnotations();
         if (this.#appReady) this.#countPois();
         if (!this.#el.markerList.hidden) this.#renderMarkerList();
         // 検索の結果は「この地図のマーカー」なので、地図が替わったら同じ語で探し直す（端末の中だけ）
@@ -4162,7 +4163,9 @@ export class MaplatUiElement extends BaseElement {
     const show =
       this.#parseOwnAttribute(ATTR_ENABLE_SHARE) === true &&
       this.#stateUrlOn() &&
-      !!this.#poi;
+      !!this.#poi &&
+      // 表記（作り手の翻訳や説明の文字）の吹き出しには、共有（コピー・X・Facebook・QR）を出さない
+      !this.#annotation.isAnnotation(this.#poi);
     el.poiShare.hidden = !show;
     if (show)
       void renderQr(
@@ -5592,6 +5595,22 @@ export class MaplatUiElement extends BaseElement {
         const label = document.createElement("span");
         label.className = "name";
         label.textContent = this.translateText(poi.name) || "";
+        // 説明の無い表記は、開く本文が無い: 矢印を出さず、押すと選んで地図をそこへ移すだけにする
+        const plainLabel =
+          annotation &&
+          this.#annotation.isAnnotation(poi) &&
+          !this.#annotation.hasDescription(poi);
+        if (plainLabel) {
+          button.classList.add("plain");
+          button.append(pin, label);
+          button.addEventListener("click", () => {
+            this.#closeListPoiContents(pois);
+            if (id !== undefined) this.#selectMarker(id);
+          });
+          item.append(button);
+          pois.appendChild(item);
+          continue;
+        }
         // 旧 poiListItemHtml と同じく、POI の行にもレイヤーと同じ印を置く（開くと下向き）
         const chevron = document.createElement("span");
         chevron.className = "chevron";
@@ -5674,8 +5693,15 @@ export class MaplatUiElement extends BaseElement {
     button.setAttribute("aria-expanded", "true");
     this.#renderPoiContent(content, this.#listPoiDatum(poi));
     const id = poiKey(poi);
-    if (id !== undefined)
-      this.#call("selectMarker", app => app.selectMarker(id));
+    if (id !== undefined) this.#selectMarker(id);
+  }
+
+  /** POI を選ぶ（視点が移る）。表記は、選ばれたときの画像をこのとき作って持たせる。 */
+  #selectMarker(id: string) {
+    this.#call("selectMarker", app => {
+      this.#annotation.prepareSelection(app, id);
+      app.selectMarker(id);
+    });
   }
 
   // ---- 汎用メニュー（旧 contextmenu/*・ui_marker.ts の showContextMenu・POI の重なりの選択）----
@@ -5842,8 +5868,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderPoi(data);
     this.#openModal(this.#el.modal);
     const id = data.namespaceID;
-    if (id !== undefined)
-      this.#call("selectMarker", app => app.selectMarker(id));
+    if (id !== undefined) this.#selectMarker(id);
     // 状態 URL に開いた POI（om）を書いてから、吹き出しの共有の QR を作る
     this.#updateUrl();
     this.#renderPoiShare();

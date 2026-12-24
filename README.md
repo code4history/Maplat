@@ -143,7 +143,11 @@ the map. They follow the app's language, can be limited to a zoom range, and app
 in the marker list (with a "Labels" tag) with a switch of their own, so they can be
 shown and hidden apart from your POI layers. (The notes above belong to the user and
 stay on the device; annotations belong to the map author and are delivered with the
-app.) The place names below are fictional:
+app.) The text on the map is plain text; the explanation (`desc`) is the same
+sanitized HTML as the `desc` of a POI. Up to 300 labels in all (200 per layer), and
+`x` / `y` positions must be positive numbers (until MaplatCore#240 is fixed).
+Labels do not avoid each other; separate overlapping ones with `minZoom`. The place
+names below are fictional:
 
 ```json
 {

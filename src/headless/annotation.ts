@@ -3,7 +3,11 @@
 //   - 表記は、アプリの設定ファイルの `annotations` に作り手が書いて配る（利用者が端末で足す地図メモとは別のもの）
 //   - 1 つの表記レイヤーは、名前・文字の見え方（色・大きさ）・見える拡大の範囲・表記の並びを持つ
 //   - 表記は、経緯度で置く（`lnglat`）か、古地図の座標で置く（`x`・`y`。レイヤーに `mapID` が要る）
-//   - 文字（`text`）と補足の説明（`desc`）は、多言語の値（{ja: …, en: …}）で書ける。選び方は pickLocalized と同じ
+//   - 文字（`text`）と補足の説明（`desc`）は、多言語の値（{ja: …, en: …}）で書ける。選び方は pickLocalized と同じ。
+//     `text` は地図に置く文字（タグは文字として出る）。`desc` は POI の desc と同じ「洗った HTML」（許可した
+//     タグだけが残り、script・イベントの属性・javascript: は働かない。改行は <br> になる）
+//   - x・y は正の数だけ受ける（0 以下は捨てて知らせる。Core の判定 `data.x && data.y` が 0 を「無い」と
+//     扱うため。MaplatCore#240 が直るまで）
 //   - 設定ファイルの値は信頼できない入力として扱う: 形の合わないものは捨てて理由を warnings に返し、数にも上限を置く
 //
 // DOM にも <maplat-ui> の内部にも依存しない純粋なロジックだけ（依存の規則は spec/headless-deps.spec.ts）。
@@ -15,14 +19,19 @@ import { isValidLngLat } from "./memo";
 export const ANNOTATIONS_KEY = "annotations";
 /** 表記レイヤーを層 A の POI レイヤーとして足すときの id の接頭辞（ページのマーカーのレイヤーと重ならない）。 */
 export const ANNOTATION_LAYER_PREFIX = "maplat-ui-annotation:";
-/** レイヤー 1 つの上限・全体の上限・文字の上限。上を超えた分は捨てる。 */
+/** レイヤー 1 つの上限・全体の上限・文字の上限。上を超えた分は捨てる（件数は、地図が起動までに描ける数を実測して決めた）。 */
 export const ANNOTATION_MAX_LAYERS = 20;
-export const ANNOTATION_MAX_ITEMS_PER_LAYER = 1000;
-export const ANNOTATION_MAX_ITEMS = 3000;
+export const ANNOTATION_MAX_ITEMS_PER_LAYER = 200;
+export const ANNOTATION_MAX_ITEMS = 300;
 export const ANNOTATION_TEXT_MAX = 200;
 export const ANNOTATION_DESC_MAX = 2000;
-/** 表記の文字を折り返さずに置ける行の数（`\n` で区切る）。 */
+/** 表記の文字に置ける行の数（`\n` で区切る）。 */
 export const ANNOTATION_MAX_LINES = 4;
+/** 補足の説明（desc）に残す行の数（`\n` で区切る。<br> になる）。 */
+export const ANNOTATION_DESC_MAX_LINES = 40;
+/** 1 行の文字数の上限。超えたら折り返す（折り返した行も含めて ANNOTATION_MAX_RENDER_LINES まで）。 */
+export const ANNOTATION_LINE_MAX = 40;
+export const ANNOTATION_MAX_RENDER_LINES = 8;
 export const ANNOTATION_DEFAULT_COLOR = "#2a2a2a";
 export const ANNOTATION_DEFAULT_SIZE = 14;
 export const ANNOTATION_SIZE_MIN = 10;
@@ -87,16 +96,20 @@ function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/** 文字を整える（制御文字を除き、前後の空白と、行ごとの前後の空白を取り、空の行を落として、上限で切る）。 */
-function cleanText(value: string, max: number, keepLines: boolean): string {
+/**
+ * 文字を整える（制御文字を除き、前後の空白と、行ごとの前後の空白を取り、空の行を落として、上限で切る）。
+ * maxLines が 0 のときは改行も 1 つの空白にまとめる（名前など、1 行のもの）。
+ */
+function cleanText(value: string, max: number, maxLines: number): string {
   const text = value.replace(/\r\n?/g, "\n").replace(CONTROL, "");
-  const lines = keepLines
-    ? text
-        .split("\n")
-        .map(line => line.trim())
-        .filter(line => line !== "")
-        .slice(0, ANNOTATION_MAX_LINES)
-    : [text.replace(/\s+/g, " ").trim()];
+  const lines =
+    maxLines > 0
+      ? text
+          .split("\n")
+          .map(line => line.trim())
+          .filter(line => line !== "")
+          .slice(0, maxLines)
+      : [text.replace(/\s+/g, " ").trim()];
   return Array.from(lines.join("\n")).slice(0, max).join("");
 }
 
@@ -104,10 +117,10 @@ function cleanText(value: string, max: number, keepLines: boolean): string {
 function cleanLocalized(
   value: unknown,
   max: number,
-  keepLines: boolean
+  maxLines: number
 ): Localized | undefined {
   if (typeof value === "string") {
-    const text = cleanText(value, max, keepLines);
+    const text = cleanText(value, max, maxLines);
     return text === "" ? undefined : text;
   }
   if (!isRecord(value)) return undefined;
@@ -116,7 +129,7 @@ function cleanLocalized(
   for (const [lang, raw] of Object.entries(value)) {
     if (count >= MAX_LANGS) break;
     if (typeof raw !== "string" || !LANG_KEY_PATTERN.test(lang)) continue;
-    const text = cleanText(raw, max, keepLines);
+    const text = cleanText(raw, max, maxLines);
     if (text === "") continue;
     out[lang] = text;
     count++;
@@ -209,7 +222,11 @@ export function parseAnnotations(raw: unknown): ParsedAnnotations {
         warnedItems = true;
         return;
       }
-      const text = cleanLocalized(rawItem.text, ANNOTATION_TEXT_MAX, true);
+      const text = cleanLocalized(
+        rawItem.text,
+        ANNOTATION_TEXT_MAX,
+        ANNOTATION_MAX_LINES
+      );
       if (text === undefined) {
         warnings.push(`${itemWhere}.text is empty; skipped.`);
         return;
@@ -224,13 +241,24 @@ export function parseAnnotations(raw: unknown): ParsedAnnotations {
           );
           return;
         }
+        // Core は x・y を `data.x && data.y` で判定し、0 を「無い」と扱って例外にする（MaplatCore#240）
+        if (rawItem.x <= 0 || rawItem.y <= 0) {
+          warnings.push(
+            `${itemWhere}: x and y must be positive numbers (0 or less is not supported yet); skipped.`
+          );
+          return;
+        }
         item.x = rawItem.x;
         item.y = rawItem.y;
       } else {
         warnings.push(`${itemWhere} has no valid lnglat or x and y; skipped.`);
         return;
       }
-      const desc = cleanLocalized(rawItem.desc, ANNOTATION_DESC_MAX, false);
+      const desc = cleanLocalized(
+        rawItem.desc,
+        ANNOTATION_DESC_MAX,
+        ANNOTATION_DESC_MAX_LINES
+      );
       if (desc !== undefined) item.desc = desc;
       let lo = zoomOf(rawItem.minZoom);
       let hi = zoomOf(rawItem.maxZoom);
@@ -252,7 +280,7 @@ export function parseAnnotations(raw: unknown): ParsedAnnotations {
       size,
       items
     };
-    const name = cleanLocalized(entry.name, 100, false);
+    const name = cleanLocalized(entry.name, 100, 0);
     if (name !== undefined) layer.name = name;
     if (mapID !== undefined) layer.mapID = mapID;
     if (minZoom !== undefined) layer.minZoom = minZoom;
@@ -342,6 +370,8 @@ export interface AnnotationIconOptions {
   size: number;
   /** 選ばれているときの見え方（文字の縁を黄色にする）。 */
   selected?: boolean;
+  /** アプリの今の言語（SVG の lang になり、書体の並びを言語に合わせる。無ければ日本語の並び）。 */
+  lang?: string;
   measure?: MeasureText;
 }
 
@@ -352,9 +382,36 @@ export interface AnnotationIcon {
   height: number;
 }
 
-/** 文字の画像と、幅の測定に使う書体の並び。 */
+/** 日本語の文字の画像と、幅の測定に使う書体の並び（言語が分からないときの並びでもある）。 */
 export const ANNOTATION_FONT_STACK =
   "'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
+
+const FONT_STACKS = {
+  ja: ANNOTATION_FONT_STACK,
+  // 簡体字・繁体字・ハングルは、日本の字形にならないよう、その言語の書体を先に置く
+  "zh-hans":
+    "'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','SimHei',sans-serif",
+  "zh-hant":
+    "'PingFang TC','Noto Sans CJK TC','Source Han Sans TC','Microsoft JhengHei',sans-serif",
+  ko: "'Apple SD Gothic Neo','Noto Sans CJK KR','Source Han Sans K','Malgun Gothic',sans-serif",
+  // 欧文・その他は、システムの書体を先にし、漢字が混ざったときだけ日本語の書体へ落とす
+  other:
+    "system-ui,'Helvetica Neue','Segoe UI','Noto Sans',Arial,'Hiragino Sans','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif"
+} as const;
+
+/** 言語（BCP 47 の簡単な形）から、文字の画像の書体の並びを選ぶ。 */
+export function annotationFontStack(lang?: string): string {
+  const tag = (lang ?? "").toLowerCase();
+  if (tag === "" || tag === "ja" || tag.startsWith("ja-"))
+    return FONT_STACKS.ja;
+  if (tag === "ko" || tag.startsWith("ko-")) return FONT_STACKS.ko;
+  if (tag === "zh" || tag.startsWith("zh-")) {
+    return /^zh-(?:hant|tw|hk|mo)\b/.test(tag)
+      ? FONT_STACKS["zh-hant"]
+      : FONT_STACKS["zh-hans"];
+  }
+  return FONT_STACKS.other;
+}
 
 function xmlEscape(text: string): string {
   return text
@@ -365,8 +422,30 @@ function xmlEscape(text: string): string {
 }
 
 /**
- * 表記の文字（`\n` で行に分ける）を、地図に置く SVG の画像にする。文字の縁は白（古地図の上でも読める）で、
- * 下端の中央に小さな点（地点）を付ける。層 A はマーカーの画像を、下端の中央が地点に合うように置く。
+ * 表記の文字を、描く行に分ける（`\n` の行ごとに、ANNOTATION_LINE_MAX 字を超えたら折り返す。空白があれば
+ * その後ろで、無ければ字数で切る。折り返しも含めて ANNOTATION_MAX_RENDER_LINES 行まで）。
+ */
+export function wrapAnnotationText(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split("\n").slice(0, ANNOTATION_MAX_LINES)) {
+    let rest = Array.from(raw);
+    if (rest.length === 0) continue;
+    while (rest.length > ANNOTATION_LINE_MAX) {
+      let cut = ANNOTATION_LINE_MAX;
+      const space = rest.slice(0, ANNOTATION_LINE_MAX + 1).lastIndexOf(" ");
+      if (space >= ANNOTATION_LINE_MAX / 2) cut = space;
+      out.push(rest.slice(0, cut).join("").trim());
+      rest = rest.slice(cut);
+      while (rest[0] === " ") rest.shift();
+    }
+    if (rest.length > 0) out.push(rest.join(""));
+  }
+  return out.slice(0, ANNOTATION_MAX_RENDER_LINES);
+}
+
+/**
+ * 表記の文字（`\n` で行に分ける。長い行は折り返す）を、地図に置く SVG の画像にする。文字の縁は白（古地図の上でも
+ * 読める）で、下端の中央に小さな点（地点）を付ける。層 A はマーカーの画像を、下端の中央が地点に合うように置く。
  */
 export function buildAnnotationIcon(
   text: string,
@@ -374,7 +453,8 @@ export function buildAnnotationIcon(
 ): AnnotationIcon {
   const measure = options.measure ?? estimateTextWidth;
   const size = options.size;
-  const lines = text.split("\n").slice(0, ANNOTATION_MAX_LINES);
+  const lines = wrapAnnotationText(text);
+  if (lines.length === 0) lines.push("");
   const lineHeight = Math.round(size * 1.3);
   const pad = 5;
   // 上下の余白を広めに取り、指で押せる高さ（下地が 30px 前後）にする
@@ -395,6 +475,10 @@ export function buildAnnotationIcon(
   const color = COLOR_PATTERN.test(options.color)
     ? options.color
     : ANNOTATION_DEFAULT_COLOR;
+  const lang =
+    options.lang !== undefined && LANG_KEY_PATTERN.test(options.lang)
+      ? options.lang
+      : undefined;
   const texts = lines
     .map((line, i) => {
       const y = padY + i * lineHeight + Math.round(size * 1.05);
@@ -406,12 +490,14 @@ export function buildAnnotationIcon(
   const plate = `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - dot - 1}" rx="4" fill="${options.selected ? "#fff2c2" : "#ffffff"}" fill-opacity="0.55"/>`;
   const body = [
     plate,
-    `<g font-family="${ANNOTATION_FONT_STACK}" font-size="${size}" font-weight="600" stroke-linejoin="round">`,
+    `<g font-family="${annotationFontStack(lang)}" font-size="${size}" font-weight="600" stroke-linejoin="round">`,
     `<g fill="${halo}" stroke="${halo}" stroke-width="${haloWidth}">${texts}</g>`,
     `<g fill="${color}">${texts}</g></g>`,
     `<circle cx="${width / 2}" cy="${height - 4}" r="3" fill="${color}" stroke="${halo}" stroke-width="1.5"/>`
   ].join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
+  const langAttrs =
+    lang === undefined ? "" : ` lang="${lang}" xml:lang="${lang}"`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"${langAttrs} width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
   return {
     url: `data:image/svg+xml,${encodeURIComponent(svg)}`,
     width,

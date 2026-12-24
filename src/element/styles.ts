@@ -424,7 +424,7 @@ export const MAPLAT_UI_CSS = `
   border-radius: 10px;
   color: #1f6f55;
   background: #fff;
-  font-size: .8em;
+  font-size: .9em;
   line-height: 1.5;
   white-space: nowrap;
 }

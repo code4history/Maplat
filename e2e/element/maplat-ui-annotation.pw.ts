@@ -2,7 +2,8 @@
 // 見本の設定は public/apps/annotation-sample.json（架空の地名。ふつうのマーカー 1 つと、表記のレイヤー 2 つ）。
 //   - 表記（文字）が地図に出る・言語（lang）を替えると文字が替わる
 //   - 表記のレイヤーは、マーカーの一覧に「表記」の札つきで並び、POI のレイヤーと独立に切り替わる
-//   - 拡大すると、拡大の範囲を持つ表記が出る
+//   - 拡大すると、拡大の範囲を持つ表記が出る（範囲の外でも、レイヤーは在って中身だけが空）
+//   - 隠した表記のレイヤーは、拡大の範囲の外へ引いても状態 URL に残り、その URL を開き直して拡大すると隠れたまま
 //   - 説明のある表記は押すと説明が開き、文字だけの表記は押しても何も開かない
 //   - 表記の無いアプリ（既定の見本）では何も足されず、一覧も変わらない
 //   - 狭い画面（390×844）とデスクトップ幅で、一覧の行・スイッチが画面に収まり、押しやすい高さ（36px 以上）
@@ -103,8 +104,8 @@ for (const [label, viewport] of [
       expect(ja).toHaveLength(3);
       expect(ja[0]).toContain("見本城跡");
       expect(ja[2]).toContain("商店街");
-      // 拡大の範囲を持つレイヤーは、今の拡大では出さない
-      expect(await layerOf(page, GUIDE)).toBeNull();
+      // 拡大の範囲を持つレイヤーは、今の拡大では中身が空（レイヤーは在る）
+      expect((await layerOf(page, GUIDE))?.pois).toEqual([]);
       // ふつうのマーカーのレイヤーは、表記と別に在る
       expect(
         await page.evaluate(
@@ -214,7 +215,7 @@ for (const [label, viewport] of [
     }) => {
       await guardNetwork(page);
       await openPage(page);
-      expect(await layerOf(page, GUIDE)).toBeNull();
+      expect((await layerOf(page, GUIDE))?.pois).toEqual([]);
       await page.evaluate(() =>
         (window as any).__maplatUi.app.setViewpoint({
           longitude: 139.529,
@@ -235,7 +236,60 @@ for (const [label, viewport] of [
       await page.evaluate(() =>
         (window as any).__maplatUi.app.setViewpoint({ mercZoom: 14 })
       );
-      await expect.poll(async () => await layerOf(page, GUIDE)).toBeNull();
+      await expect
+        .poll(async () => (await layerOf(page, GUIDE))?.pois.length)
+        .toBe(0);
+    });
+
+    test("隠した表記は、拡大の範囲の外へ引いても状態 URL に残り、URL を開き直して拡大すると隠れたまま", async ({
+      page
+    }) => {
+      await guardNetwork(page);
+      await openPage(page);
+      const zoomTo = (mercZoom: number) =>
+        page.evaluate(
+          z => (window as any).__maplatUi.app.setViewpoint({ mercZoom: z }),
+          mercZoom
+        );
+      const viewUrl = () =>
+        page.evaluate(() => (window as any).__maplatUi.getShareUrl("view"));
+      await zoomTo(17);
+      await expect
+        .poll(async () => (await layerOf(page, GUIDE))?.pois.length)
+        .toBe(1);
+      // 一覧のスイッチで隠す
+      await listButton(page).click();
+      const sw = rowOf(page, GUIDE).locator(
+        '[part="marker-list-layer-switch"]'
+      );
+      await sw.click();
+      await expect
+        .poll(async () => (await layerOf(page, GUIDE))?.hide)
+        .toBe(true);
+      // 範囲の外へ引く: 中身は空でも、隠した状態は状態 URL に残る
+      await zoomTo(12);
+      await expect
+        .poll(async () => (await layerOf(page, GUIDE))?.pois.length)
+        .toBe(0);
+      expect((await layerOf(page, GUIDE))?.hide).toBe(true);
+      const url = await viewUrl();
+      expect(decodeURIComponent(url)).toContain(`hl:${GUIDE}`);
+      // その URL を開き直して拡大すると、隠れたまま
+      await page.goto("about:blank");
+      await guardNetwork(page);
+      await page.goto(url);
+      await expect(page.getByTestId("status")).toHaveAttribute(
+        "data-state",
+        "ready",
+        { timeout: 90_000 }
+      );
+      await zoomTo(17);
+      await expect
+        .poll(async () => (await layerOf(page, GUIDE))?.pois.length)
+        .toBe(1);
+      expect((await layerOf(page, GUIDE))?.hide).toBe(true);
+      expect(decodeURIComponent(await viewUrl())).toContain(`hl:${GUIDE}`);
+      await shot(page, `annotation-${label}-8-hidden-after-reopen`);
     });
 
     test("説明のある表記は押すと説明が開き、文字だけの表記は押しても何も開かない", async ({
