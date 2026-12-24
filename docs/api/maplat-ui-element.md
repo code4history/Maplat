@@ -647,6 +647,92 @@ default.
 - **Without the element**: `@maplat/ui/headless` exports `createMemoStore` and the
   helpers behind this screen ([Map notes](maplat-ui-headless.md#map-notes)).
 
+### Annotation layers
+
+Annotation layers put text of the map author's — translations of place names, short
+explanations — on the map. They are **written by the author in the app's setting
+file** (the `annotations` key) and delivered with the app; they are not the user's
+notes (that is [Map notes](#map-notes), which stay on the user's device). They are
+separate from the POI layers (`pois`): drawn as text instead of pins, and switched
+on and off on their own. Nothing to enable: an app without `annotations` is
+unchanged. Reading the setting file is `<maplat-app>`'s job; `<maplat-ui>` only
+reads `annotations` from the app data it exposes (unknown keys are kept).
+
+```json
+{
+  "annotations": [
+    {
+      "id": "translation",
+      "name": { "ja": "地名の翻訳", "en": "Place name translations" },
+      "minZoom": 15,
+      "color": "#7a1f1f",
+      "size": 15,
+      "items": [
+        { "text": { "ja": "見本城跡", "en": "Sample Castle Ruins" }, "lnglat": [139.5321, 36.2493] },
+        {
+          "text": { "ja": "見本神社", "en": "Sample Shrine" },
+          "lnglat": [139.536, 36.251],
+          "desc": { "ja": "架空の神社です。", "en": "A fictional shrine." }
+        },
+        { "text": { "ja": "見本\n商店街", "en": "Sample\nShopping Street" }, "lnglat": [139.53, 36.2468], "minZoom": 16 }
+      ]
+    },
+    {
+      "id": "old-map-note",
+      "mapID": "tatebayashi_ojozu",
+      "hide": true,
+      "items": [{ "text": "古地図の上の注記", "x": 3698, "y": 1165 }]
+    }
+  ]
+}
+```
+
+A complete sample is `public/apps/annotation-sample.json` (open the check page
+with `?app=annotation-sample`). The place names are fictional.
+
+- **Layer** (`annotations[]`): `id` (required; letters, digits, `_` and `-`, up to
+  64, unique), `name` (a string or `{ "<lang>": "…" }`; shown in the marker list;
+  without it the list says "Labels" in the app's language), `items` (required),
+  `mapID` (show only while this map is displayed; **required for items placed by
+  `x` and `y`**), `hide: true` (hidden at first), `minZoom` / `maxZoom` (see
+  below), `color` (`#rgb` or `#rrggbb`, default `#2a2a2a`), `size` (text size in px,
+  10 to 32, default 14). Up to 20 layers, 1000 items per layer and 3000 items in
+  all; the rest are ignored.
+- **Item** (`items[]`): `text` (required; a string or a value per language; up to
+  200 characters; `\n` makes a new line, up to 4 lines), a position (**either**
+  `lnglat: [longitude, latitude]` **or** both `x` and `y`, which are passed to
+  `<maplat-app>` unchanged, like the `x` and `y` of a POI; they need the layer's
+  `mapID`), `desc` (optional explanation, a string or per language, up to 2000
+  characters, plain text), and `minZoom` / `maxZoom` of its own.
+- **Languages**: `text`, `desc` and `name` are chosen like any localized value of
+  the app: the current language, then `en`, then the first non-empty one
+  (`pickLocalized`). Switching the language (the `lang` attribute) redraws the text.
+- **Zoom range**: `minZoom` / `maxZoom` are the Web Mercator zoom of the viewpoint
+  (`mercZoom`, ends included); an item is shown when both its layer's and its own
+  range hold. Leave them out for no limit. Crossing a limit adds or removes the
+  text (the marker list only shows layers that have a visible item).
+- **How it is drawn**: each layer becomes a POI layer of `<maplat-app>` with the
+  reserved id `maplat-ui-annotation:<id>`; each item is a POI whose image is its
+  text (SVG, white outline and a light plate, so it reads on old maps and is easy to press) with a small dot at the exact
+  position, so the text sits just above the point. `<maplat-app>` converts the
+  position for the map being shown and redraws when the map changes. No change to
+  `@maplat/core` is needed. The result is plain text, never HTML, and the
+  setting file is validated: wrong entries are dropped with a one-time console
+  warning each (`[maplat-ui] annotations[0].items[2]…`).
+- **Switching**: the layers are in the marker list (`enable-marker-list`) with a
+  "Labels" tag (`part="marker-list-layer-kind"`) and a switch of their own;
+  `showPoiLayer("maplat-ui-annotation:<id>")` / `hidePoiLayer(…)` do the same. They
+  do not touch the POI layers, and the hidden state is kept across language
+  changes and zoom changes and written to the state URL (`hl:`) like any layer. (The
+  "hide markers" button hides every marker on the map, annotations included.)
+- **Pressing a label**: an item with `desc` opens the usual bubble with the text as
+  its title and `desc` as its body. An item without `desc` opens nothing.
+- **Texts**: the default layer name and the tag (`annotation.layer_name`,
+  `annotation.badge`) come in 11 languages.
+- **Without the element**: `@maplat/ui/headless` exports `parseAnnotations`,
+  `selectAnnotations` and `buildAnnotationIcon`
+  ([Annotation layers](maplat-ui-headless.md#annotation-layers)).
+
 ### POI media and templates
 
 The POI media (`media` / `image`) is shown with the Quyuan slider

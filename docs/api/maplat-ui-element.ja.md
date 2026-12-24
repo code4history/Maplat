@@ -530,6 +530,77 @@ ui.inoApiKey = '<公開用の鍵>';
 - **要素を使わないとき**: `@maplat/ui/headless` の `createMemoStore` と、この画面の裏の関数を使えます
   （[地図メモ](maplat-ui-headless.ja.md#地図メモ)）。
 
+### 表記レイヤー
+
+表記レイヤーは、地図の作り手が地図の上に置く文字（地名の翻訳・短い説明）です。**作り手がアプリの設定
+ファイルの `annotations` に書いて**、アプリと一緒に配ります。利用者が自分で足す [地図メモ](#地図メモ)
+（端末の中にだけ残る）とは別のものです。POI のレイヤー（`pois`）とも別で、ピンではなく文字として描かれ、
+表示を独立に切り替えられます。有効にする属性はなく、`annotations` の無いアプリは何も変わりません。設定
+ファイルを読むのは `<maplat-app>` で、`<maplat-ui>` はそのアプリのデータ（知らないキーも残ります）から
+`annotations` を読むだけです。
+
+```json
+{
+  "annotations": [
+    {
+      "id": "translation",
+      "name": { "ja": "地名の翻訳", "en": "Place name translations" },
+      "minZoom": 15,
+      "color": "#7a1f1f",
+      "size": 15,
+      "items": [
+        { "text": { "ja": "見本城跡", "en": "Sample Castle Ruins" }, "lnglat": [139.5321, 36.2493] },
+        {
+          "text": { "ja": "見本神社", "en": "Sample Shrine" },
+          "lnglat": [139.536, 36.251],
+          "desc": { "ja": "架空の神社です。", "en": "A fictional shrine." }
+        },
+        { "text": { "ja": "見本\n商店街", "en": "Sample\nShopping Street" }, "lnglat": [139.53, 36.2468], "minZoom": 16 }
+      ]
+    },
+    {
+      "id": "old-map-note",
+      "mapID": "tatebayashi_ojozu",
+      "hide": true,
+      "items": [{ "text": "古地図の上の注記", "x": 3698, "y": 1165 }]
+    }
+  ]
+}
+```
+
+完全な見本は `public/apps/annotation-sample.json` です（確認ページを `?app=annotation-sample` で開きます）。
+地名は架空です。
+
+- **レイヤー**（`annotations[]`）: `id`（必須。英数字・`_`・`-`、64 文字まで、重ならない）、`name`（文字列か
+  `{ "<言語>": "…" }`。マーカーの一覧に出る名前。無ければアプリの言語で「表記」と出る）、`items`（必須）、
+  `mapID`（この地図を表示しているときだけ出す。**`x`・`y` で置く表記には必須**）、`hide: true`（最初は隠す）、
+  `minZoom`・`maxZoom`（下記）、`color`（`#rgb` か `#rrggbb`。既定 `#2a2a2a`）、`size`（文字の大きさ。px で
+  10〜32、既定 14）。レイヤーは 20 まで、1 レイヤー 1000 件、全体で 3000 件まで。超えた分は無視します。
+- **表記**（`items[]`）: `text`（必須。文字列か言語ごとの値。200 文字まで。`\n` で改行、4 行まで）、位置
+  （`lnglat: [経度, 緯度]` **か**、`x` と `y` の両方。`x`・`y` は POI の `x`・`y` と同じく変換せずに
+  `<maplat-app>` へ渡します。レイヤーの `mapID` が要ります）、`desc`（補足の説明。文字列か言語ごと。2000
+  文字まで。文字として出す）、表記ごとの `minZoom`・`maxZoom`。
+- **言語**: `text`・`desc`・`name` は、アプリの多言語の値と同じ選び方（今の言語 → `en` → 最初の空でない言語。
+  `pickLocalized`）です。言語（`lang` 属性）を替えると文字を描き直します。
+- **拡大の範囲**: `minZoom`・`maxZoom` は視点の Web メルカトルの zoom（`mercZoom`。両端を含む）です。
+  レイヤーの範囲と表記の範囲の両方に入っているときだけ出します。書かなければ制限なし。限界をまたぐと文字が
+  足され・外されます（マーカーの一覧には、見えている表記のあるレイヤーだけが並びます）。
+- **描き方**: レイヤー 1 つが `<maplat-app>` の POI レイヤー 1 つ（予約の id `maplat-ui-annotation:<id>`）に
+  なり、表記 1 つが、画像が文字（SVG。古地図の上でも読め、押しやすいよう白い縁と薄い下地つき）で、地点に小さな点を付けた
+  POI になります（文字は地点のすぐ上）。位置の変換と、地図を切り替えたときの描き直しは `<maplat-app>` が
+  行うので、`@maplat/core` の変更は要りません。出るのは文字だけで HTML ではなく、設定ファイルは検査され、
+  形の合わない項目は捨てられて、コンソールに 1 回ずつ知らせます（`[maplat-ui] annotations[0].items[2]…`）。
+- **切り替え**: レイヤーはマーカーの一覧（`enable-marker-list`）に「表記」の札（`part="marker-list-layer-kind"`）
+  つきで並び、専用のスイッチを持ちます（`showPoiLayer("maplat-ui-annotation:<id>")`・`hidePoiLayer(…)` でも
+  同じ）。POI のレイヤーには触れません。隠した状態は、言語・拡大の変化で描き直しても保たれ、ほかの
+  レイヤーと同じく状態 URL（`hl:`）にも書かれます（「マーカーを隠す」ボタンは、表記を含む地図上の
+  マーカーすべてを隠します）。
+- **表記を押したとき**: `desc` のある表記は、文字を題、`desc` を本文にした、いつもの吹き出しを開きます。
+  `desc` の無い表記は何も開きません。
+- **文言**: 既定のレイヤー名と札（`annotation.layer_name`・`annotation.badge`）は 11 言語です。
+- **要素を使わないとき**: `@maplat/ui/headless` の `parseAnnotations`・`selectAnnotations`・
+  `buildAnnotationIcon` を使えます（[表記レイヤー](maplat-ui-headless.ja.md#表記レイヤー)）。
+
 ### POI のメディアとテンプレート
 
 POI のメディア（`media`・`image`）は Quyuan のスライダー（`<qy-swiper>`・`<qy-swiper-slide>`。part は

@@ -1,0 +1,123 @@
+{
+ "appName": {
+  "ja": "表記レイヤーの見本",
+  "en": "Annotation layers sample"
+ },
+ "lang": "ja",
+ "homePosition": [
+  139.5321,
+  36.249302
+ ],
+ "defaultZoom": 17,
+ "startFrom": "tatebayashi_ojozu",
+ "sources": [
+  {
+   "mapID": "tatebayashi_ojozu",
+   "label": {
+    "ja": "綱吉時代",
+    "en": "Tsunayoshi Era"
+   }
+  },
+  "gsi"
+ ],
+ "pois": [
+  {
+   "id": "sample-shop",
+   "name": {
+    "ja": "見本の店",
+    "en": "Sample Shop"
+   },
+   "desc": {
+    "ja": "表記レイヤーとは別の、ふつうのマーカー（POI）です。",
+    "en": "An ordinary marker (POI), separate from the annotation layers."
+   },
+   "lnglat": [
+    139.534,
+    36.2488
+   ]
+  }
+ ],
+ "annotations": [
+  {
+   "id": "translation",
+   "name": {
+    "ja": "地名の翻訳",
+    "en": "Place name translations"
+   },
+   "color": "#7a1f1f",
+   "size": 15,
+   "items": [
+    {
+     "text": {
+      "ja": "見本城跡",
+      "en": "Sample Castle Ruins"
+     },
+     "lnglat": [
+      139.5321,
+      36.2493
+     ]
+    },
+    {
+     "text": {
+      "ja": "見本神社",
+      "en": "Sample Shrine"
+     },
+     "lnglat": [
+      139.536,
+      36.251
+     ],
+     "desc": {
+      "ja": "架空の神社です。押すと、この説明が開きます。",
+      "en": "A fictional shrine. This explanation opens when you tap the label."
+     }
+    },
+    {
+     "text": {
+      "ja": "見本\n商店街",
+      "en": "Sample\nShopping Street"
+     },
+     "lnglat": [
+      139.53,
+      36.2468
+     ]
+    }
+   ]
+  },
+  {
+   "id": "guide",
+   "name": {
+    "ja": "拡大すると出る案内",
+    "en": "Guides shown when zoomed in"
+   },
+   "minZoom": 16,
+   "color": "#1f4e8c",
+   "items": [
+    {
+     "text": {
+      "ja": "見本橋（拡大で表示）",
+      "en": "Sample Bridge (shown when zoomed in)"
+     },
+     "lnglat": [
+      139.529,
+      36.25
+     ],
+     "desc": {
+      "ja": "拡大の範囲（minZoom）を持つ表記です。",
+      "en": "An annotation with a zoom range (minZoom)."
+     }
+    },
+    {
+     "text": {
+      "ja": "見本の井戸（さらに拡大で表示）",
+      "en": "Sample Well (shown when zoomed in further)"
+     },
+     "lnglat": [
+      139.5335,
+      36.248
+     ],
+     "minZoom": 18
+    }
+   ]
+  }
+ ]
+}

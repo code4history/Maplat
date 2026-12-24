@@ -582,6 +582,44 @@ A `MapMemo` is `{ id, title, body, lnglat: [lng, lat], createdAt, updatedAt }`
 (ISO 8601 UTC times). The position is always a longitude/latitude: draw it with
 whatever converts it for the map being shown.
 
+## Annotation layers
+
+The validation and drawing rules behind the annotation layers of `<maplat-ui>` (the
+`annotations` key of the app's setting file; see
+[Annotation layers](maplat-ui-element.md#annotation-layers)). It touches no DOM and
+no network.
+
+```typescript
+import { parseAnnotations, selectAnnotations, buildAnnotationIcon } from '@maplat/ui/headless';
+
+const { layers, warnings } = parseAnnotations(appData.annotations);   // untrusted input → checked layers
+const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
+for (const { layer, items } of visible) {
+  for (const item of items) {
+    const text = pickLocalized(item.text, 'en') ?? '';
+    const icon = buildAnnotationIcon(text, { color: layer.color, size: layer.size });
+    // icon.url is a data: URL of an SVG whose bottom centre is the position
+  }
+}
+```
+
+- **`parseAnnotations(raw): { layers, warnings }`** — checks the setting value
+  (`AnnotationLayer[]`: `id`, `key`, `name`, `mapID`, `hide`, `minZoom`, `maxZoom`,
+  `color`, `size`, `items`). Wrong entries are dropped and explained in `warnings`;
+  texts are cleaned (control characters, line count, length) and the counts are
+  limited (`ANNOTATION_MAX_LAYERS`, `ANNOTATION_MAX_ITEMS_PER_LAYER`,
+  `ANNOTATION_MAX_ITEMS`).
+- **`selectAnnotations(layers, { mapId?, zoom? })`** — the layers and items that
+  show for that map and Web Mercator zoom (`inZoomRange` is the single-range test).
+  A layer without a visible item is left out.
+- **`buildAnnotationIcon(text, { color, size, selected?, measure? })`** — an SVG
+  image of the text (`\n` splits lines) with a white outline and a dot at the bottom
+  centre. `measure(text, sizePx)` can be given (for example from a canvas); without
+  it a width estimate is used. Text and colour are escaped and checked, so no markup
+  can be injected.
+- **`annotationLayerKey(id)` / `isAnnotationKey(key)`** — the reserved POI layer id
+  (`maplat-ui-annotation:<id>`) and its test.
+
 ## See also
 
 - [`<maplat-ui>` element API](maplat-ui-element.md) — the Custom Element that

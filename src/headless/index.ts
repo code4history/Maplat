@@ -121,3 +121,37 @@ export type {
   MemoImportMode,
   MemoStore
 } from "./memo";
+// 表記レイヤー（地図の上に翻訳や説明の文字を置く。アプリの設定ファイルの `annotations` に作り手が書く）。
+// 設定の検査・見える表記の選び方・文字の画像（SVG）の作り方で、通信の口は持たない。
+export {
+  ANNOTATIONS_KEY,
+  ANNOTATION_LAYER_PREFIX,
+  ANNOTATION_MAX_LAYERS,
+  ANNOTATION_MAX_ITEMS_PER_LAYER,
+  ANNOTATION_MAX_ITEMS,
+  ANNOTATION_TEXT_MAX,
+  ANNOTATION_DESC_MAX,
+  ANNOTATION_MAX_LINES,
+  ANNOTATION_DEFAULT_COLOR,
+  ANNOTATION_DEFAULT_SIZE,
+  ANNOTATION_SIZE_MIN,
+  ANNOTATION_SIZE_MAX,
+  ANNOTATION_FONT_STACK,
+  parseAnnotations,
+  annotationLayerKey,
+  isAnnotationKey,
+  inZoomRange,
+  selectAnnotations,
+  estimateTextWidth,
+  buildAnnotationIcon
+} from "./annotation";
+export type {
+  AnnotationItem,
+  AnnotationLayer,
+  ParsedAnnotations,
+  AnnotationContext,
+  AnnotationSelection,
+  MeasureText,
+  AnnotationIconOptions,
+  AnnotationIcon
+} from "./annotation";
