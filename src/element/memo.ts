@@ -26,6 +26,10 @@ import {
   type MemoStorage,
   type MemoStore
 } from "../headless/memo";
+import {
+  addPlaceToMemo,
+  type PlaceMemoSeed
+} from "../headless/memo-from-search";
 
 /** メモを描く予約のレイヤーの id（ページのマーカーの id と重ならない。検索の印のレイヤーとも別）。 */
 export const MEMO_LAYER_ID = "maplat-ui-memo";
@@ -666,6 +670,38 @@ export class MemoController {
         ? this.#host.t(adding ? "memo.added" : "memo.updated", { name })
         : this.#host.t("memo.not_saved", { name })
     );
+  }
+
+  /**
+   * 検索の結果（提供元の結果・地図のマーカーの当たり）を地図メモに足す。足したら知らせ、メモの印を出す。
+   * 同じ位置・同じ題のメモがあれば足さずに知らせる。上限なら理由を知らせる。
+   */
+  addFromPlace(seed: PlaceMemoSeed): "added" | "exists" | "failed" {
+    const store = this.#ensureStore();
+    if (!store) return "failed";
+    const t = (key: string, option?: object) => this.#host.t(key, option);
+    try {
+      const { status, memo } = addPlaceToMemo(store, seed, {
+        sourceLabel: t("memo.source")
+      });
+      const name = this.#displayName(memo);
+      if (status === "duplicate") {
+        this.#host.toast(t("memo.from_search_exists", { name }));
+        return "exists";
+      }
+      // 足したメモが見えるよう、表示が切ってあれば入れる
+      if (!store.visible) store.visible = true;
+      this.#setStatus(t("memo.added", { name }));
+      this.#host.toast(
+        store.persistent
+          ? t("memo.added", { name })
+          : t("memo.not_saved", { name })
+      );
+      return "added";
+    } catch (error) {
+      this.#host.toast(this.#errorText(error));
+      return "failed";
+    }
   }
 
   #deleteCurrent() {

@@ -21,6 +21,7 @@ import {
   type LocationWarmState,
   type MaplatLocationProvider
 } from "../headless/location";
+import type { PlaceMemoSeed } from "../headless/memo-from-search";
 import { safeWebUrl } from "../poi_safe";
 import { sanitizeProviderHtml, setSanitizedHtml } from "./author-html";
 
@@ -54,6 +55,8 @@ export interface PlaceRow {
   name: string;
   sub?: string;
   badges: string[];
+  /** 地図メモに取り込むときの中身（題・補足・種類・位置・出典）。 */
+  memo: PlaceMemoSeed;
   /** 開いた行の本文を作る。 */
   fill(detail: HTMLElement): void;
 }
@@ -341,10 +344,32 @@ export class PlaceSearch {
           name: result.name,
           sub: typeof result.detail === "string" ? result.detail : undefined,
           badges,
+          memo: this.#memoSeed(result, place.order, group.id, group.label),
           fill: (detail: HTMLElement) => this.#fillDetail(detail, result)
         };
       })
     }));
+  }
+
+  /** 地図メモに取り込むときの中身。出典は、提供元・応答・結果の帰属表記を重ねずに集めたもの。 */
+  #memoSeed(
+    result: LocationSearchResult,
+    order: number,
+    groupId: string,
+    groupLabel: Localized | undefined
+  ): PlaceMemoSeed {
+    const run = this.#runs[order];
+    return {
+      name: result.name,
+      detail: typeof result.detail === "string" ? result.detail : undefined,
+      groupLabel: this.#groupTitle(groupId, groupLabel),
+      lnglat: [result.lnglat[0], result.lnglat[1]],
+      attributions: collectAttributions([
+        run?.provider.attributions,
+        run?.response?.attributions,
+        resultAttributions(result)
+      ])
+    };
   }
 
   /** 開いた行の本文（補足・営業時間・電話・ウェブサイト・この結果の帰属表記）。値の無い項目は見出しごと出さない。 */

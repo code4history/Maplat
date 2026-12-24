@@ -203,6 +203,7 @@ describe("<maplat-ui> は <maplat-app> の公開面と @maplat/core/common だ�
       "src/headless/lang.ts",
       "src/headless/license-icons.ts",
       "src/headless/location.ts",
+      "src/headless/memo-from-search.ts",
       "src/headless/memo.ts",
       "src/headless/poi-search.ts",
       "src/headless/qr.ts",

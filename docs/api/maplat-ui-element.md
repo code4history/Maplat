@@ -611,6 +611,21 @@ default.
   note's title; "Delete all notes" (inside "Export, import and delete") asks with
   the number of notes. Neither can be undone. Where a note overlaps a marker of the
   page, pressing the place opens the usual choice menu with the note in it.
+- **From search results**: with `enable-memo`, an opened row of the search panel
+  (a result of a location provider, or a marker hit; the marker needs a known
+  longitude/latitude) has "Add to notes" (`part="search-add-memo"`), above the row's
+  text and next to "Get directions to here". It adds a note whose title is the
+  result's name (the address when the name is empty), whose text is the address, the
+  kind of the result and, at the end, one "Source:" line per attribution (provider,
+  response and result attributions, HTML removed, duplicates joined; the text is cut
+  before the source lines when it would pass 2000 characters), and whose position is
+  the result's longitude/latitude. A toast says the note was added and the button
+  turns into a disabled "Added to notes"; the note's mark appears on the map (the
+  notes layer is switched on if it was off). The same result is not added twice: a
+  note with the same title and the same position (to 7 decimals) counts as the same,
+  and a toast says it already exists. At 500 notes nothing is added and the toast
+  gives the limit; the button stays enabled. Without `enable-memo` the button is not
+  shown. Nothing is sent anywhere.
 - **The list**: the memo button opens it. Each row has the title, the first
   lines of the text, the time, and "Show on map" (centres the map on the note and
   closes the list).

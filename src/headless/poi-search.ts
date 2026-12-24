@@ -34,7 +34,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** 説明の HTML からタグを落とした文字（script・style は中身ごと落とす）。 */
-function stripTags(html: string): string {
+export function stripTags(html: string): string {
   return html
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<[^>]*>/g, " ")

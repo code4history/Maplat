@@ -120,6 +120,10 @@ ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results
 <maplat-ui app-id="sample" enable-memo></maplat-ui>
 ```
 
+検索も有効にしていると、検索結果（検索・経路の提供元の結果、地図のマーカー）の行を開いたときに
+「メモに追加」が出ます。押すと、結果の名前が題、住所と種類が本文（提供元の帰属表記は、出典として本文の
+末尾）、結果の経緯度が位置になります。同じ結果は 2 回足さず、上限の 500 件に達していれば理由を知らせます。
+
 属性・プロパティ・メソッド・イベントと `::part()`・CSS 変数は
 [`docs/api/maplat-ui-element.ja.md`](docs/api/maplat-ui-element.ja.md) を参照してください。
 `MaplatUi` クラスは非推奨で、1.x の間はそのまま使え、次のメジャー版（2.0）で閉じます。

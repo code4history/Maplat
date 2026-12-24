@@ -1080,7 +1080,9 @@ export class MaplatUiElement extends BaseElement {
         gpsLngLat: () => this.#gpsLngLat(),
         showRoute: lines => this.#drawRoute(lines),
         showAttributions: list => this.#setLocationAttributions(list),
-        keepsPlacesWhenClosed: () => this.#supports("attribution-extras")
+        keepsPlacesWhenClosed: () => this.#supports("attribution-extras"),
+        memoEnabled: () => this.#memo.enabled,
+        addMemo: seed => this.#memo.addFromPlace(seed)
       }
     );
     this.#memo = new MemoController(this.#root, {

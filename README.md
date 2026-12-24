@@ -129,6 +129,13 @@ exported to a JSON file and imported again:
 <maplat-ui app-id="sample" enable-memo></maplat-ui>
 ```
 
+When search is on as well, opening a search result (a place from a location
+provider, or a marker of the map) shows an "Add to notes" button. It puts the
+result into the notes: the name becomes the title, the address and kind the
+text (with the provider's attribution as a source line at the end), and the
+result's longitude/latitude the position. The same result is not added twice, and
+a note says why when the 500-note limit is reached.
+
 See [`docs/api/maplat-ui-element.md`](docs/api/maplat-ui-element.md) for the
 attributes, properties, methods and events and the `::part()` / CSS variables.
 The `MaplatUi` class is deprecated and stays available in 1.x; it closes in the

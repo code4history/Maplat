@@ -465,6 +465,15 @@ store.remove(memo.id);
   **`isValidLngLat`**・**`memoDisplayTitle`**・**`isMemoError`** と、型 `MapMemo`・`MemoInput`・
   `MemoStorage`・`MemoStore`・`ParsedMemos`・`MemoErrorCode`。
 
+- **`addPlaceToMemo(store, seed, { sourceLabel? }): { status, memo }`**・
+  **`memoInputFromPlace(seed, options?)`** — 検索結果をメモに足します（検索パネルの「メモに追加」と同じ規則）。
+  `seed` は `{ name, detail?, groupLabel?, lnglat, attributions? }`（`PlaceMemoSeed`）です。題は名前（名前が空なら
+  補足）、本文は補足・`groupLabel`・帰属表記ごとの `<sourceLabel> <帰属表記>` の行（HTML は落とし、同じものは
+  1 つに。本文が `MEMO_BODY_MAX` を超えるときは補足の側を先に削る。`sourceLabel` の既定は `Source:`）です。
+  題と位置（小数 7 桁）が同じメモは同じ結果とみなし、足さずに、今あるメモと `status: "duplicate"` を返します
+  （足したときは `"added"`）。`MEMO_MAX_COUNT` に達していれば `MemoError`（`limit`）、位置が経緯度でなければ
+  `position` を投げます。通信の口はありません。型は `PlaceMemoSeed`・`PlaceMemoOptions`・`PlaceMemoResult`。
+
 `MapMemo` は `{ id, title, body, lnglat: [経度, 緯度], createdAt, updatedAt }`（時刻は ISO 8601・UTC）です。
 位置はいつも経緯度です。今の地図の座標への変換は、描く側が行います。
 

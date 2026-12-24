@@ -557,6 +557,20 @@ store.remove(memo.id);
   **`isMemoError`** and the types `MapMemo`, `MemoInput`, `MemoStorage`,
   `MemoStore`, `ParsedMemos`, `MemoErrorCode`.
 
+- **`addPlaceToMemo(store, seed, { sourceLabel? }): { status, memo }`** and
+  **`memoInputFromPlace(seed, options?)`** — put a search result into the notes
+  (the same rules as the "Add to notes" button of the search panel). `seed` is
+  `{ name, detail?, groupLabel?, lnglat, attributions? }` (`PlaceMemoSeed`): the
+  title is the name (the detail when the name is empty), the text is the detail,
+  the `groupLabel` and one `<sourceLabel> <attribution>` line per attribution
+  (HTML removed, duplicates joined; the detail is cut first when the text would
+  pass `MEMO_BODY_MAX`; `sourceLabel` defaults to `Source:`). A note with the same
+  title and the same position (7 decimals) is the same result: nothing is added and
+  `status` is `"duplicate"` with the existing note (`"added"` otherwise). At
+  `MEMO_MAX_COUNT` it throws `MemoError` `limit`; a position that is not a
+  longitude/latitude throws `position`. No network access. Types:
+  `PlaceMemoSeed`, `PlaceMemoOptions`, `PlaceMemoResult`.
+
 A `MapMemo` is `{ id, title, body, lnglat: [lng, lat], createdAt, updatedAt }`
 (ISO 8601 UTC times). The position is always a longitude/latitude: draw it with
 whatever converts it for the map being shown.
