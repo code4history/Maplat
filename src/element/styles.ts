@@ -715,9 +715,11 @@ export const MAPLAT_UI_CSS = `
 .search-route-bar[hidden] { display: none; }
 .search-route-bar-text { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
 /* 開いた行の「ここへの経路を調べる」 */
-.search-route-open { display: block; margin-bottom: 8px; }
+.search-route-open,
+.search-add-memo { display: block; margin-bottom: 8px; }
 .search-route-blocked { margin: -4px 0 8px; color: #7a1010; font-size: 12px; }
 .search-route-open,
+.search-add-memo,
 .search-route-show,
 .route-back,
 .route-recenter,
@@ -736,11 +738,20 @@ export const MAPLAT_UI_CSS = `
   cursor: pointer;
   touch-action: manipulation;
 }
-.search-route-open { min-height: 36px; padding: 6px 10px; }
+.search-route-open,
+.search-add-memo { min-height: 36px; padding: 6px 10px; }
+/* 指で押す端末では、押す大きさを 44px にそろえる */
+@media (pointer: coarse) {
+  .search-route-open,
+  .search-add-memo { min-height: 44px; }
+}
 .search-route-open:disabled,
+.search-add-memo:disabled,
+.search-add-memo[aria-disabled="true"],
 .route-radio:disabled { color: #767676; background-color: #eee; cursor: default; }
 @media (hover: hover) {
   .search-route-open:not(:disabled):hover,
+  .search-add-memo:not(:disabled):not([aria-disabled="true"]):hover,
   .search-route-show:hover,
   .route-back:hover,
   .route-recenter:hover,
@@ -749,6 +760,7 @@ export const MAPLAT_UI_CSS = `
   .route-radio:not(:disabled):not([aria-checked="true"]):hover { background-color: #e2e6ea; }
 }
 .search-route-open:focus-visible,
+.search-add-memo:focus-visible,
 .search-route-show:focus-visible,
 .route-back:focus-visible,
 .route-recenter:focus-visible,

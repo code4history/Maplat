@@ -140,6 +140,7 @@ describe("@maplat/ui/headless は @maplat/core/common の型だけに依る", ()
       "src/headless/lang.ts",
       "src/headless/license-icons.ts",
       "src/headless/location.ts",
+      "src/headless/memo-from-search.ts",
       "src/headless/memo.ts",
       "src/headless/poi-search.ts",
       "src/headless/qr.ts",

@@ -26,6 +26,7 @@ import {
   PlaceSearch,
   type PlaceSearchHost
 } from "./search-places";
+import type { PlaceMemoSeed } from "../headless/memo-from-search";
 import {
   ROUTE_TEMPLATE,
   RouteView,
@@ -65,6 +66,12 @@ export interface SearchPanelHost extends PlaceSearchHost, RouteHost {
   showAttributions(attributions: string[]): void;
   /** パネルを閉じても、提供元の結果と経路を地図に残せるか（地図の帰属表記の欄に足せる層 A のときだけ）。 */
   keepsPlacesWhenClosed(): boolean;
+  /** 地図メモを使っているか（使っているときだけ、結果に「メモに追加」を出す）。 */
+  memoEnabled(): boolean;
+  /** 結果を地図メモに足す（足した・同じものがある・上限などの知らせは、呼ばれた側が出す）。 */
+  addMemo(seed: PlaceMemoSeed): "added" | "exists" | "failed";
+  /** 同じ結果（位置・題が同じ）が、もう地図メモにあるか。 */
+  hasMemo(seed: PlaceMemoSeed): boolean;
 }
 
 /** 1 つの種類で最初に出す件数（超えた分は「さらに表示」で出す）。 */
@@ -137,6 +144,8 @@ interface Row {
   dest?: RouteDestination;
   /** 提供元の結果の行（この地図のマーカーの行ではない）。 */
   place: boolean;
+  /** 地図メモに取り込むときの中身（経緯度の分かる行だけ）。 */
+  memo?: PlaceMemoSeed;
 }
 
 /** 一覧の 1 つの種類（この地図のマーカー・住所・店舗など）。 */
@@ -724,6 +733,7 @@ export class SearchPanel {
             badges: hit.layer.hide ? [t("search.layer_hidden")] : [],
             fill: (detail: HTMLElement) => this.#fillDetail(detail, hit, key),
             place: false,
+            memo: this.#poiMemoSeed(hit),
             // 経路の目的地にできるのは、経緯度の分かるマーカーだけ（提供元へ渡すのは座標だけ）
             dest: lnglatOf(hit.poi)
               ? {
@@ -746,6 +756,7 @@ export class SearchPanel {
           badges: row.badges,
           fill: row.fill,
           place: true,
+          memo: row.memo,
           dest: {
             name: row.name,
             lnglat: row.lnglat,
@@ -911,6 +922,40 @@ export class SearchPanel {
    */
   #fillRow(detail: HTMLElement, row: Row) {
     row.fill(detail);
+    if (row.memo && this.#host.memoEnabled()) {
+      const memo = row.memo;
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "search-add-memo";
+      add.setAttribute("part", "search-add-memo");
+      const label = memo.name || memo.detail || "";
+      add.textContent = this.#host.t("memo.add_from_search");
+      // 題にできる文字が無いときは、「「」をメモに追加」にならないよう、見える文字のままにする
+      if (label)
+        add.setAttribute(
+          "aria-label",
+          this.#host.t("memo.add_from_search_named", { name: label })
+        );
+      // 押しても何もしない「追加済み」（disabled にしない: 押した後にフォーカスが外れないように）
+      const markAdded = () => {
+        add.textContent = this.#host.t("memo.added_to_notes");
+        add.removeAttribute("aria-label");
+        add.setAttribute("aria-disabled", "true");
+      };
+      if (this.#host.hasMemo(memo)) markAdded();
+      add.addEventListener("click", () => {
+        if (add.getAttribute("aria-disabled") === "true") return;
+        // 行を開いたまま enable-memo を外された: 足さずにボタンを消す
+        if (!this.#host.memoEnabled()) {
+          add.remove();
+          return;
+        }
+        // 足した・同じものがある: 押した場所のそばでも分かるよう「追加済み」にする（失敗は押し直せる）
+        if (this.#host.addMemo(memo) === "failed") return;
+        markAdded();
+      });
+      detail.prepend(add);
+    }
     // 経路を調べられる提供元があり、行の座標が分かるときだけ出す
     if (!row.dest || !this.#route.available) return;
     const open = document.createElement("button");
@@ -932,6 +977,17 @@ export class SearchPanel {
       return;
     }
     open.addEventListener("click", () => this.#openRoute(row));
+  }
+
+  /** 地図のマーカーの当たりを、地図メモに取り込むときの中身にする（経緯度が無ければ取り込めない）。 */
+  #poiMemoSeed(hit: PoiSearchHit): PlaceMemoSeed | undefined {
+    const lnglat = lnglatOf(hit.poi);
+    if (!lnglat) return undefined;
+    return {
+      name: hit.name,
+      detail: hit.detail,
+      lnglat
+    };
   }
 
   /** 開いた行の本文（住所と「マーカーの詳しい情報を開く」）。 */

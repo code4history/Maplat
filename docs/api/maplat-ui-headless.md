@@ -557,6 +557,27 @@ store.remove(memo.id);
   **`isMemoError`** and the types `MapMemo`, `MemoInput`, `MemoStorage`,
   `MemoStore`, `ParsedMemos`, `MemoErrorCode`.
 
+- **`addPlaceToMemo(store, seed, { sourceLabel?, moreLabel? }): { status, memo }`**,
+  **`memoInputFromPlace(seed, options?)`**, **`findPlaceMemo(store, seed, options?)`** and
+  **`attributionText(html)`** — put a search result into the notes
+  (the same rules as the "Add to notes" button of the search panel). `seed` is
+  `{ name, detail?, groupLabel?, lnglat, attributions? }` (`PlaceMemoSeed`): the
+  title is the name (the detail when the name is empty), the text is the detail,
+  the `groupLabel` and one `<sourceLabel> <attribution>` line per attribution.
+  Tags are removed from the name, detail and attributions, and entities (named,
+  decimal, hex) are turned back into characters. A link in an attribution keeps
+  its URL as `text (URL)` (http(s) only); a link without text (a logo) takes its
+  `alt`, then `title`, then the URL as text. Duplicate sources are joined. When
+  the text would pass `MEMO_BODY_MAX` the detail is cut first; when the sources
+  alone pass it, whole source lines are kept from the front and the rest are
+  folded into one `moreLabel(count)` line (default `+N more`); `sourceLabel`
+  defaults to `Source:`. A note with the same title and the same position (7
+  decimals) — with an empty title, the same position and text — is the same
+  result: nothing is added and `status` is `"duplicate"` with the existing note (`"added"` otherwise; `findPlaceMemo` only reports whether such a note exists). At
+  `MEMO_MAX_COUNT` it throws `MemoError` `limit`; a position that is not a
+  longitude/latitude throws `position`. No network access. Types:
+  `PlaceMemoSeed`, `PlaceMemoOptions`, `PlaceMemoResult`.
+
 A `MapMemo` is `{ id, title, body, lnglat: [lng, lat], createdAt, updatedAt }`
 (ISO 8601 UTC times). The position is always a longitude/latitude: draw it with
 whatever converts it for the map being shown.

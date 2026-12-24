@@ -99,6 +99,17 @@ export {
   createMemoStore,
   memoDisplayTitle
 } from "./memo";
+export {
+  memoInputFromPlace,
+  addPlaceToMemo,
+  findPlaceMemo,
+  attributionText
+} from "./memo-from-search";
+export type {
+  PlaceMemoSeed,
+  PlaceMemoOptions,
+  PlaceMemoResult
+} from "./memo-from-search";
 export type {
   MapMemo,
   MemoInput,
