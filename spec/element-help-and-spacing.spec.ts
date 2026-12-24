@@ -109,12 +109,13 @@ describe("操作ボタンの列の間隔", () => {
       part(ui, "help"),
       part(ui, "share")
     ]);
-    // 右下は下から 地図情報・枠線・マーカーの非表示・マーカー一覧（DOM はこの順）
+    // 右下は下から 地図情報・枠線・マーカーの非表示・マーカー一覧・地図メモ（DOM はこの順）
     expect([...bottomRight.children]).toEqual([
       part(ui, "info"),
       part(ui, "border"),
       part(ui, "hide-marker"),
-      part(ui, "marker-list")
+      part(ui, "marker-list"),
+      part(ui, "memo")
     ]);
   });
 });

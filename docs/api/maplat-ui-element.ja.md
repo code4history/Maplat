@@ -115,6 +115,7 @@ import '@maplat/ui/element';      // 層 B: <maplat-ui> を登録する（副作
 | `enable-border` | `enableBorder` | boolean | `false` | いいえ | 枠線のボタンを出し入れする（子が `supports("envelopes")` のときだけ）。偽にすると描いた枠線も消す（`setShowBorder(false)`） |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | いいえ | マーカー非表示のボタンを出し入れする |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | いいえ | マーカー一覧のボタンを出し入れする（地図に POI がある間だけ出す）。偽にすると一覧も閉じる |
+| `enable-memo` | `enableMemo` | boolean | 未指定（出さない） | いいえ | 地図メモを使う: メモのボタン（`memo`）と、地図の長押し・右クリックのメニューを出す（[地図メモ](#地図メモ)）。既定は出さない（使わないページは、ブラウザの右クリックのメニューのまま）。偽にすると、画面を閉じて地図からメモの印を消す（保存したメモは端末に残る） |
 | `enable-search` | `enableSearch` | boolean | 未指定（検索・経路の提供元が 1 つ以上あれば出す） | いいえ | 検索のボタンとパネルを出し入れする（[マーカーの検索](#マーカーの検索)・[場所の検索](#場所の検索検索経路の提供元)）。真なら常に出す（提供元が無ければマーカーだけを検索）。偽にすると、パネルを閉じて検索の結果も消す |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | いいえ | 次に開く POI から、`html`・`url` の本文に内部のスクロールを持たせない |
 | `presentation-mode` | `presentationMode` | boolean | `false` | いいえ | `true` は `outOfMap` と、`always-gps-on` の GPS ボタンで出すトーストを止める（`gps_out` の結果のトーストと、GPS のエラーの画面は止めない） |
@@ -232,6 +233,7 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | マーカー非表示（`hide-marker`） | `ready` の後、`enable-hide-marker` | `setHideMarker()` |
 | マーカー一覧（`marker-list`）＋画面（`marker-list-modal`） | `enable-marker-list` かつ地図に POI がある | POI のレイヤー（`marker-list-layer`）と POI（`marker-list-poi`）を並べる。レイヤーの切り替えは `showPoiLayer`・`hidePoiLayer`。2 段のアコーディオンで、レイヤーの名前を押すとそのレイヤーの POI の一覧が開き（ほかのレイヤーは閉じる）、POI の行を押すと一覧の中でその POI の下に本文（`marker-list-poi-content`）が開く。本文は POI の吹き出しと同じ描き方で、共有のボタンは出さない。開くとその POI のマーカーを選び（`selectMarker`）、もう一度押すと閉じて選択を外す（`unselectMarker`）。同じレイヤーのほかの POI の本文は閉じる。一覧を閉じると、レイヤーも本文もすべて閉じて選択を外す。POI の吹き出し（`poi-modal`）は開かず、状態 URL の `om:` にも書かない |
 | 検索（`search`）＋パネル（`search-panel`） | `ready` の後、`enable-search`（未指定なら、検索・経路の提供元があるとき） | 地図に載っているマーカーを、名前・住所・説明から探す（端末の中だけ。[マーカーの検索](#マーカーの検索)）。提供元があれば、場所も探す（[場所の検索](#場所の検索検索経路の提供元)）。ボタンは左上の列のホームの下。パネルはモーダルではなく、地図と一覧を見比べられる |
+| 地図メモ（`memo`）＋一覧（`memo-modal`）＋編集（`memo-edit-modal`） | `ready` の後、`enable-memo` | 利用者が地図の上に置くメモ（[地図メモ](#地図メモ)）。ボタンは右下の列の一番上 |
 | 共有（`share`）＋画面（`share-modal`） | `ready` の後、`enable-share` | [共有](#共有) を参照 |
 | ヘルプ（`help`）＋画面（`help-modal`） | 常時（ボタンは最初から出るが、画面が開くのは `ready` の後） | ヘルプの本文。共有・枠線・マーカー非表示・マーカー一覧・検索の行は、対応する `enable-*` のときに出す |
 | POI の吹き出し（`poi-modal`・`poi-title`・`poi-body`・`poi-media`） | POI が 1 件の `clickMarker`・`clickMarkers`、`openMarker()` | 名前・メディア（Quyuan のスライダー〔`qy-swiper`〕）・住所・説明、または POI の `html`・`url`。`directgo` の POI は吹き出しを出さずに遷移する（`http`・`https`・相対 URL のときだけ。開けない URL なら遷移せず、下の「開けないリンクの知らせ」を出す）。`url` の iframe（`poi-iframe`。マーカー一覧の本文も同じ）は `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` と `referrerpolicy="strict-origin-when-cross-origin"` を持ち、埋め込んだページはアプリのページ自体を別のページへ移せない。枠の中では `alert`・`confirm`・`prompt`・`print` のダイアログ、`<a download>` のダウンロード、pointer lock、presentation、画面の向きの固定、`requestStorageAccess`、PDF の表示が止まる。Chrome 系では `url` に PDF を直に入れても枠の中に表示されないので、PDF は `directgo`（`blank`）で新しいタブに開く。同じオリジン（相対 URL）のページには sandbox は境界にならない。`Referer` は別オリジンの埋め込み先にはオリジンだけを送る（同じオリジンへは全 URL、https から http へは送らない）。地図のマーカーを選ぶ |
@@ -461,6 +463,64 @@ ui.inoApiKey = '<公開用の鍵>';
   ときも、提供元へ行くのは座標だけ**です（名前・住所・説明は送りません）。現在地を出発地にすると、
   その位置が提供元へ行きます。ページの利用者向けの案内（プライバシーの記載）に入れてください
 
+### 地図メモ
+
+`enable-memo` を付けると、利用者が地図の上に自分のメモを置けます。既定は出しません。
+
+```html
+<maplat-ui app-id="sample" enable-memo></maplat-ui>
+```
+
+- **メモを追加する**: 地図を長押しします（指・ペンは約 0.5 秒。マウスは左ボタンを押し続けるか、
+  右クリック）。押した場所に「ここにメモを追加」のメニューが開き、選ぶと編集の画面
+  （`memo-edit-modal`）で題（`memo-title-input`）と本文（`memo-body-input`）を書けます。
+  「メモを追加」で保存します。ドラッグ・ピンチ・短いタップは長押しにならず、今までどおり地図を動かします。
+  長押しの後は、DOM の `click` と、手（指）を離した拍に `<maplat-app>` が出すマーカーの click
+  （`clickMarker`・`clickMarkers`。次に押すまで（最長 2.5 秒） `<maplat-ui>` が捨てます）を地図へ渡さないので、
+  メモのメニューの上にマーカーの吹き出しや選択のメニューが開くことはありません。
+  押したまま 10 px を超えて動かすと、メニューは閉じます。タッチ・ペンの長押しのメニューは、項目の高さが
+  44 px です（右クリックのメニューは変わりません）。
+  長押しを使わないとき（キーボードだけ・長押ししにくい端末）は、メモのボタンから
+  「地図の中心にメモを追加」を使います。
+- **メモの中身**: 題（100 文字まで）・本文（2000 文字まで）・位置（`[経度, 緯度]`。小数 7 桁）と、
+  作った時刻・直した時刻。題か本文のどちらかが要ります。1 アプリに 500 件までです。
+  本文は文字として描き、HTML としては扱いません。
+- **保存先**: この端末のこのブラウザの `localStorage` だけです。入れ物の名前は
+  `maplat-memo:v1:<app-id>`（`app-id` が無ければ `sample`。その場合、同じオリジンの `app-id` の無いアプリ同士でメモが混ざるので、
+  `app-id` を付けてください。`app-id` が無いまま `enable-memo` を付けると、コンソールに警告を 1 回出します）で、
+  アプリごとにメモが分かれます。
+  **メモも位置も外へは送りません**（状態 URL・`restore-session` にも書きません）。端末が保存できないとき
+  （プライベートブラウズ・容量）は、そのページの中では使え、画面を閉じると消えることを画面に書きます
+  （書き出しで残せます）。ほかのタブで直したメモは取り込みます。
+- **地図の上**: メモは、予約の POI のレイヤー（`maplat-ui-memo`）に橙のマーカーで描きます。
+  表示するときに地図へ足し、隠すときに外します。ページのマーカーとは別で、マーカー一覧・マーカーの検索には
+  出ません。一覧の「地図に表示」のスイッチはメモのレイヤーだけを出し入れし、ページのレイヤーには触れません。
+  スイッチは保存するので、読み直しても保たれます。スイッチを切っている間にメモを足すと、入れ直します。
+  （「マーカーを隠す」のボタンは、地図のマーカーを全部隠すので、メモも隠れます。）
+- **どの地図でも同じ場所**: 位置は経緯度で持ち、地図の座標は持ちません。`<maplat-app>` が今の地図の座標へ
+  変換するので、古地図と現代の地図を切り替えても、メモは実世界の同じ場所に出ます。地図の範囲の外のメモは、
+  ページのマーカーと同じ規則（`hide-outside-pois`）に従います。
+- **編集・削除**: メモのマーカー（か一覧の行）を押すと編集の画面が開きます（「変更を保存」）。
+  「メモを削除」は、メモの題を書いた確認を経ます。「メモをすべて削除」（「書き出し・読み込み・削除」の中）は
+  件数を書いた確認を経ます。どちらも元に戻せません。ページのマーカーと重なる場所を押したときは、いつもの
+  選択のメニューにメモも並びます。
+- **一覧**: メモのボタンで開きます。1 行に題・本文の先頭・時刻と、「地図で見る」（メモの場所を地図の中心にして
+  一覧を閉じる）があります。
+- **書き出し・読み込み**: 「メモを書き出す（JSON）」は `maplat-memos-<app-id>-<日付>.json`
+  （`{ "format": "maplat-memos", "version": 1, "memos": [...] }`）をダウンロードします。
+  「メモを読み込む（JSON）」は、ファイルのメモをこのアプリのメモへ足します（同じ id は置き換え）。
+  JSON として壊れている・メモの書き出しではない・新しい版・大きすぎる・500 件を超えるファイルは、
+  **ファイルごと断り**、メモは変わりません。形の正しくない 1 件（位置が不正・空・id が不正）だけは読み飛ばし、
+  件数を知らせます。
+- **パーツ**: `memo`（ボタン）・`memo-modal`・`memo-title`・`memo-close`・`memo-visible`・
+  `memo-visible-switch`・`memo-add-center`・`memo-status`・`memo-empty`・`memo-items`・`memo-item`・
+  `memo-item-main`・`memo-item-show`・`memo-more`・`memo-to-file`・`memo-from-file`・`memo-clear`・
+  `memo-edit-modal`・`memo-edit-title`・`memo-edit-close`・`memo-form`・`memo-title-input`・
+  `memo-body-input`・`memo-position`・`memo-error`・`memo-save`・`memo-cancel`・`memo-delete`。
+  メニューは共通の `poi-menu` です。
+- **要素を使わないとき**: `@maplat/ui/headless` の `createMemoStore` と、この画面の裏の関数を使えます
+  （[地図メモ](maplat-ui-headless.ja.md#地図メモ)）。
+
 ### POI のメディアとテンプレート
 
 POI のメディア（`media`・`image`）は Quyuan のスライダー（`<qy-swiper>`・`<qy-swiper-slide>`。part は
@@ -643,7 +703,7 @@ MaplatCore-Pro と組んだときは、ページは `ui.app` を通して子の 
 `maplat-ui::part(name)` と CSS 変数で当ててください。旧の class 名からの対応・部品の
 一覧・CSS 変数は [移行ガイド](migration-ui-shadow-dom.ja.md) にあります（主な部品だけです）。
 `part` 名の正本は `src/element/maplat-ui.ts`・`src/element/slider.ts`・
-`src/element/search.ts`・`src/element/search-places.ts`・`src/element/search-route.ts`（`search-*`・`location-attribution`・`route-*`）・
+`src/element/search.ts`・`src/element/search-places.ts`・`src/element/search-route.ts`（`search-*`・`location-attribution`・`route-*`）・`src/element/memo.ts`（`memo-*`）・
 `src/element/share.ts`（`qr-code`）・`src/element/poi-html.ts`（`poi-html`・`poi-iframe`）
 です。CSS 変数は
 `--maplat-poi-media-theme-color`・`--maplat-poi-media-navigation-color`（POI のメディアの

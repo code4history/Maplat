@@ -85,6 +85,8 @@ import {
 } from "../headless";
 import { MapSlider, type MapSliderItem } from "./slider";
 import { SearchPanel, searchPanelTemplate, type SearchMark } from "./search";
+import { MemoController, MEMO_LAYER_ID, memoTemplate } from "./memo";
+import { attachLongPress } from "./long-press";
 import type { RouteLine } from "./search-route";
 import {
   SEARCH_HIT_ICON,
@@ -186,11 +188,23 @@ const ATTR_COMPASS_ACTION: AttrDef = {
   prop: "compassAction",
   kind: "string"
 };
+/**
+ * 長押しの手が離れた（右クリックなら長押しが成立した）後も、Core のマーカーの click を捨て続ける最長の時間（ミリ秒）。
+ * 描画が重い端末では、離してから Core が click を出すまで 1 秒ほどかかることがある。次の押下（pointerdown）が来たら
+ * その時点で終わるので、長く取っても次の操作は捨てない。
+ */
+const MARKER_CLICK_GRACE_MS = 2500;
 const ATTR_SET_DOCUMENT_TITLE = uiAttr("set-document-title");
 const ATTR_ENABLE_BORDER = uiAttr("enable-border");
 const ATTR_ENABLE_HIDE_MARKER = uiAttr("enable-hide-marker");
 const ATTR_ENABLE_MARKER_LIST = uiAttr("enable-marker-list");
 const ATTR_ENABLE_SEARCH = uiAttr("enable-search");
+// 地図メモ（地図の長押し・右クリックでメモを足す）。層 A に関わらない層 B だけのキーで、既定は出さない（opt-in）
+const ATTR_ENABLE_MEMO: AttrDef = {
+  attr: "enable-memo",
+  prop: "enableMemo",
+  kind: "boolean"
+};
 const ATTR_ENABLE_POI_HTML_NO_SCROLL = uiAttr("enable-poi-html-no-scroll");
 const ATTR_ENABLE_SHARE = uiAttr("enable-share");
 const ATTR_PRESENTATION_MODE = uiAttr("presentation-mode");
@@ -214,6 +228,7 @@ const UI_ATTRS: readonly AttrDef[] = [
   ATTR_ENABLE_HIDE_MARKER,
   ATTR_ENABLE_MARKER_LIST,
   ATTR_ENABLE_SEARCH,
+  ATTR_ENABLE_MEMO,
   ATTR_ENABLE_POI_HTML_NO_SCROLL,
   ATTR_ENABLE_SHARE,
   ATTR_PRESENTATION_MODE,
@@ -594,6 +609,7 @@ const TEMPLATE = `
     <div class="ctl ctl-border" part="border" hidden><button type="button" aria-pressed="false"><span class="icon">${getIcon("layer-group")}</span></button></div>
     <div class="ctl ctl-hide-marker" part="hide-marker" hidden><button type="button" aria-pressed="false"><span class="icon">${getIcon("map-pin")}</span></button></div>
     <div class="ctl ctl-marker-list" part="marker-list" hidden><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("list")}</span></button></div>
+    <div class="ctl ctl-memo" part="memo" hidden><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("note-sticky")}</span></button></div>
   </div>
   <div class="ctl-column ctl-column-bottom-left">
     <div class="ctl ctl-help" part="help"><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("circle-question")}</span></button></div>
@@ -602,6 +618,7 @@ const TEMPLATE = `
   <input class="slider" part="slider" type="range" min="0" max="100" step="1" value="100" hidden>
 ${searchPanelTemplate(CLOSE_BUTTON("search-close"))}
   <div class="poi-menu" part="poi-menu" role="menu" hidden><ul></ul></div>
+${memoTemplate(CLOSE_BUTTON)}
   <div class="modal map-info-modal" part="map-info-modal" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="map-info-title">
       <div class="header">
@@ -718,6 +735,7 @@ interface Parts {
   cacheDelete: HTMLButtonElement;
   slider: HTMLInputElement;
   markerListButton: HTMLElement;
+  memoButton: HTMLElement;
   markerList: HTMLElement;
   markerListTitle: HTMLElement;
   markerListClose: HTMLButtonElement;
@@ -834,6 +852,12 @@ export class MaplatUiElement extends BaseElement {
   #pendingMarker: MaplatPoi | null = null;
   // 地図（子の要素）の最後の pointerdown の位置（選択メニューの位置。子の要素の DOM の pointerdown）
   #lastPointer: { clientX: number; clientY: number } | null = null;
+  /**
+   * 長押しの直後に、Core が押下・離しから作って出すマーカーの click（clickMarker / clickMarkers）を捨てるための印。
+   * held は長押しの手がまだ地図の上にある間、until はそれが離れた後（または右クリックの後）の猶予の時刻。
+   */
+  #markerClickGate = { held: false, until: 0 };
+  #warnedMemoAppId = false;
   #sliderDragging = false;
   // 地図の切り替えスライダー（左＝背景の地図・右＝重ねる地図）
   #baseSlider: MapSlider | null = null;
@@ -842,6 +866,8 @@ export class MaplatUiElement extends BaseElement {
   #activeOverlayMapId: string | null = null;
   // 検索のパネル（地図に載っているマーカーを端末の中で探す。モーダルではない）
   #search: SearchPanel;
+  // 地図メモ（地図の長押し・右クリックで足す、題・本文・位置のメモ。端末の中にだけ保存する）
+  #memo: MemoController;
   // 検索・経路の提供元（locationProviders）と、鍵があるときだけ足す同梱の参照実装（inoApiKey・inoApiOrigin）
   #locationProviders: MaplatLocationProvider[] = [];
   #inoApiKey: string | undefined;
@@ -980,6 +1006,7 @@ export class MaplatUiElement extends BaseElement {
       cacheDelete: q<HTMLButtonElement>(".map-info-modal .cache-delete"),
       slider: q<HTMLInputElement>(".slider"),
       markerListButton: q(".ctl-marker-list"),
+      memoButton: q(".ctl-memo"),
       markerList: q(".marker-list-modal"),
       markerListTitle: q(".marker-list-modal .title"),
       markerListClose: q<HTMLButtonElement>(".marker-list-modal .close"),
@@ -1056,6 +1083,45 @@ export class MaplatUiElement extends BaseElement {
         keepsPlacesWhenClosed: () => this.#supports("attribution-extras")
       }
     );
+    this.#memo = new MemoController(this.#root, {
+      get currentLang() {
+        return self.currentLang;
+      },
+      t: (key, option) => this.t(key, option),
+      appKey: () => this.#memoAppKey(),
+      storage: () => {
+        try {
+          return typeof localStorage !== "undefined" ? localStorage : null;
+        } catch {
+          return null;
+        }
+      },
+      app: () => (this.#app && this.#appReady ? this.#app : null),
+      call: (name, fn) => this.#call(name, fn),
+      openModal: modal => this.#openModal(modal),
+      closeModal: modal => this.#closeModal(modal),
+      toast: message => this.showToast(message),
+      menuAt: (items, clientX, clientY, label, touch) => {
+        const frame = this.#el.frame.getBoundingClientRect();
+        // 汎用メニューと同じ口（旧 API の showMenu と同じく、重なった POI の一覧ではない）。
+        // タッチ・ペンの入口のときだけ、項目を押しやすい高さにする
+        this.#poiMenuList = [];
+        this.#showMenuInternal(() => items, {
+          at: { x: clientX - frame.left, y: clientY - frame.top },
+          label,
+          touch: touch === true
+        });
+      },
+      closeMenu: () => this.#closeMenu(),
+      center: () => this.#searchArea().near,
+      centerOn: ([longitude, latitude]) =>
+        this.#call("setViewpoint", app =>
+          app.setViewpoint({ longitude, latitude })
+        ),
+      selectMarker: id =>
+        this.#call("selectMarker", app => app.selectMarker(id)),
+      unselectMarker: () => this.#unselect()
+    });
     this.#wire();
     this.#renderTexts();
   }
@@ -1139,6 +1205,7 @@ export class MaplatUiElement extends BaseElement {
       }
       // 起動後に外されたら、パネルを閉じて結果も消す
       if (uiDef === ATTR_ENABLE_SEARCH) this.#renderSearchButton();
+      if (uiDef === ATTR_ENABLE_MEMO) this.#renderMemoButton();
       // ヘルプの付随の行（共有・枠線・マーカーの非表示・マーカー一覧・検索）と全体の図は enable-* に従う。
       // 全体の図は実物のボタンの出し分けを読むので、ボタンを更新した後で作り直す
       if (HELP_GATED_ATTRS.has(uiDef) && !this.#el.help.hidden)
@@ -2111,6 +2178,8 @@ export class MaplatUiElement extends BaseElement {
       if (generation !== this.#generation) return;
       const pe = evt as PointerEvent;
       if (pe.pointerType === "mouse" && pe.button !== 0) return;
+      // 次の押下からは、前の長押しの印を持ち越さない（離す拍が来なかったときの取り残し）
+      this.#markerClickGate = { held: false, until: 0 };
       dragged = false;
       dragStart = { x: pe.clientX, y: pe.clientY };
     };
@@ -2126,6 +2195,12 @@ export class MaplatUiElement extends BaseElement {
     };
     const onMapPointerUp = () => {
       dragStart = null;
+      // 長押しの手が離れた: 離した拍で Core が出すマーカーの click まで、少しだけ捨て続ける
+      const gate = this.#markerClickGate;
+      if (gate.held) {
+        gate.held = false;
+        gate.until = performance.now() + MARKER_CLICK_GRACE_MS;
+      }
       // ドラッグとみなしたら、地図が動かず moveEnd が来ない場合でも tap-duration の後に戻す
       // （moveEnd が来れば #scheduleFade が張り直すので、旧の「moveEnd の後」の挙動は保たれる。n2）
       if (dragged) this.#scheduleFade();
@@ -2141,6 +2216,34 @@ export class MaplatUiElement extends BaseElement {
     app.addEventListener("pointerup", onMapPointerUp, true);
     app.addEventListener("pointercancel", onMapPointerUp, true);
     app.addEventListener("click", onMapClick);
+    // 地図面の長押し・右クリック（地図メモ）。ドラッグ・ピンチ・タップとは取り合わない（long-press.ts）
+    const detachLongPress = attachLongPress({
+      target: app,
+      enabled: () =>
+        generation === this.#generation &&
+        this.#memo.enabled &&
+        this.#appReady &&
+        !this.#memo.isOpen &&
+        !this.#sliderDragging,
+      onLongPress: point => {
+        if (generation !== this.#generation) return;
+        // 長押しの後にマーカーの吹き出し・選択メニューが開いて、メモのメニューを消さないようにする
+        this.#markerClickGate = {
+          held: !point.contextMenu,
+          until: performance.now() + MARKER_CLICK_GRACE_MS
+        };
+        // 地図の位置を調べる前に、押された位置を覚える（メニューを出す位置）
+        void this.#memo.onLongPress(
+          point.clientX,
+          point.clientY,
+          point.pointerType === "touch" || point.pointerType === "pen"
+        );
+      },
+      onMovedAfter: () => {
+        if (generation !== this.#generation) return;
+        this.#memo.cancelLongPress();
+      }
+    });
     // 子が書き戻した状態（map-id・transparency・display-mode）を、層 B が流しているキーなら層 B の属性へも映す
     // （内部の操作の後に <maplat-ui> の属性が古い値のまま残らないように）
     const observer =
@@ -2164,6 +2267,7 @@ export class MaplatUiElement extends BaseElement {
       app.removeEventListener("pointerup", onMapPointerUp, true);
       app.removeEventListener("pointercancel", onMapPointerUp, true);
       app.removeEventListener("click", onMapClick);
+      detachLongPress();
       this.#clearFadeTimer();
       observer?.disconnect();
     };
@@ -2213,6 +2317,9 @@ export class MaplatUiElement extends BaseElement {
   #detach(rebind = false) {
     // 外す子の地図から、検索の印と足した帰属表記を片付ける（子が残っても、印を残さない）
     this.#removeSearchFromMap();
+    // メモの印も同じく片付ける（保存したメモは消さない。付け直したら描き直す）
+    this.#memo.closeAll();
+    this.#memo.removeFromMap();
     this.#locationSession?.cancel();
     this.#locationSession = undefined;
     document.removeEventListener("keydown", this.#onDocumentKeyDown, true);
@@ -2261,6 +2368,7 @@ export class MaplatUiElement extends BaseElement {
     this.#closeGpsModal();
     // 検索のパネルは閉じて結果も消す（付け直したら最初から）
     this.#renderSearchButton();
+    this.#renderMemoButton();
     this.#setBackgroundInert();
     // 上でモーダルとスプラッシュを閉じた時点で見張りは止まっている。開閉の経路が増えたときの保険として残す
     this.#stopInertObserver();
@@ -2523,6 +2631,7 @@ export class MaplatUiElement extends BaseElement {
         this.#scheduleFade();
         break;
       case "clickMarker": {
+        if (this.#dropMarkerClick()) break;
         // 実装は clickMarker に続けて同じ拍で clickMarkers（重なる全部）を出す。clickMarkers が来なければ
         // （clickMarker だけを出す実装）単独で開く
         if (!detail || typeof detail !== "object") break;
@@ -2538,6 +2647,7 @@ export class MaplatUiElement extends BaseElement {
       }
       case "clickMarkers": {
         this.#pendingMarker = null;
+        if (this.#dropMarkerClick()) break;
         const list = this.#resolveClickedMarkers(
           Array.isArray(detail)
             ? (detail as unknown[]).filter(
@@ -2603,6 +2713,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderBorderButton();
     this.#renderHideMarkerButton();
     this.#renderSearchButton();
+    this.#renderMemoButton();
     this.#applyLang();
     this.#applyDocumentTitle();
     this.#applyStartupState(app);
@@ -2975,6 +3086,9 @@ export class MaplatUiElement extends BaseElement {
       .querySelector("button")!
       .addEventListener("click", () => this.#openMarkerList());
     el.markerListClose.addEventListener("click", () => this.#closeMarkerList());
+    el.memoButton
+      .querySelector("button")!
+      .addEventListener("click", () => this.#memo.openList());
     el.markerList.addEventListener("click", evt => {
       if (evt.target === el.markerList) this.#closeMarkerList();
     });
@@ -3047,6 +3161,7 @@ export class MaplatUiElement extends BaseElement {
       else if (!el.info.hidden) this.#closeMapInfo();
       else if (!el.modal.hidden) this.#closePoi();
       else if (!el.poiMenu.hidden) this.#closeMenu();
+      else if (this.#memo.closeTop()) return;
       else if (!el.markerList.hidden) this.#closeMarkerList();
       else if (this.#search.isOpen) {
         // 検索のパネルはモーダルではないので、パネルか検索のボタンにフォーカスがあるときだけ Esc で閉じる
@@ -3124,6 +3239,8 @@ export class MaplatUiElement extends BaseElement {
     el.shareClose.title = this.t("html.close");
     this.#search.renderTexts();
     this.#syncSearchLayout();
+    label(el.memoButton, "memo.control");
+    this.#memo.renderTexts();
     label(el.helpButton, "control.help");
     el.helpTitle.textContent = this.t("html.help_title");
     el.helpClose.querySelector(".sr-only")!.textContent = this.t("html.close");
@@ -3832,6 +3949,13 @@ export class MaplatUiElement extends BaseElement {
 
   /** 押されたのが提供元の結果のマーカーなら、吹き出しを開かずに検索のパネルでその行を開く。ほかは吹き出し。 */
   #openPoiOrPlace(poi: MaplatPoi) {
+    // 押されたのが地図メモのマーカーなら、吹き出しではなくメモの編集の画面を開く
+    const memoId = this.#memo.memoIdOf(poi);
+    if (memoId !== undefined) {
+      this.#closeMenu();
+      this.#memo.openEdit(memoId);
+      return;
+    }
     const key = poiKey(poi);
     const mark = key !== undefined ? this.#searchMarks.get(key) : undefined;
     if (mark && mark.target === undefined) {
@@ -3840,6 +3964,59 @@ export class MaplatUiElement extends BaseElement {
       return;
     }
     this.#openPoi(poi);
+  }
+
+  /** 地図メモを出すか（enable-memo が真のときだけ。既定は出さない）。 */
+  #memoEnabled(): boolean {
+    return this.#parseOwnAttribute(ATTR_ENABLE_MEMO) === true;
+  }
+
+  /** 長押しの直後のマーカーの click か（捨てる）。 */
+  #dropMarkerClick(): boolean {
+    const gate = this.#markerClickGate;
+    return gate.held || performance.now() < gate.until;
+  }
+
+  /** メモの保存の入れ物を分けるアプリの識別（子の app-id ＞ 層 B の app-id ＞ appOption）。無ければ undefined。 */
+  #memoExplicitAppId(): string | undefined {
+    const app = this.#app;
+    const own = this.#layerAValue("appId");
+    const option = this.#ownAppOption();
+    const id =
+      app?.appId ??
+      app?.getAttribute("app-id") ??
+      (typeof own === "string" ? own : undefined) ??
+      (typeof option?.appid === "string" ? option.appid : undefined) ??
+      (typeof option?.appId === "string" ? option.appId : undefined);
+    return id === undefined || id === null || id === ""
+      ? undefined
+      : String(id);
+  }
+
+  /** メモの保存の入れ物を分けるアプリの識別（無ければ "sample"）。 */
+  #memoAppKey(): string {
+    return this.#memoExplicitAppId() ?? "sample";
+  }
+
+  /** app-id が無いまま enable-memo を付けたとき、保存の名前が共通の sample になることを開発者へ 1 回だけ知らせる。 */
+  #warnMemoWithoutAppId() {
+    if (this.#warnedMemoAppId || this.#memoExplicitAppId() !== undefined)
+      return;
+    this.#warnedMemoAppId = true;
+    console.warn(
+      '[maplat-ui] enable-memo is set without app-id: notes are saved under the shared name "sample" and will be mixed with other apps on the same origin. Set app-id to keep them separate.'
+    );
+  }
+
+  /** 地図メモのボタンの出し入れ。出さないとき（enable-memo が偽・地図の準備前）は、画面を閉じて地図の印も消す。 */
+  #renderMemoButton() {
+    const shown = this.#memoEnabled() && this.#appReady;
+    this.#el.memoButton.hidden = !shown;
+    this.#memo.setEnabled(shown);
+    if (shown) {
+      this.#warnMemoWithoutAppId();
+      this.#memo.sync();
+    }
   }
 
   /** 検索のボタンの出し入れ。出さないとき（enable-search が偽・地図の準備前）は、パネルを閉じて結果も消す。 */
@@ -5194,9 +5371,12 @@ export class MaplatUiElement extends BaseElement {
     const app = this.#app;
     if (!app || !this.#appReady) return [];
     try {
-      // 検索の印を描く予約のレイヤーは、ページのマーカーではないので除く
+      // 検索の印・地図メモを描く予約のレイヤーは、ページのマーカーではないので除く
       return toLayerViews(app.listPoiLayers(false, true)).filter(
-        l => l.pois.length > 0 && l.namespaceID !== SEARCH_LAYER_ID
+        l =>
+          l.pois.length > 0 &&
+          l.namespaceID !== SEARCH_LAYER_ID &&
+          l.namespaceID !== MEMO_LAYER_ID
       );
     } catch {
       return [];
@@ -5482,9 +5662,14 @@ export class MaplatUiElement extends BaseElement {
 
   #showMenuInternal(
     provider: () => MaplatMenuItem[],
-    options: { at?: { x: number; y: number }; label?: string } = {}
+    options: {
+      at?: { x: number; y: number };
+      label?: string;
+      touch?: boolean;
+    } = {}
   ) {
     const menu = this.#el.poiMenu;
+    menu.classList.toggle("touch", options.touch === true);
     this.#menuProvider = provider;
     this.#menuItems = provider();
     this.#menuLabel = options.label ?? this.t("menu.poi_candidates");
@@ -5825,6 +6010,7 @@ export interface MaplatUiElement {
   appEnvelope: boolean | undefined;
   enableMarkerList: boolean | undefined;
   enableSearch: boolean | undefined;
+  enableMemo: boolean | undefined;
   enablePoiHtmlNoScroll: boolean | undefined;
   presentationMode: boolean | undefined;
   tapDuration: number | undefined;

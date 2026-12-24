@@ -133,6 +133,7 @@ it passes on to the child.
 | `enable-border` | `enableBorder` | boolean | `false` | no | Shows / hides the border button (only when the child `supports("envelopes")`); turning it off also clears the drawn borders (`setShowBorder(false)`) |
 | `enable-hide-marker` | `enableHideMarker` | boolean | `false` | no | Shows / hides the hide-marker button |
 | `enable-marker-list` | `enableMarkerList` | boolean | `false` | no | Shows / hides the marker-list button (shown only while the map has POIs); turning it off closes the list |
+| `enable-memo` | `enableMemo` | boolean | unset (off) | no | Turns on map notes: the memo button (`memo`), and the long press / right-click menu on the map ([Map notes](#map-notes)). Off by default, so a page that does not use it keeps the browser's own right-click menu. Turning it off closes the screens and removes the notes from the map; the saved notes stay on the device |
 | `enable-search` | `enableSearch` | boolean | unset (shown when there is at least one location provider) | no | Shows / hides the search button and panel ([Marker search](#marker-search), [Place search](#place-search-location-providers)). `true` always shows it (markers only when there is no provider); turning it off closes the panel and clears the search results |
 | `enable-poi-html-no-scroll` | `enablePoiHtmlNoScroll` | boolean | `false` | no | From the next POI balloon opened: an `html` / `url` body gets no inner scroll |
 | `presentation-mode` | `presentationMode` | boolean | `false` | no | `true` suppresses the toast shown on `outOfMap` and by the GPS button with `always-gps-on` (a `gps_out` result still shows its toast, and GPS errors still open the dialog) |
@@ -260,6 +261,7 @@ parentheses); the main parts are in the
 | Hide marker (`hide-marker`) | after `ready`, with `enable-hide-marker` | `setHideMarker()` |
 | Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
 | Search (`search`) + panel (`search-panel`) | after `ready`, with `enable-search` (when unset: if there is a location provider) | Searches the markers on the map by name, address and description (on the device only; see [Marker search](#marker-search)). With location providers it also searches places ([Place search](#place-search-location-providers)). The button sits below Home in the top-left column. The panel is not a modal dialog, so the map and the list can be compared |
+| Map notes (`memo`) + list (`memo-modal`) + editor (`memo-edit-modal`) | after `ready`, with `enable-memo` | Notes the user puts on the map (see [Map notes](#map-notes)). The button sits at the top of the bottom-right column |
 | Share (`share`) + dialog (`share-modal`) | after `ready`, with `enable-share` | See [Sharing](#sharing) |
 | Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker, marker-list and search appear with the matching `enable-*` |
 | POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). The `url` iframe (`poi-iframe`, also in the marker list content) has `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` and `referrerpolicy="strict-origin-when-cross-origin"`, so the embedded page cannot move the app page itself to another page. Inside the frame, `alert` / `confirm` / `prompt` / `print` dialogs, `<a download>` downloads, pointer lock, presentation, screen orientation lock, `requestStorageAccess` and PDF display are blocked. In Chromium-based browsers a PDF put directly in `url` is not shown in the frame; open a PDF in a new tab with `directgo` (`blank`). For a same-origin (relative URL) page, the sandbox is not a boundary. The `Referer` sent to a cross-origin embedded page is the origin only (the full URL to the same origin, nothing from https to http). Selects the marker on the map |
@@ -556,6 +558,80 @@ When a provider has `route`, you can get directions to a search result.
   address or description). With the current location as the origin, that
   position goes to the provider: mention it in your page's privacy notice.
 
+### Map notes
+
+With `enable-memo`, the user can put notes of their own on the map. It is off by
+default.
+
+```html
+<maplat-ui app-id="sample" enable-memo></maplat-ui>
+```
+
+- **Adding a note**: long-press the map (a finger or pen for about half a
+  second; with a mouse, hold the left button, or right-click). A menu with "Add
+  a note here" opens at the pressed place; choosing it opens the editor
+  (`memo-edit-modal`) with the title (`memo-title-input`) and text
+  (`memo-body-input`). "Add note" saves it. A drag, a pinch and a short tap are
+  not long presses and still move the map as before. After a long press the map
+  does not get the click it would otherwise make: the DOM `click`, and the
+  marker clicks `<maplat-app>` raises when the button or finger is let go
+  (`clickMarker` / `clickMarkers`, dropped by `<maplat-ui>` until the next press, 2.5 s at most), so no marker bubble or marker menu opens over the memo menu.
+  If the hand moves more than 10 px while still pressed, the menu closes. On a
+  touch or pen long press the menu items are 44 px tall; the right-click menu is
+  unchanged. Without a long
+  press — by keyboard, or where a long press is hard — use the memo button, then
+  "Add a note at the map center".
+- **What a note is**: a title (up to 100 characters), a text (up to 2000) and a
+  position as `[longitude, latitude]` (7 decimals), with the times it was made
+  and last changed. At least one of title and text is needed; at most 500 notes
+  per app. Notes are plain text: they are drawn as text, never as HTML.
+- **Where it is saved**: only in the `localStorage` of this browser on this
+  device, under `maplat-memo:v1:<app-id>` (`sample` when `app-id` is unset, and then the
+  notes of every app without an `app-id` on the same origin mix: set `app-id`;
+  `enable-memo` without it logs one console warning), so
+  every app keeps its own notes. **Nothing is sent anywhere**: not the notes, and
+  not the positions; they are not written to the state URL or `restore-session`
+  either. When the device cannot save (private browsing, quota), the notes work
+  in the page and the screen says they will be lost when it is closed (export
+  them to keep them). Notes changed in another tab are picked up.
+- **On the map**: the notes are drawn as orange markers in a reserved POI layer
+  (`maplat-ui-memo`) that is added to the map when it is shown and removed when it
+  is hidden. It is separate from the markers of the page: it is left out of the
+  marker list and the marker search, and its switch ("Show on map", in the list)
+  does not touch the page's layers. The switch is saved, so the choice survives a
+  reload. Adding a note while the switch is off turns it on. (The "hide markers"
+  button hides every marker on the map, the notes included.)
+- **The same place on every map**: the position is a longitude/latitude, never a
+  map coordinate. `<maplat-app>` converts it for the map being shown, so the note
+  stays at the same real-world place when you switch between a historical map and
+  a modern one. A note outside the range of a map follows the same rule as the
+  page's markers (`hide-outside-pois`).
+- **Editing, deleting**: pressing a note's marker (or its row in the list) opens
+  the editor ("Save changes"). "Delete note" asks for confirmation with the
+  note's title; "Delete all notes" (inside "Export, import and delete") asks with
+  the number of notes. Neither can be undone. Where a note overlaps a marker of the
+  page, pressing the place opens the usual choice menu with the note in it.
+- **The list**: the memo button opens it. Each row has the title, the first
+  lines of the text, the time, and "Show on map" (centres the map on the note and
+  closes the list).
+- **Export and import**: "Export notes (JSON)" downloads
+  `maplat-memos-<app-id>-<date>.json`
+  (`{ "format": "maplat-memos", "version": 1, "memos": [...] }`). "Import notes
+  (JSON)" merges a file into the notes of this app (a note with the same id is
+  replaced). A file that is not valid JSON, is not a memo export, has a newer
+  version, is too large or has more than 500 notes is **refused as a whole** and
+  the notes do not change; single entries that are malformed (bad position, empty,
+  bad id) are skipped and counted in the message.
+- **Parts**: `memo` (button), `memo-modal`, `memo-title`, `memo-close`,
+  `memo-visible`, `memo-visible-switch`, `memo-add-center`, `memo-status`,
+  `memo-empty`, `memo-items`, `memo-item`, `memo-item-main`, `memo-item-show`,
+  `memo-more`, `memo-to-file`, `memo-from-file`, `memo-clear`, `memo-edit-modal`,
+  `memo-edit-title`, `memo-edit-close`, `memo-form`, `memo-title-input`,
+  `memo-body-input`, `memo-position`, `memo-error`, `memo-save`, `memo-cancel`,
+  `memo-delete`. The menu is the common `poi-menu`.
+- **Without the element**: `@maplat/ui/headless` exports `createMemoStore` and the
+  helpers behind this screen ([Map notes](maplat-ui-headless.md#map-notes)).
+
 ### POI media and templates
 
 The POI media (`media` / `image`) is shown with the Quyuan slider
@@ -772,7 +848,7 @@ legacy class names, the list of parts and the CSS variables are in the
 [migration guide](migration-ui-shadow-dom.md) (it lists the main
 parts only); the source of truth for the part names is
 `src/element/maplat-ui.ts`, `src/element/slider.ts`, `src/element/search.ts`
-`src/element/search-places.ts` and `src/element/search-route.ts` (`search-*`, `location-attribution`, `route-*`), `src/element/share.ts`
+`src/element/search-places.ts` and `src/element/search-route.ts` (`search-*`, `location-attribution`, `route-*`), `src/element/memo.ts` (`memo-*`), `src/element/share.ts`
 (`qr-code`) and `src/element/poi-html.ts` (`poi-html`, `poi-iframe`).
 The three variables are `--maplat-poi-media-theme-color` /
 `--maplat-poi-media-navigation-color` (the colours of the POI media swiper,

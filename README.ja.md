@@ -109,6 +109,17 @@ import '@maplat/ui/element';
 ui.locationProviders = [{ id: 'my-geocoder', search: async (query) => ({ results: [/* … */] }) }];
 ```
 
+`enable-memo` を付けると、利用者が地図の上に自分のメモを置けます。地図を長押し（マウスはボタンを
+押し続けるか、右クリック）して「ここにメモを追加」を選び、題と本文を書きます。メモはその端末の
+ブラウザの中にだけ保存され（外へは送りません。`app-id` ごとに別々に持ちます）、ページのマーカーとは
+別のレイヤーに橙のマーカーで描かれ、表示を独立に切り替えられます。位置は経緯度で持つので、古地図でも
+現代の地図でも、アプリのどの地図に切り替えても同じ場所に出ます。右下のメモのボタンから一覧を開くと、
+メモの編集・地図で見る・JSON ファイルへの書き出し・読み込みができます。
+
+```html
+<maplat-ui app-id="sample" enable-memo></maplat-ui>
+```
+
 属性・プロパティ・メソッド・イベントと `::part()`・CSS 変数は
 [`docs/api/maplat-ui-element.ja.md`](docs/api/maplat-ui-element.ja.md) を参照してください。
 `MaplatUi` クラスは非推奨で、1.x の間はそのまま使え、次のメジャー版（2.0）で閉じます。

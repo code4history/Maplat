@@ -23,6 +23,68 @@ type Dict = Record<string, string>;
 
 const STRINGS: Record<string, Dict> = {
   ja: {
+    // 地図メモ（地図の長押し・右クリックで置く、利用者のメモ）
+    "memo.control": "地図メモ",
+    "memo.title": "地図メモ",
+    "memo.layer_name": "地図メモ",
+    "memo.untitled": "（題なし）",
+    "memo.show_on_map": "地図に表示",
+    "memo.add_center": "地図の中心にメモを追加",
+    "memo.empty":
+      "メモはまだありません。地図を長押し（マウスは右クリック）して「ここにメモを追加」を選ぶか、上のボタンで地図の中心に追加します。",
+    "memo.more": "書き出し・読み込み・削除",
+    "memo.save_file": "メモを書き出す（JSON）",
+    "memo.load_file": "メモを読み込む（JSON）",
+    "memo.clear": "メモをすべて削除",
+    "memo.clear_confirm":
+      "メモ {{count}} 件をすべて削除します。元に戻せません。",
+    "memo.clear_yes": "すべて削除する",
+    "memo.cancel": "キャンセル",
+    "memo.delete_cancel": "削除をやめる",
+    "memo.storage_note":
+      "メモはこの端末のこのブラウザの中にだけ保存します。外へは送りません。ブラウザのデータを消すと、メモも消えます。",
+    "memo.storage_unavailable":
+      "この端末では保存できません。このページを閉じるとメモは消えます（書き出しで残せます）。",
+    "memo.add_here": "ここにメモを追加",
+    "memo.menu_label": "メモ",
+    "memo.out_of_range": "この位置は地図の範囲の外なので、メモを置けません",
+    "memo.add_title": "メモを追加",
+    "memo.edit_title": "メモを編集",
+    "memo.label_title": "題",
+    "memo.label_body": "本文",
+    "memo.position": "位置: 緯度 {{lat}}・経度 {{lng}}",
+    "memo.save_add": "メモを追加",
+    "memo.save_edit": "変更を保存",
+    "memo.delete": "メモを削除",
+    "memo.delete_confirm": "メモ「{{name}}」を削除します。元に戻せません。",
+    "memo.delete_yes": "削除する",
+    "memo.added": "メモ「{{name}}」を追加しました",
+    "memo.updated": "メモ「{{name}}」を変更しました",
+    "memo.deleted": "メモ「{{name}}」を削除しました",
+    "memo.cleared": "メモ {{count}} 件を削除しました",
+    "memo.shown": "メモを地図に表示しています",
+    "memo.hidden": "メモを地図から隠しています（メモは消えていません）",
+    "memo.exported": "メモ {{count}} 件を書き出しました",
+    "memo.imported": "メモ {{count}} 件を読み込みました",
+    "memo.imported_skipped":
+      "メモ {{count}} 件を読み込みました（形が正しくない {{skipped}} 件は読み飛ばしました）",
+    "memo.load_none": "読み込めるメモがありませんでした",
+    "memo.show_place": "地図で見る",
+    "memo.show_place_named": "メモ「{{name}}」の場所を地図で見る",
+    "memo.edit_named": "メモ「{{name}}」を編集",
+    "memo.not_saved":
+      "メモ「{{name}}」はこの端末に保存できませんでした。このページを閉じると消えます",
+    "memo.not_saved_many":
+      "この端末に保存できませんでした。このページを閉じると消えます",
+    "memo.err_empty": "題か本文のどちらかを入力してください",
+    "memo.err_position": "位置が正しくありません",
+    "memo.err_limit": "メモは {{count}} 件までです",
+    "memo.err_not_found": "このメモは見つかりません",
+    "memo.err_format":
+      "このファイルは地図メモの書き出しではないか、壊れています。何も読み込んでいません",
+    "memo.err_too_large": "ファイルが大きすぎます。何も読み込んでいません",
+    "memo.err_unknown": "保存できませんでした",
+    "memo.err_export": "書き出せませんでした",
     // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
     "control.search_markers": "マーカーを検索",
     "search.placeholder_markers": "この地図のマーカーを検索",
@@ -204,6 +266,76 @@ const STRINGS: Record<string, Dict> = {
       "${slider.png}スライダ: 表示中の地図の透明度を変更して、ベースマップが透けて見えるようにします。<br>絵地図、古地図の表示中にのみ動作し、ベースマップ表示時は動作しません。"
   },
   en: {
+    // 地図メモ（地図の長押し・右クリックで置く、利用者のメモ）
+    "memo.control": "Map notes",
+    "memo.title": "Map notes",
+    "memo.layer_name": "Map notes",
+    "memo.untitled": "(Untitled)",
+    "memo.show_on_map": "Show on map",
+    "memo.add_center": "Add a note at the map center",
+    "memo.empty":
+      "No notes yet. Long-press the map (right-click with a mouse) and choose “Add a note here”, or use the button above to add one at the map center.",
+    "memo.more": "Export, import and delete",
+    "memo.save_file": "Export notes (JSON)",
+    "memo.load_file": "Import notes (JSON)",
+    "memo.clear": "Delete all notes",
+    "memo.clear_confirm":
+      "This deletes all {{count}} notes. It cannot be undone.",
+    "memo.clear_confirm_one": "This deletes the note. It cannot be undone.",
+    "memo.clear_yes": "Delete all",
+    "memo.cancel": "Cancel",
+    "memo.delete_cancel": "Don't delete",
+    "memo.storage_note":
+      "Notes are saved only in this browser on this device. They are never sent anywhere. Clearing the browser data also removes the notes.",
+    "memo.storage_unavailable":
+      "Notes cannot be saved on this device. They will be lost when you close this page (export them to keep them).",
+    "memo.add_here": "Add a note here",
+    "memo.menu_label": "Note",
+    "memo.out_of_range":
+      "This position is outside the map, so a note cannot be placed here",
+    "memo.add_title": "Add a note",
+    "memo.edit_title": "Edit note",
+    "memo.label_title": "Title",
+    "memo.label_body": "Text",
+    "memo.position": "Position: lat {{lat}}, lng {{lng}}",
+    "memo.save_add": "Add note",
+    "memo.save_edit": "Save changes",
+    "memo.delete": "Delete note",
+    "memo.delete_confirm":
+      "This deletes the note “{{name}}”. It cannot be undone.",
+    "memo.delete_yes": "Delete",
+    "memo.added": "Added the note “{{name}}”",
+    "memo.updated": "Updated the note “{{name}}”",
+    "memo.deleted": "Deleted the note “{{name}}”",
+    "memo.cleared": "Deleted {{count}} notes",
+    "memo.cleared_one": "Deleted 1 note",
+    "memo.shown": "Notes are shown on the map",
+    "memo.hidden": "Notes are hidden from the map (they are not deleted)",
+    "memo.exported": "Exported {{count}} notes",
+    "memo.exported_one": "Exported 1 note",
+    "memo.imported": "Imported {{count}} notes",
+    "memo.imported_one": "Imported 1 note",
+    "memo.imported_skipped":
+      "Imported {{count}} notes (invalid entries skipped: {{skipped}})",
+    "memo.imported_skipped_one":
+      "Imported 1 note (invalid entries skipped: {{skipped}})",
+    "memo.load_none": "There were no notes in the file",
+    "memo.show_place": "Show on map",
+    "memo.show_place_named": "Show the place of the note “{{name}}” on the map",
+    "memo.edit_named": "Edit the note “{{name}}”",
+    "memo.not_saved":
+      "The note “{{name}}” could not be saved on this device. It will be lost when you close this page",
+    "memo.not_saved_many":
+      "Could not save on this device. The notes will be lost when you close this page",
+    "memo.err_empty": "Enter a title or text",
+    "memo.err_position": "The position is not valid",
+    "memo.err_limit": "You can keep up to {{count}} notes",
+    "memo.err_not_found": "This note was not found",
+    "memo.err_format":
+      "This file is not a map notes export or is damaged. Nothing was imported",
+    "memo.err_too_large": "The file is too large. Nothing was imported",
+    "memo.err_unknown": "Could not save",
+    "memo.err_export": "Could not export",
     // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
     "control.search_markers": "Search markers",
     "search.placeholder_markers": "Search markers on this map",
@@ -408,6 +540,77 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'> Button: Shows map borders.<br>On a PC, hover over a map to select it and click to switch; on a smartphone, tap once to select a map and tap again to switch."
   },
   de: {
+    // 地図メモ
+    "memo.control": "Kartennotizen",
+    "memo.title": "Kartennotizen",
+    "memo.layer_name": "Kartennotizen",
+    "memo.untitled": "(Ohne Titel)",
+    "memo.show_on_map": "Auf der Karte anzeigen",
+    "memo.add_center": "Notiz in der Kartenmitte hinzufügen",
+    "memo.empty":
+      "Noch keine Notizen. Drücken Sie lange auf die Karte (mit der Maus: Rechtsklick) und wählen Sie „Hier Notiz hinzufügen“, oder fügen Sie mit der Schaltfläche oben eine Notiz in der Kartenmitte hinzu.",
+    "memo.more": "Exportieren, importieren und löschen",
+    "memo.save_file": "Notizen exportieren (JSON)",
+    "memo.load_file": "Notizen importieren (JSON)",
+    "memo.clear": "Alle Notizen löschen",
+    "memo.clear_confirm":
+      "Alle {{count}} Notizen werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "memo.clear_confirm_one":
+      "Die Notiz wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "memo.clear_yes": "Alle löschen",
+    "memo.cancel": "Abbrechen",
+    "memo.delete_cancel": "Nicht löschen",
+    "memo.storage_note":
+      "Notizen werden nur in diesem Browser auf diesem Gerät gespeichert und nirgendwohin gesendet. Beim Löschen der Browserdaten gehen auch die Notizen verloren.",
+    "memo.storage_unavailable":
+      "Auf diesem Gerät kann nicht gespeichert werden. Die Notizen gehen beim Schließen dieser Seite verloren (zum Behalten exportieren).",
+    "memo.add_here": "Hier Notiz hinzufügen",
+    "memo.menu_label": "Notiz",
+    "memo.out_of_range":
+      "Diese Position liegt außerhalb der Karte, hier kann keine Notiz gesetzt werden",
+    "memo.add_title": "Notiz hinzufügen",
+    "memo.edit_title": "Notiz bearbeiten",
+    "memo.label_title": "Titel",
+    "memo.label_body": "Text",
+    "memo.position": "Position: Breite {{lat}}, Länge {{lng}}",
+    "memo.save_add": "Notiz hinzufügen",
+    "memo.save_edit": "Änderungen speichern",
+    "memo.delete": "Notiz löschen",
+    "memo.delete_confirm":
+      "Die Notiz „{{name}}“ wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "memo.delete_yes": "Löschen",
+    "memo.added": "Notiz „{{name}}“ hinzugefügt",
+    "memo.updated": "Notiz „{{name}}“ geändert",
+    "memo.deleted": "Notiz „{{name}}“ gelöscht",
+    "memo.cleared": "{{count}} Notizen gelöscht",
+    "memo.cleared_one": "1 Notiz gelöscht",
+    "memo.shown": "Notizen werden auf der Karte angezeigt",
+    "memo.hidden": "Notizen sind auf der Karte ausgeblendet (nicht gelöscht)",
+    "memo.exported": "{{count}} Notizen exportiert",
+    "memo.exported_one": "1 Notiz exportiert",
+    "memo.imported": "{{count}} Notizen importiert",
+    "memo.imported_one": "1 Notiz importiert",
+    "memo.imported_skipped":
+      "{{count}} Notizen importiert (ungültige Einträge übersprungen: {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 Notiz importiert (ungültige Einträge übersprungen: {{skipped}})",
+    "memo.load_none": "Es gab keine Notizen zum Importieren",
+    "memo.show_place": "Auf der Karte zeigen",
+    "memo.show_place_named": "Ort der Notiz „{{name}}“ auf der Karte zeigen",
+    "memo.edit_named": "Notiz „{{name}}“ bearbeiten",
+    "memo.not_saved":
+      "Die Notiz „{{name}}“ konnte auf diesem Gerät nicht gespeichert werden. Sie geht beim Schließen dieser Seite verloren",
+    "memo.not_saved_many":
+      "Speichern auf diesem Gerät nicht möglich. Die Notizen gehen beim Schließen dieser Seite verloren",
+    "memo.err_empty": "Geben Sie einen Titel oder Text ein",
+    "memo.err_position": "Die Position ist ungültig",
+    "memo.err_limit": "Es sind höchstens {{count}} Notizen möglich",
+    "memo.err_not_found": "Diese Notiz wurde nicht gefunden",
+    "memo.err_format":
+      "Diese Datei ist kein Export von Kartennotizen oder beschädigt. Es wurde nichts importiert",
+    "memo.err_too_large": "Die Datei ist zu groß. Es wurde nichts importiert",
+    "memo.err_unknown": "Speichern nicht möglich",
+    "memo.err_export": "Export nicht möglich",
     "control.search_markers": "Marker suchen",
     "search.placeholder_markers": "Marker auf dieser Karte suchen",
     "search.submit": "Suchen",
@@ -508,6 +711,76 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>-Taste: Zeigt die Kartenrandlinien an.<br>Auf einem PC wählen Sie eine Karte mit der Maus aus und wechseln sie durch einen Klick, auf einem Smartphone wählen Sie eine Karte durch einen Klick aus und wechseln sie durch einen weiteren Klick."
   },
   es: {
+    // 地図メモ
+    "memo.control": "Notas del mapa",
+    "memo.title": "Notas del mapa",
+    "memo.layer_name": "Notas del mapa",
+    "memo.untitled": "(Sin título)",
+    "memo.show_on_map": "Mostrar en el mapa",
+    "memo.add_center": "Añadir una nota en el centro del mapa",
+    "memo.empty":
+      "Aún no hay notas. Mantenga pulsado el mapa (con el ratón, clic derecho) y elija «Añadir una nota aquí», o use el botón de arriba para añadir una en el centro del mapa.",
+    "memo.more": "Exportar, importar y eliminar",
+    "memo.save_file": "Exportar notas (JSON)",
+    "memo.load_file": "Importar notas (JSON)",
+    "memo.clear": "Eliminar todas las notas",
+    "memo.clear_confirm":
+      "Se eliminarán las {{count}} notas. No se puede deshacer.",
+    "memo.clear_confirm_one": "Se eliminará la nota. No se puede deshacer.",
+    "memo.clear_yes": "Eliminar todas",
+    "memo.cancel": "Cancelar",
+    "memo.delete_cancel": "No eliminar",
+    "memo.storage_note":
+      "Las notas se guardan solo en este navegador de este dispositivo y no se envían a ningún sitio. Si borra los datos del navegador, también se borran las notas.",
+    "memo.storage_unavailable":
+      "No se puede guardar en este dispositivo. Las notas se perderán al cerrar esta página (expórtelas para conservarlas).",
+    "memo.add_here": "Añadir una nota aquí",
+    "memo.menu_label": "Nota",
+    "memo.out_of_range":
+      "Esta posición está fuera del mapa, no se puede poner una nota aquí",
+    "memo.add_title": "Añadir una nota",
+    "memo.edit_title": "Editar nota",
+    "memo.label_title": "Título",
+    "memo.label_body": "Texto",
+    "memo.position": "Posición: lat {{lat}}, lng {{lng}}",
+    "memo.save_add": "Añadir nota",
+    "memo.save_edit": "Guardar cambios",
+    "memo.delete": "Eliminar nota",
+    "memo.delete_confirm":
+      "Se eliminará la nota «{{name}}». No se puede deshacer.",
+    "memo.delete_yes": "Eliminar",
+    "memo.added": "Nota «{{name}}» añadida",
+    "memo.updated": "Nota «{{name}}» modificada",
+    "memo.deleted": "Nota «{{name}}» eliminada",
+    "memo.cleared": "{{count}} notas eliminadas",
+    "memo.cleared_one": "1 nota eliminada",
+    "memo.shown": "Las notas se muestran en el mapa",
+    "memo.hidden": "Las notas están ocultas en el mapa (no se han eliminado)",
+    "memo.exported": "{{count}} notas exportadas",
+    "memo.exported_one": "1 nota exportada",
+    "memo.imported": "{{count}} notas importadas",
+    "memo.imported_one": "1 nota importada",
+    "memo.imported_skipped":
+      "{{count}} notas importadas (entradas no válidas omitidas: {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 nota importada (entradas no válidas omitidas: {{skipped}})",
+    "memo.load_none": "No había notas que importar",
+    "memo.show_place": "Ver en el mapa",
+    "memo.show_place_named": "Ver en el mapa el lugar de la nota «{{name}}»",
+    "memo.edit_named": "Editar la nota «{{name}}»",
+    "memo.not_saved":
+      "No se pudo guardar la nota «{{name}}» en este dispositivo. Se perderá al cerrar esta página",
+    "memo.not_saved_many":
+      "No se pudo guardar en este dispositivo. Las notas se perderán al cerrar esta página",
+    "memo.err_empty": "Introduzca un título o un texto",
+    "memo.err_position": "La posición no es válida",
+    "memo.err_limit": "Se admiten hasta {{count}} notas",
+    "memo.err_not_found": "No se encontró esta nota",
+    "memo.err_format":
+      "Este archivo no es una exportación de notas del mapa o está dañado. No se importó nada",
+    "memo.err_too_large": "El archivo es demasiado grande. No se importó nada",
+    "memo.err_unknown": "No se pudo guardar",
+    "memo.err_export": "No se pudo exportar",
     "control.search_markers": "Buscar marcadores",
     "search.placeholder_markers": "Buscar marcadores en este mapa",
     "search.submit": "Buscar",
@@ -607,6 +880,80 @@ const OVERRIDES: Record<string, Dict> = {
       "Botón <img src='${border.png}'>: muestra los límites de los mapas.<br>En un PC, seleccione un mapa pasando el ratón por encima y cambie de mapa con un clic; en un teléfono, seleccione un mapa con un clic y cambie de mapa con otro clic."
   },
   fr: {
+    // 地図メモ
+    "memo.control": "Notes de la carte",
+    "memo.title": "Notes de la carte",
+    "memo.layer_name": "Notes de la carte",
+    "memo.untitled": "(Sans titre)",
+    "memo.show_on_map": "Afficher sur la carte",
+    "memo.add_center": "Ajouter une note au centre de la carte",
+    "memo.empty":
+      "Aucune note pour le moment. Appuyez longuement sur la carte (clic droit à la souris) et choisissez « Ajouter une note ici », ou utilisez le bouton ci-dessus pour en ajouter une au centre de la carte.",
+    "memo.more": "Exporter, importer et supprimer",
+    "memo.save_file": "Exporter les notes (JSON)",
+    "memo.load_file": "Importer des notes (JSON)",
+    "memo.clear": "Supprimer toutes les notes",
+    "memo.clear_confirm":
+      "Les {{count}} notes seront supprimées. Cette action est irréversible.",
+    "memo.clear_confirm_one":
+      "La note sera supprimée. Cette action est irréversible.",
+    "memo.clear_yes": "Tout supprimer",
+    "memo.cancel": "Annuler",
+    "memo.delete_cancel": "Ne pas supprimer",
+    "memo.storage_note":
+      "Les notes sont enregistrées uniquement dans ce navigateur, sur cet appareil, et ne sont envoyées nulle part. Effacer les données du navigateur efface aussi les notes.",
+    "memo.storage_unavailable":
+      "Enregistrement impossible sur cet appareil. Les notes seront perdues à la fermeture de cette page (exportez-les pour les conserver).",
+    "memo.add_here": "Ajouter une note ici",
+    "memo.menu_label": "Note",
+    "memo.out_of_range":
+      "Cette position est hors de la carte : impossible d'y placer une note",
+    "memo.add_title": "Ajouter une note",
+    "memo.edit_title": "Modifier la note",
+    "memo.label_title": "Titre",
+    "memo.label_body": "Texte",
+    "memo.position": "Position : lat. {{lat}}, long. {{lng}}",
+    "memo.save_add": "Ajouter la note",
+    "memo.save_edit": "Enregistrer les modifications",
+    "memo.delete": "Supprimer la note",
+    "memo.delete_confirm":
+      "La note « {{name}} » sera supprimée. Cette action est irréversible.",
+    "memo.delete_yes": "Supprimer",
+    "memo.added": "Note « {{name}} » ajoutée",
+    "memo.updated": "Note « {{name}} » modifiée",
+    "memo.deleted": "Note « {{name}} » supprimée",
+    "memo.cleared": "{{count}} notes supprimées",
+    "memo.cleared_one": "1 note supprimée",
+    "memo.shown": "Les notes sont affichées sur la carte",
+    "memo.hidden":
+      "Les notes sont masquées sur la carte (elles ne sont pas supprimées)",
+    "memo.exported": "{{count}} notes exportées",
+    "memo.exported_one": "1 note exportée",
+    "memo.imported": "{{count}} notes importées",
+    "memo.imported_one": "1 note importée",
+    "memo.imported_skipped":
+      "{{count}} notes importées (entrées invalides ignorées : {{skipped}})",
+    "memo.imported_skipped_one":
+      "1 note importée (entrées invalides ignorées : {{skipped}})",
+    "memo.load_none": "Aucune note à importer",
+    "memo.show_place": "Voir sur la carte",
+    "memo.show_place_named":
+      "Voir sur la carte le lieu de la note « {{name}} »",
+    "memo.edit_named": "Modifier la note « {{name}} »",
+    "memo.not_saved":
+      "La note « {{name}} » n'a pas pu être enregistrée sur cet appareil. Elle sera perdue à la fermeture de cette page",
+    "memo.not_saved_many":
+      "Enregistrement impossible sur cet appareil. Les notes seront perdues à la fermeture de cette page",
+    "memo.err_empty": "Saisissez un titre ou un texte",
+    "memo.err_position": "La position n'est pas valide",
+    "memo.err_limit": "Vous pouvez conserver jusqu'à {{count}} notes",
+    "memo.err_not_found": "Cette note est introuvable",
+    "memo.err_format":
+      "Ce fichier n'est pas un export de notes de la carte ou il est endommagé. Rien n'a été importé",
+    "memo.err_too_large":
+      "Le fichier est trop volumineux. Rien n'a été importé",
+    "memo.err_unknown": "Enregistrement impossible",
+    "memo.err_export": "Export impossible",
     "control.search_markers": "Rechercher des marqueurs",
     "search.placeholder_markers": "Rechercher des marqueurs sur cette carte",
     "search.submit": "Rechercher",
@@ -708,6 +1055,70 @@ const OVERRIDES: Record<string, Dict> = {
       "Bouton <img src='${border.png}'> : affiche les limites des cartes.<br>Sur PC, sélectionnez une carte en la survolant avec la souris puis changez de carte d'un clic ; sur smartphone, sélectionnez une carte d'un premier clic et changez de carte d'un second clic."
   },
   id: {
+    // 地図メモ
+    "memo.control": "Catatan peta",
+    "memo.title": "Catatan peta",
+    "memo.layer_name": "Catatan peta",
+    "memo.untitled": "(Tanpa judul)",
+    "memo.show_on_map": "Tampilkan di peta",
+    "memo.add_center": "Tambah catatan di tengah peta",
+    "memo.empty":
+      "Belum ada catatan. Tekan lama pada peta (klik kanan dengan mouse) lalu pilih “Tambah catatan di sini”, atau gunakan tombol di atas untuk menambah catatan di tengah peta.",
+    "memo.more": "Ekspor, impor, dan hapus",
+    "memo.save_file": "Ekspor catatan (JSON)",
+    "memo.load_file": "Impor catatan (JSON)",
+    "memo.clear": "Hapus semua catatan",
+    "memo.clear_confirm":
+      "Semua {{count}} catatan akan dihapus. Tindakan ini tidak dapat dibatalkan.",
+    "memo.clear_yes": "Hapus semua",
+    "memo.cancel": "Batal",
+    "memo.delete_cancel": "Jangan hapus",
+    "memo.storage_note":
+      "Catatan hanya disimpan di browser ini pada perangkat ini dan tidak dikirim ke mana pun. Jika data browser dihapus, catatan juga hilang.",
+    "memo.storage_unavailable":
+      "Tidak dapat menyimpan di perangkat ini. Catatan akan hilang saat halaman ini ditutup (ekspor untuk menyimpannya).",
+    "memo.add_here": "Tambah catatan di sini",
+    "memo.menu_label": "Catatan",
+    "memo.out_of_range":
+      "Posisi ini berada di luar peta, jadi catatan tidak dapat diletakkan di sini",
+    "memo.add_title": "Tambah catatan",
+    "memo.edit_title": "Ubah catatan",
+    "memo.label_title": "Judul",
+    "memo.label_body": "Teks",
+    "memo.position": "Posisi: lintang {{lat}}, bujur {{lng}}",
+    "memo.save_add": "Tambah catatan",
+    "memo.save_edit": "Simpan perubahan",
+    "memo.delete": "Hapus catatan",
+    "memo.delete_confirm":
+      "Catatan “{{name}}” akan dihapus. Tindakan ini tidak dapat dibatalkan.",
+    "memo.delete_yes": "Hapus",
+    "memo.added": "Catatan “{{name}}” ditambahkan",
+    "memo.updated": "Catatan “{{name}}” diubah",
+    "memo.deleted": "Catatan “{{name}}” dihapus",
+    "memo.cleared": "{{count}} catatan dihapus",
+    "memo.shown": "Catatan ditampilkan di peta",
+    "memo.hidden": "Catatan disembunyikan dari peta (tidak dihapus)",
+    "memo.exported": "{{count}} catatan diekspor",
+    "memo.imported": "{{count}} catatan diimpor",
+    "memo.imported_skipped":
+      "{{count}} catatan diimpor ({{skipped}} entri tidak valid dilewati)",
+    "memo.load_none": "Tidak ada catatan yang dapat diimpor",
+    "memo.show_place": "Lihat di peta",
+    "memo.show_place_named": "Lihat tempat catatan “{{name}}” di peta",
+    "memo.edit_named": "Ubah catatan “{{name}}”",
+    "memo.not_saved":
+      "Catatan “{{name}}” tidak dapat disimpan di perangkat ini. Catatan akan hilang saat halaman ini ditutup",
+    "memo.not_saved_many":
+      "Tidak dapat menyimpan di perangkat ini. Catatan akan hilang saat halaman ini ditutup",
+    "memo.err_empty": "Masukkan judul atau teks",
+    "memo.err_position": "Posisi tidak valid",
+    "memo.err_limit": "Catatan maksimal {{count}}",
+    "memo.err_not_found": "Catatan ini tidak ditemukan",
+    "memo.err_format":
+      "File ini bukan hasil ekspor catatan peta atau rusak. Tidak ada yang diimpor",
+    "memo.err_too_large": "File terlalu besar. Tidak ada yang diimpor",
+    "memo.err_unknown": "Tidak dapat menyimpan",
+    "memo.err_export": "Tidak dapat mengekspor",
     "control.search_markers": "Cari penanda",
     "search.placeholder_markers": "Cari penanda di peta ini",
     "search.submit": "Cari",
@@ -807,6 +1218,69 @@ const OVERRIDES: Record<string, Dict> = {
       "Tombol <img src='${border.png}'>: menampilkan garis batas peta.<br>Di PC, pilih peta dengan mengarahkan mouse lalu klik untuk mengganti peta; di ponsel, pilih peta dengan satu ketukan dan ganti peta dengan ketukan berikutnya."
   },
   ko: {
+    // 地図メモ
+    "memo.control": "지도 메모",
+    "memo.title": "지도 메모",
+    "memo.layer_name": "지도 메모",
+    "memo.untitled": "(제목 없음)",
+    "memo.show_on_map": "지도에 표시",
+    "memo.add_center": "지도 중심에 메모 추가",
+    "memo.empty":
+      "아직 메모가 없습니다. 지도를 길게 누르고(마우스는 오른쪽 클릭) “여기에 메모 추가”를 선택하거나, 위의 버튼으로 지도 중심에 추가하세요.",
+    "memo.more": "내보내기·가져오기·삭제",
+    "memo.save_file": "메모 내보내기(JSON)",
+    "memo.load_file": "메모 가져오기(JSON)",
+    "memo.clear": "메모 모두 삭제",
+    "memo.clear_confirm":
+      "메모 {{count}}개를 모두 삭제합니다. 되돌릴 수 없습니다.",
+    "memo.clear_yes": "모두 삭제",
+    "memo.cancel": "취소",
+    "memo.delete_cancel": "삭제하지 않음",
+    "memo.storage_note":
+      "메모는 이 기기의 이 브라우저 안에만 저장되며 외부로 전송되지 않습니다. 브라우저 데이터를 지우면 메모도 사라집니다.",
+    "memo.storage_unavailable":
+      "이 기기에서는 저장할 수 없습니다. 이 페이지를 닫으면 메모가 사라집니다(내보내기로 보관할 수 있습니다).",
+    "memo.add_here": "여기에 메모 추가",
+    "memo.menu_label": "메모",
+    "memo.out_of_range": "이 위치는 지도 범위 밖이어서 메모를 놓을 수 없습니다",
+    "memo.add_title": "메모 추가",
+    "memo.edit_title": "메모 편집",
+    "memo.label_title": "제목",
+    "memo.label_body": "본문",
+    "memo.position": "위치: 위도 {{lat}}, 경도 {{lng}}",
+    "memo.save_add": "메모 추가",
+    "memo.save_edit": "변경 사항 저장",
+    "memo.delete": "메모 삭제",
+    "memo.delete_confirm":
+      "메모 “{{name}}”을(를) 삭제합니다. 되돌릴 수 없습니다.",
+    "memo.delete_yes": "삭제",
+    "memo.added": "메모 “{{name}}”을(를) 추가했습니다",
+    "memo.updated": "메모 “{{name}}”을(를) 수정했습니다",
+    "memo.deleted": "메모 “{{name}}”을(를) 삭제했습니다",
+    "memo.cleared": "메모 {{count}}개를 삭제했습니다",
+    "memo.shown": "메모를 지도에 표시하고 있습니다",
+    "memo.hidden": "메모를 지도에서 숨겼습니다(삭제되지 않았습니다)",
+    "memo.exported": "메모 {{count}}개를 내보냈습니다",
+    "memo.imported": "메모 {{count}}개를 가져왔습니다",
+    "memo.imported_skipped":
+      "메모 {{count}}개를 가져왔습니다(형식이 잘못된 {{skipped}}개는 건너뛰었습니다)",
+    "memo.load_none": "가져올 메모가 없습니다",
+    "memo.show_place": "지도에서 보기",
+    "memo.show_place_named": "메모 “{{name}}”의 장소를 지도에서 보기",
+    "memo.edit_named": "메모 “{{name}}” 편집",
+    "memo.not_saved":
+      "메모 “{{name}}”을(를) 이 기기에 저장하지 못했습니다. 이 페이지를 닫으면 사라집니다",
+    "memo.not_saved_many":
+      "이 기기에 저장하지 못했습니다. 이 페이지를 닫으면 메모가 사라집니다",
+    "memo.err_empty": "제목이나 본문을 입력하세요",
+    "memo.err_position": "위치가 올바르지 않습니다",
+    "memo.err_limit": "메모는 {{count}}개까지입니다",
+    "memo.err_not_found": "이 메모를 찾을 수 없습니다",
+    "memo.err_format":
+      "이 파일은 지도 메모를 내보낸 파일이 아니거나 손상되었습니다. 아무것도 가져오지 않았습니다",
+    "memo.err_too_large": "파일이 너무 큽니다. 아무것도 가져오지 않았습니다",
+    "memo.err_unknown": "저장할 수 없습니다",
+    "memo.err_export": "내보낼 수 없습니다",
     "control.search_markers": "마커 검색",
     "search.placeholder_markers": "이 지도의 마커 검색",
     "search.submit": "검색",
@@ -904,6 +1378,68 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>버튼: 지도의 경계를 표시합니다.<br>PC에서는 마우스를 올려 지도를 선택하고 클릭하여 전환합니다. 스마트폰에서는 한 번 탭하여 지도를 선택하고, 다시 탭하여 전환합니다."
   },
   th: {
+    // 地図メモ
+    "memo.control": "บันทึกบนแผนที่",
+    "memo.title": "บันทึกบนแผนที่",
+    "memo.layer_name": "บันทึกบนแผนที่",
+    "memo.untitled": "(ไม่มีชื่อเรื่อง)",
+    "memo.show_on_map": "แสดงบนแผนที่",
+    "memo.add_center": "เพิ่มบันทึกที่กึ่งกลางแผนที่",
+    "memo.empty":
+      "ยังไม่มีบันทึก กดค้างที่แผนที่ (ใช้เมาส์คลิกขวา) แล้วเลือก “เพิ่มบันทึกที่นี่” หรือใช้ปุ่มด้านบนเพื่อเพิ่มบันทึกที่กึ่งกลางแผนที่",
+    "memo.more": "ส่งออก นำเข้า และลบ",
+    "memo.save_file": "ส่งออกบันทึก (JSON)",
+    "memo.load_file": "นำเข้าบันทึก (JSON)",
+    "memo.clear": "ลบบันทึกทั้งหมด",
+    "memo.clear_confirm":
+      "จะลบบันทึกทั้งหมด {{count}} รายการ ไม่สามารถยกเลิกได้",
+    "memo.clear_yes": "ลบทั้งหมด",
+    "memo.cancel": "ยกเลิก",
+    "memo.delete_cancel": "ไม่ลบ",
+    "memo.storage_note":
+      "บันทึกจะถูกเก็บไว้ในเบราว์เซอร์นี้บนอุปกรณ์นี้เท่านั้น และจะไม่ถูกส่งไปที่ใด หากล้างข้อมูลเบราว์เซอร์ บันทึกก็จะหายไปด้วย",
+    "memo.storage_unavailable":
+      "ไม่สามารถบันทึกบนอุปกรณ์นี้ได้ บันทึกจะหายไปเมื่อปิดหน้านี้ (ส่งออกเพื่อเก็บไว้ได้)",
+    "memo.add_here": "เพิ่มบันทึกที่นี่",
+    "memo.menu_label": "บันทึก",
+    "memo.out_of_range": "ตำแหน่งนี้อยู่นอกแผนที่ จึงวางบันทึกที่นี่ไม่ได้",
+    "memo.add_title": "เพิ่มบันทึก",
+    "memo.edit_title": "แก้ไขบันทึก",
+    "memo.label_title": "ชื่อเรื่อง",
+    "memo.label_body": "ข้อความ",
+    "memo.position": "ตำแหน่ง: ละติจูด {{lat}} ลองจิจูด {{lng}}",
+    "memo.save_add": "เพิ่มบันทึก",
+    "memo.save_edit": "บันทึกการเปลี่ยนแปลง",
+    "memo.delete": "ลบบันทึก",
+    "memo.delete_confirm": "จะลบบันทึก “{{name}}” ไม่สามารถยกเลิกได้",
+    "memo.delete_yes": "ลบ",
+    "memo.added": "เพิ่มบันทึก “{{name}}” แล้ว",
+    "memo.updated": "แก้ไขบันทึก “{{name}}” แล้ว",
+    "memo.deleted": "ลบบันทึก “{{name}}” แล้ว",
+    "memo.cleared": "ลบบันทึก {{count}} รายการแล้ว",
+    "memo.shown": "กำลังแสดงบันทึกบนแผนที่",
+    "memo.hidden": "ซ่อนบันทึกจากแผนที่แล้ว (ยังไม่ถูกลบ)",
+    "memo.exported": "ส่งออกบันทึก {{count}} รายการแล้ว",
+    "memo.imported": "นำเข้าบันทึก {{count}} รายการแล้ว",
+    "memo.imported_skipped":
+      "นำเข้าบันทึก {{count}} รายการแล้ว (ข้าม {{skipped}} รายการที่รูปแบบไม่ถูกต้อง)",
+    "memo.load_none": "ไม่มีบันทึกที่นำเข้าได้",
+    "memo.show_place": "ดูบนแผนที่",
+    "memo.show_place_named": "ดูสถานที่ของบันทึก “{{name}}” บนแผนที่",
+    "memo.edit_named": "แก้ไขบันทึก “{{name}}”",
+    "memo.not_saved":
+      "ไม่สามารถบันทึก “{{name}}” บนอุปกรณ์นี้ได้ บันทึกจะหายไปเมื่อปิดหน้านี้",
+    "memo.not_saved_many":
+      "ไม่สามารถบันทึกบนอุปกรณ์นี้ได้ บันทึกจะหายไปเมื่อปิดหน้านี้",
+    "memo.err_empty": "กรอกชื่อเรื่องหรือข้อความ",
+    "memo.err_position": "ตำแหน่งไม่ถูกต้อง",
+    "memo.err_limit": "เก็บบันทึกได้สูงสุด {{count}} รายการ",
+    "memo.err_not_found": "ไม่พบบันทึกนี้",
+    "memo.err_format":
+      "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกบันทึกบนแผนที่หรือเสียหาย ไม่ได้นำเข้าอะไรเลย",
+    "memo.err_too_large": "ไฟล์ใหญ่เกินไป ไม่ได้นำเข้าอะไรเลย",
+    "memo.err_unknown": "ไม่สามารถบันทึกได้",
+    "memo.err_export": "ไม่สามารถส่งออกได้",
     "control.search_markers": "ค้นหาหมุด",
     "search.placeholder_markers": "ค้นหาหมุดบนแผนที่นี้",
     "search.submit": "ค้นหา",
@@ -1000,6 +1536,69 @@ const OVERRIDES: Record<string, Dict> = {
       "ปุ่ม <img src='${border.png}'>: แสดงเส้นขอบเขตของแผนที่<br>บนคอมพิวเตอร์ ให้เลื่อนเมาส์ไปเลือกแผนที่แล้วคลิกเพื่อสลับ ส่วนบนสมาร์ตโฟน ให้แตะหนึ่งครั้งเพื่อเลือกแผนที่ แล้วแตะอีกครั้งเพื่อสลับ"
   },
   vi: {
+    // 地図メモ
+    "memo.control": "Ghi chú bản đồ",
+    "memo.title": "Ghi chú bản đồ",
+    "memo.layer_name": "Ghi chú bản đồ",
+    "memo.untitled": "(Không có tiêu đề)",
+    "memo.show_on_map": "Hiển thị trên bản đồ",
+    "memo.add_center": "Thêm ghi chú ở giữa bản đồ",
+    "memo.empty":
+      "Chưa có ghi chú nào. Nhấn giữ trên bản đồ (dùng chuột thì nhấp chuột phải) rồi chọn “Thêm ghi chú tại đây”, hoặc dùng nút phía trên để thêm ghi chú ở giữa bản đồ.",
+    "memo.more": "Xuất, nhập và xóa",
+    "memo.save_file": "Xuất ghi chú (JSON)",
+    "memo.load_file": "Nhập ghi chú (JSON)",
+    "memo.clear": "Xóa tất cả ghi chú",
+    "memo.clear_confirm":
+      "Sẽ xóa tất cả {{count}} ghi chú. Không thể hoàn tác.",
+    "memo.clear_yes": "Xóa tất cả",
+    "memo.cancel": "Hủy",
+    "memo.delete_cancel": "Không xóa",
+    "memo.storage_note":
+      "Ghi chú chỉ được lưu trong trình duyệt này trên thiết bị này và không được gửi đi đâu. Xóa dữ liệu trình duyệt cũng sẽ xóa ghi chú.",
+    "memo.storage_unavailable":
+      "Không thể lưu trên thiết bị này. Ghi chú sẽ mất khi đóng trang này (hãy xuất để giữ lại).",
+    "memo.add_here": "Thêm ghi chú tại đây",
+    "memo.menu_label": "Ghi chú",
+    "memo.out_of_range":
+      "Vị trí này nằm ngoài bản đồ nên không thể đặt ghi chú",
+    "memo.add_title": "Thêm ghi chú",
+    "memo.edit_title": "Sửa ghi chú",
+    "memo.label_title": "Tiêu đề",
+    "memo.label_body": "Nội dung",
+    "memo.position": "Vị trí: vĩ độ {{lat}}, kinh độ {{lng}}",
+    "memo.save_add": "Thêm ghi chú",
+    "memo.save_edit": "Lưu thay đổi",
+    "memo.delete": "Xóa ghi chú",
+    "memo.delete_confirm": "Sẽ xóa ghi chú “{{name}}”. Không thể hoàn tác.",
+    "memo.delete_yes": "Xóa",
+    "memo.added": "Đã thêm ghi chú “{{name}}”",
+    "memo.updated": "Đã sửa ghi chú “{{name}}”",
+    "memo.deleted": "Đã xóa ghi chú “{{name}}”",
+    "memo.cleared": "Đã xóa {{count}} ghi chú",
+    "memo.shown": "Đang hiển thị ghi chú trên bản đồ",
+    "memo.hidden": "Đã ẩn ghi chú khỏi bản đồ (chưa xóa)",
+    "memo.exported": "Đã xuất {{count}} ghi chú",
+    "memo.imported": "Đã nhập {{count}} ghi chú",
+    "memo.imported_skipped":
+      "Đã nhập {{count}} ghi chú (bỏ qua {{skipped}} mục không hợp lệ)",
+    "memo.load_none": "Không có ghi chú nào để nhập",
+    "memo.show_place": "Xem trên bản đồ",
+    "memo.show_place_named": "Xem trên bản đồ vị trí của ghi chú “{{name}}”",
+    "memo.edit_named": "Sửa ghi chú “{{name}}”",
+    "memo.not_saved":
+      "Không thể lưu ghi chú “{{name}}” trên thiết bị này. Ghi chú sẽ mất khi đóng trang này",
+    "memo.not_saved_many":
+      "Không thể lưu trên thiết bị này. Ghi chú sẽ mất khi đóng trang này",
+    "memo.err_empty": "Hãy nhập tiêu đề hoặc nội dung",
+    "memo.err_position": "Vị trí không hợp lệ",
+    "memo.err_limit": "Tối đa {{count}} ghi chú",
+    "memo.err_not_found": "Không tìm thấy ghi chú này",
+    "memo.err_format":
+      "Tệp này không phải tệp xuất ghi chú bản đồ hoặc đã bị hỏng. Chưa nhập gì cả",
+    "memo.err_too_large": "Tệp quá lớn. Chưa nhập gì cả",
+    "memo.err_unknown": "Không thể lưu",
+    "memo.err_export": "Không thể xuất",
     "control.search_markers": "Tìm điểm đánh dấu",
     "search.placeholder_markers": "Tìm điểm đánh dấu trên bản đồ này",
     "search.submit": "Tìm kiếm",
@@ -1099,6 +1698,64 @@ const OVERRIDES: Record<string, Dict> = {
       "Nút <img src='${border.png}'>: Hiển thị đường viền bản đồ.<br>Trên máy tính, chọn bản đồ bằng cách di chuột và nhấp để chuyển bản đồ, trên điện thoại, nhấp một lần để chọn và nhấp lần nữa để chuyển."
   },
   zh: {
+    // 地図メモ
+    "memo.control": "地图备忘",
+    "memo.title": "地图备忘",
+    "memo.layer_name": "地图备忘",
+    "memo.untitled": "（无标题）",
+    "memo.show_on_map": "在地图上显示",
+    "memo.add_center": "在地图中心添加备忘",
+    "memo.empty":
+      "还没有备忘。长按地图（鼠标请右键单击），选择“在此添加备忘”，或使用上方按钮在地图中心添加。",
+    "memo.more": "导出、导入和删除",
+    "memo.save_file": "导出备忘（JSON）",
+    "memo.load_file": "导入备忘（JSON）",
+    "memo.clear": "删除所有备忘",
+    "memo.clear_confirm": "将删除全部 {{count}} 条备忘，无法恢复。",
+    "memo.clear_yes": "全部删除",
+    "memo.cancel": "取消",
+    "memo.delete_cancel": "不删除",
+    "memo.storage_note":
+      "备忘仅保存在此设备的此浏览器中，不会发送到任何地方。清除浏览器数据时备忘也会被清除。",
+    "memo.storage_unavailable":
+      "此设备无法保存。关闭此页面后备忘将丢失（可通过导出保留）。",
+    "memo.add_here": "在此添加备忘",
+    "memo.menu_label": "备忘",
+    "memo.out_of_range": "此位置在地图范围之外，无法放置备忘",
+    "memo.add_title": "添加备忘",
+    "memo.edit_title": "编辑备忘",
+    "memo.label_title": "标题",
+    "memo.label_body": "正文",
+    "memo.position": "位置：纬度 {{lat}}，经度 {{lng}}",
+    "memo.save_add": "添加备忘",
+    "memo.save_edit": "保存修改",
+    "memo.delete": "删除备忘",
+    "memo.delete_confirm": "将删除备忘“{{name}}”，无法恢复。",
+    "memo.delete_yes": "删除",
+    "memo.added": "已添加备忘“{{name}}”",
+    "memo.updated": "已修改备忘“{{name}}”",
+    "memo.deleted": "已删除备忘“{{name}}”",
+    "memo.cleared": "已删除 {{count}} 条备忘",
+    "memo.shown": "备忘已显示在地图上",
+    "memo.hidden": "备忘已从地图隐藏（并未删除）",
+    "memo.exported": "已导出 {{count}} 条备忘",
+    "memo.imported": "已导入 {{count}} 条备忘",
+    "memo.imported_skipped":
+      "已导入 {{count}} 条备忘（跳过了 {{skipped}} 条格式不正确的内容）",
+    "memo.load_none": "没有可导入的备忘",
+    "memo.show_place": "在地图上查看",
+    "memo.show_place_named": "在地图上查看备忘“{{name}}”的位置",
+    "memo.edit_named": "编辑备忘“{{name}}”",
+    "memo.not_saved": "备忘“{{name}}”无法保存到此设备。关闭此页面后将丢失",
+    "memo.not_saved_many": "无法保存到此设备。关闭此页面后备忘将丢失",
+    "memo.err_empty": "请输入标题或正文",
+    "memo.err_position": "位置无效",
+    "memo.err_limit": "备忘最多 {{count}} 条",
+    "memo.err_not_found": "找不到此备忘",
+    "memo.err_format": "此文件不是地图备忘的导出文件，或已损坏。未导入任何内容",
+    "memo.err_too_large": "文件过大。未导入任何内容",
+    "memo.err_unknown": "无法保存",
+    "memo.err_export": "无法导出",
     "control.search_markers": "搜索标记",
     "search.placeholder_markers": "搜索此地图上的标记",
     "search.submit": "搜索",
@@ -1189,6 +1846,64 @@ const OVERRIDES: Record<string, Dict> = {
       "<img src='${border.png}'>按钮：显示地图边界。<br>在电脑上用鼠标移到想看的地图上并点击切换；在手机上先点击选择地图，再次点击即可切换。"
   },
   "zh-TW": {
+    // 地図メモ
+    "memo.control": "地圖備忘",
+    "memo.title": "地圖備忘",
+    "memo.layer_name": "地圖備忘",
+    "memo.untitled": "（無標題）",
+    "memo.show_on_map": "在地圖上顯示",
+    "memo.add_center": "在地圖中心新增備忘",
+    "memo.empty":
+      "還沒有備忘。長按地圖（滑鼠請按右鍵），選擇「在此新增備忘」，或使用上方按鈕在地圖中心新增。",
+    "memo.more": "匯出、匯入與刪除",
+    "memo.save_file": "匯出備忘（JSON）",
+    "memo.load_file": "匯入備忘（JSON）",
+    "memo.clear": "刪除所有備忘",
+    "memo.clear_confirm": "將刪除全部 {{count}} 則備忘，無法復原。",
+    "memo.clear_yes": "全部刪除",
+    "memo.cancel": "取消",
+    "memo.delete_cancel": "不刪除",
+    "memo.storage_note":
+      "備忘僅儲存在此裝置的此瀏覽器中，不會傳送到任何地方。清除瀏覽器資料時備忘也會被清除。",
+    "memo.storage_unavailable":
+      "此裝置無法儲存。關閉此頁面後備忘將消失（可透過匯出保留）。",
+    "memo.add_here": "在此新增備忘",
+    "memo.menu_label": "備忘",
+    "memo.out_of_range": "此位置在地圖範圍之外，無法放置備忘",
+    "memo.add_title": "新增備忘",
+    "memo.edit_title": "編輯備忘",
+    "memo.label_title": "標題",
+    "memo.label_body": "內文",
+    "memo.position": "位置：緯度 {{lat}}，經度 {{lng}}",
+    "memo.save_add": "新增備忘",
+    "memo.save_edit": "儲存變更",
+    "memo.delete": "刪除備忘",
+    "memo.delete_confirm": "將刪除備忘「{{name}}」，無法復原。",
+    "memo.delete_yes": "刪除",
+    "memo.added": "已新增備忘「{{name}}」",
+    "memo.updated": "已修改備忘「{{name}}」",
+    "memo.deleted": "已刪除備忘「{{name}}」",
+    "memo.cleared": "已刪除 {{count}} 則備忘",
+    "memo.shown": "備忘已顯示在地圖上",
+    "memo.hidden": "備忘已從地圖隱藏（並未刪除）",
+    "memo.exported": "已匯出 {{count}} 則備忘",
+    "memo.imported": "已匯入 {{count}} 則備忘",
+    "memo.imported_skipped":
+      "已匯入 {{count}} 則備忘（略過了 {{skipped}} 筆格式不正確的內容）",
+    "memo.load_none": "沒有可匯入的備忘",
+    "memo.show_place": "在地圖上查看",
+    "memo.show_place_named": "在地圖上查看備忘「{{name}}」的位置",
+    "memo.edit_named": "編輯備忘「{{name}}」",
+    "memo.not_saved": "備忘「{{name}}」無法儲存到此裝置。關閉此頁面後將消失",
+    "memo.not_saved_many": "無法儲存到此裝置。關閉此頁面後備忘將消失",
+    "memo.err_empty": "請輸入標題或內文",
+    "memo.err_position": "位置無效",
+    "memo.err_limit": "備忘最多 {{count}} 則",
+    "memo.err_not_found": "找不到此備忘",
+    "memo.err_format": "此檔案不是地圖備忘的匯出檔，或已損毀。未匯入任何內容",
+    "memo.err_too_large": "檔案過大。未匯入任何內容",
+    "memo.err_unknown": "無法儲存",
+    "memo.err_export": "無法匯出",
     "control.search_markers": "搜尋標記",
     "search.placeholder_markers": "搜尋此地圖上的標記",
     "search.submit": "搜尋",
@@ -1422,6 +2137,9 @@ function interpolate(text: string, option: Record<string, unknown>): string {
   });
 }
 
+/** 件数が 1 のときの単数形（`<key>_one`）を持つ言語。 */
+const SINGULAR_LANGS = new Set(["en", "de", "es", "fr"]);
+
 /**
  * 文言のキー → 文字列。strings（loadLanguage の戻り値）があればそれを、無ければ内蔵の辞書（層 B の上書きを
  * 重ねたもの）を使う。キーが無ければ en → キー。旧の辞書の入れ子（$t）と差し込み（{{name}}）を解く。
@@ -1433,7 +2151,13 @@ export function translateKey(
   strings?: Dict
 ): string {
   const dict = strings ?? { ...builtinStrings(lang), ...overrides(lang) };
-  const raw = dict[key] ?? STRINGS.en[key] ?? key;
+  // 件数が 1 のときだけ、単数形（`<key>_one`）があればそれを使う。単数形を持つ言語（SINGULAR_LANGS）だけ。
+  // ほかの言語は、辞書が en と重ねてあるので en の単数形が混ざらないよう、見に行かない
+  const one =
+    option && option.count === 1 && SINGULAR_LANGS.has(lang.split("-")[0])
+      ? dict[`${key}_one`]
+      : undefined;
+  const raw = one ?? dict[key] ?? STRINGS.en[key] ?? key;
   const nested = expandNesting(raw, dict);
   return option ? interpolate(nested, option) : nested;
 }
