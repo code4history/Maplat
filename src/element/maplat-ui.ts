@@ -1082,7 +1082,8 @@ export class MaplatUiElement extends BaseElement {
         showAttributions: list => this.#setLocationAttributions(list),
         keepsPlacesWhenClosed: () => this.#supports("attribution-extras"),
         memoEnabled: () => this.#memo.enabled,
-        addMemo: seed => this.#memo.addFromPlace(seed)
+        addMemo: seed => this.#memo.addFromPlace(seed),
+        hasMemo: seed => this.#memo.hasFromPlace(seed)
       }
     );
     this.#memo = new MemoController(this.#root, {

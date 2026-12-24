@@ -133,13 +133,17 @@ for (const [label, viewport] of [
       await shot(page, `search-memo-${label}-2-added`);
       // 押した場所のそばで「追加済み」になり、押せない
       await expect(add).toHaveText("メモに追加済み");
-      await expect(add).toBeDisabled();
-      // 行を閉じて開き直し、同じ結果をもう一度: 足さずに知らせる
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      // 押した後もフォーカスは外れない
+      await expect(add).toBeFocused();
+      // 押し直しても足さない
+      await add.click({ force: true });
+      expect(await storedMemos(page)).toHaveLength(1);
+      // 行を閉じて開き直すと、最初から「追加済み」（足さない）
       await rowOf(page, "見本城跡").click();
       await rowOf(page, "見本城跡").click();
-      await expect(add).toHaveText("メモに追加");
-      await add.click();
-      await expect(toast(page)).toContainText("もうあります");
+      await expect(add).toHaveText("メモに追加済み");
+      await add.click({ force: true });
       expect(await storedMemos(page)).toHaveLength(1);
       expect(await memoCount(page)).toBe(1);
       await shot(page, `search-memo-${label}-3-duplicate`);

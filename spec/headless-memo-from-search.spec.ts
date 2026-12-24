@@ -7,6 +7,7 @@ import {
   MEMO_BODY_MAX,
   MEMO_MAX_COUNT,
   addPlaceToMemo,
+  attributionText,
   createMemoStore,
   isMemoError,
   memoInputFromPlace,
@@ -37,7 +38,7 @@ describe("memoInputFromPlace", () => {
   it("題は名前・本文は補足と種類と出典・位置は経緯度", () => {
     expect(memoInputFromPlace(seed(), { sourceLabel: "出典:" })).toEqual({
       title: "見本ベーカリー",
-      body: "見本市城町 1-2\n店舗\n\n出典: © 見本の地図データ",
+      body: "見本市城町 1-2\n店舗\n\n出典: © 見本の地図データ (https://example.test/)",
       lnglat: [139.5352, 36.2462]
     });
   });
@@ -121,5 +122,112 @@ describe("addPlaceToMemo", () => {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
     expect(src).not.toMatch(/\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon/);
+  });
+});
+
+describe("帰属表記の文字（実体参照・ロゴだけのリンク・URL）", () => {
+  const body = (attribution: string) =>
+    memoInputFromPlace(seed({ attributions: [attribution] }), {
+      sourceLabel: "S:"
+    }).body;
+
+  it("名前つき・10 進・16 進の実体参照を文字に戻す", () => {
+    expect(body("&copy; A &#169; B &#xa9; C &reg; D &amp; E &mdash; F")).toBe(
+      "見本市城町 1-2\n店舗\n\nS: © A © B © C ® D & E — F"
+    );
+    expect(attributionText("a&nbsp;b&amp;lt;")).toBe("a b&lt;");
+  });
+
+  it("ロゴだけのリンクは alt → title → href の順で文字に代え、URL を残す", () => {
+    expect(
+      attributionText(
+        '<a href="https://x.test/a"><img src="l.png" alt="Logo X"></a>'
+      )
+    ).toBe("Logo X (https://x.test/a)");
+    expect(
+      attributionText(
+        '<a href="https://x.test/a" title="T"><img src="l.png"></a>'
+      )
+    ).toBe("T (https://x.test/a)");
+    expect(
+      attributionText('<a href="https://x.test/a"><img src="l.png"></a>')
+    ).toBe("https://x.test/a");
+  });
+
+  it("文字のあるリンクは「文字 (URL)」にし、同じ URL が文字にあれば重ねない", () => {
+    expect(attributionText('© <a href="https://x.test/">X</a>')).toBe(
+      "© X (https://x.test/)"
+    );
+    expect(
+      attributionText('<a href="https://x.test/">https://x.test/</a>')
+    ).toBe("https://x.test/");
+  });
+
+  it("http(s) 以外の href は残さない", () => {
+    expect(attributionText('<a href="javascript:alert(1)">X</a>')).toBe("X");
+    expect(
+      attributionText('<a href="javascript:alert(1)"><img alt=""></a>')
+    ).toBe("");
+  });
+
+  it("閉じていないタグ・script・style は落とす", () => {
+    expect(attributionText("© X <b")).toBe("© X");
+    expect(attributionText("© X <script>alert(1)")).toBe("© X");
+    expect(
+      attributionText('© <style>a{}</style>X <a href="https://x.test/">Y')
+    ).toBe("© X Y (https://x.test/)");
+  });
+});
+
+describe("出典が多いとき・提供元の名前のタグ・重複の境目", () => {
+  it("出典だけで上限を超えるときは、出典を切らずに「ほか N 件」に畳む", () => {
+    const sources = Array.from(
+      { length: 40 },
+      (_, i) => `© ${i} ${"あ".repeat(100)}`
+    );
+    const input = memoInputFromPlace(seed({ attributions: sources }), {
+      sourceLabel: "S:",
+      moreLabel: n => `ほか ${n} 件`
+    });
+    expect(Array.from(input.body).length).toBeLessThanOrEqual(MEMO_BODY_MAX);
+    const lines = input.body.split("\n").filter(l => l.startsWith("S:"));
+    expect(lines.at(-1)).toMatch(/^S: ほか \d+ 件$/);
+    for (const line of lines.slice(0, -1)) expect(line).toMatch(/あ{100}$/);
+    const kept = lines.length - 1;
+    expect(lines.at(-1)).toBe(`S: ほか ${40 - kept} 件`);
+    expect(kept).toBeGreaterThan(0);
+  });
+
+  it("名前・補足のタグも落として題・本文に入れる", () => {
+    const input = memoInputFromPlace(
+      seed({
+        name: "<b>見本</b> &amp; 店",
+        detail: "<i>城町</i>",
+        attributions: []
+      })
+    );
+    expect(input.title).toBe("見本 & 店");
+    expect(input.body).toBe("城町\n店舗");
+  });
+
+  it("小数 7 桁の境目: 8 桁目だけ違えば重複、7 桁目が違えば別", () => {
+    const s = store();
+    addPlaceToMemo(s, seed({ lnglat: [139.5352, 36.2462] }));
+    expect(
+      addPlaceToMemo(s, seed({ lnglat: [139.535200004, 36.2462] })).status
+    ).toBe("duplicate");
+    expect(
+      addPlaceToMemo(s, seed({ lnglat: [139.5352001, 36.2462] })).status
+    ).toBe("added");
+  });
+
+  it("題が空でも、位置と本文が同じなら重複", () => {
+    const s = store();
+    const empty = seed({ name: "", detail: "", groupLabel: "店舗" });
+    expect(addPlaceToMemo(s, empty).status).toBe("added");
+    expect(addPlaceToMemo(s, empty).status).toBe("duplicate");
+    expect(addPlaceToMemo(s, { ...empty, groupLabel: "駅" }).status).toBe(
+      "added"
+    );
   });
 });

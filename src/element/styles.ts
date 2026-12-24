@@ -740,12 +740,18 @@ export const MAPLAT_UI_CSS = `
 }
 .search-route-open,
 .search-add-memo { min-height: 36px; padding: 6px 10px; }
+/* 指で押す端末では、押す大きさを 44px にそろえる */
+@media (pointer: coarse) {
+  .search-route-open,
+  .search-add-memo { min-height: 44px; }
+}
 .search-route-open:disabled,
 .search-add-memo:disabled,
+.search-add-memo[aria-disabled="true"],
 .route-radio:disabled { color: #767676; background-color: #eee; cursor: default; }
 @media (hover: hover) {
   .search-route-open:not(:disabled):hover,
-  .search-add-memo:not(:disabled):hover,
+  .search-add-memo:not(:disabled):not([aria-disabled="true"]):hover,
   .search-route-show:hover,
   .route-back:hover,
   .route-recenter:hover,

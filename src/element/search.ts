@@ -70,6 +70,8 @@ export interface SearchPanelHost extends PlaceSearchHost, RouteHost {
   memoEnabled(): boolean;
   /** 結果を地図メモに足す（足した・同じものがある・上限などの知らせは、呼ばれた側が出す）。 */
   addMemo(seed: PlaceMemoSeed): "added" | "exists" | "failed";
+  /** 同じ結果（位置・題が同じ）が、もう地図メモにあるか。 */
+  hasMemo(seed: PlaceMemoSeed): boolean;
 }
 
 /** 1 つの種類で最初に出す件数（超えた分は「さらに表示」で出す）。 */
@@ -926,18 +928,31 @@ export class SearchPanel {
       add.type = "button";
       add.className = "search-add-memo";
       add.setAttribute("part", "search-add-memo");
+      const label = memo.name || memo.detail || "";
       add.textContent = this.#host.t("memo.add_from_search");
-      add.setAttribute(
-        "aria-label",
-        this.#host.t("memo.add_from_search_named", {
-          name: memo.name || memo.detail || ""
-        })
-      );
-      add.addEventListener("click", () => {
-        // 足した・同じものがある: 押した場所のそばでも分かるよう、押せない「追加済み」にする（失敗は押し直せる）
-        if (this.#host.addMemo(memo) === "failed") return;
+      // 題にできる文字が無いときは、「「」をメモに追加」にならないよう、見える文字のままにする
+      if (label)
+        add.setAttribute(
+          "aria-label",
+          this.#host.t("memo.add_from_search_named", { name: label })
+        );
+      // 押しても何もしない「追加済み」（disabled にしない: 押した後にフォーカスが外れないように）
+      const markAdded = () => {
         add.textContent = this.#host.t("memo.added_to_notes");
-        add.disabled = true;
+        add.removeAttribute("aria-label");
+        add.setAttribute("aria-disabled", "true");
+      };
+      if (this.#host.hasMemo(memo)) markAdded();
+      add.addEventListener("click", () => {
+        if (add.getAttribute("aria-disabled") === "true") return;
+        // 行を開いたまま enable-memo を外された: 足さずにボタンを消す
+        if (!this.#host.memoEnabled()) {
+          add.remove();
+          return;
+        }
+        // 足した・同じものがある: 押した場所のそばでも分かるよう「追加済み」にする（失敗は押し直せる）
+        if (this.#host.addMemo(memo) === "failed") return;
+        markAdded();
       });
       detail.prepend(add);
     }

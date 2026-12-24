@@ -73,6 +73,9 @@ const STRINGS: Record<string, Dict> = {
     "memo.add_from_search": "メモに追加",
     "memo.added_to_notes": "メモに追加済み",
     "memo.add_from_search_named": "「{{name}}」をメモに追加",
+    "memo.err_limit_from_search":
+      "メモは {{count}} 件までです。不要なメモを消すと足せます",
+    "memo.sources_more": "ほか {{count}} 件",
     "memo.from_search_exists":
       "メモ「{{name}}」は、同じ場所にもうあります（追加しませんでした）",
     "memo.source": "出典:",
@@ -330,6 +333,9 @@ const STRINGS: Record<string, Dict> = {
     "memo.add_from_search": "Add to notes",
     "memo.added_to_notes": "Added to notes",
     "memo.add_from_search_named": "Add “{{name}}” to notes",
+    "memo.err_limit_from_search":
+      "You can keep up to {{count}} notes. Delete a note you no longer need to add more",
+    "memo.sources_more": "+{{count}} more",
     "memo.from_search_exists":
       "The note “{{name}}” already exists at this place (not added again)",
     "memo.source": "Source:",
@@ -611,6 +617,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "Zu Notizen hinzufügen",
     "memo.added_to_notes": "Zu Notizen hinzugefügt",
     "memo.add_from_search_named": "„{{name}}“ zu den Notizen hinzufügen",
+    "memo.err_limit_from_search":
+      "Es sind höchstens {{count}} Notizen möglich. Löschen Sie nicht mehr benötigte Notizen, um weitere hinzuzufügen",
+    "memo.sources_more": "+{{count}} weitere",
     "memo.from_search_exists":
       "Die Notiz „{{name}}“ gibt es an diesem Ort schon (nicht erneut hinzugefügt)",
     "memo.source": "Quelle:",
@@ -787,6 +796,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "Añadir a las notas",
     "memo.added_to_notes": "Añadida a las notas",
     "memo.add_from_search_named": "Añadir «{{name}}» a las notas",
+    "memo.err_limit_from_search":
+      "Se admiten hasta {{count}} notas. Elimina las que ya no necesites para añadir más",
+    "memo.sources_more": "y {{count}} más",
     "memo.from_search_exists":
       "La nota «{{name}}» ya existe en este lugar (no se añadió de nuevo)",
     "memo.source": "Fuente:",
@@ -964,6 +976,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "Ajouter aux notes",
     "memo.added_to_notes": "Ajouté aux notes",
     "memo.add_from_search_named": "Ajouter « {{name}} » aux notes",
+    "memo.err_limit_from_search":
+      "Vous pouvez garder jusqu’à {{count}} notes. Supprimez une note inutile pour en ajouter",
+    "memo.sources_more": "+{{count}} autres",
     "memo.from_search_exists":
       "La note « {{name}} » existe déjà à cet endroit (non ajoutée de nouveau)",
     "memo.source": "Source :",
@@ -1137,6 +1152,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "Tambahkan ke catatan",
     "memo.added_to_notes": "Sudah ditambahkan ke catatan",
     "memo.add_from_search_named": "Tambahkan “{{name}}” ke catatan",
+    "memo.err_limit_from_search":
+      "Catatan maksimal {{count}}. Hapus catatan yang tidak diperlukan untuk menambah lagi",
+    "memo.sources_more": "+{{count}} lainnya",
     "memo.from_search_exists":
       "Catatan “{{name}}” sudah ada di tempat ini (tidak ditambahkan lagi)",
     "memo.source": "Sumber:",
@@ -1305,6 +1323,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "메모에 추가",
     "memo.added_to_notes": "메모에 추가됨",
     "memo.add_from_search_named": "“{{name}}”을(를) 메모에 추가",
+    "memo.err_limit_from_search":
+      "메모는 최대 {{count}}개까지 둘 수 있습니다. 필요 없는 메모를 지우면 추가할 수 있습니다",
+    "memo.sources_more": "외 {{count}}건",
     "memo.from_search_exists":
       "메모 “{{name}}”은(는) 이 장소에 이미 있습니다(다시 추가하지 않았습니다)",
     "memo.source": "출처:",
@@ -1470,6 +1491,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "เพิ่มในบันทึก",
     "memo.added_to_notes": "เพิ่มในบันทึกแล้ว",
     "memo.add_from_search_named": "เพิ่ม “{{name}}” ในบันทึก",
+    "memo.err_limit_from_search":
+      "เก็บบันทึกได้สูงสุด {{count}} รายการ ลบบันทึกที่ไม่ใช้แล้วจึงจะเพิ่มได้",
+    "memo.sources_more": "และอีก {{count}} รายการ",
     "memo.from_search_exists":
       "มีบันทึก “{{name}}” ที่สถานที่นี้อยู่แล้ว (ไม่ได้เพิ่มซ้ำ)",
     "memo.source": "แหล่งที่มา:",
@@ -1635,6 +1659,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "Thêm vào ghi chú",
     "memo.added_to_notes": "Đã thêm vào ghi chú",
     "memo.add_from_search_named": "Thêm “{{name}}” vào ghi chú",
+    "memo.err_limit_from_search":
+      "Chỉ giữ được tối đa {{count}} ghi chú. Xóa ghi chú không cần để thêm tiếp",
+    "memo.sources_more": "và {{count}} mục khác",
     "memo.from_search_exists":
       "Ghi chú “{{name}}” đã có ở nơi này (không thêm lại)",
     "memo.source": "Nguồn:",
@@ -1801,6 +1828,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "添加到备忘",
     "memo.added_to_notes": "已添加到备忘",
     "memo.add_from_search_named": "将“{{name}}”添加到备忘",
+    "memo.err_limit_from_search":
+      "备忘最多 {{count}} 条。删除不需要的备忘后即可继续添加",
+    "memo.sources_more": "另有 {{count}} 条",
     "memo.from_search_exists": "备忘“{{name}}”在此处已存在（未重复添加）",
     "memo.source": "出处：",
     "memo.show_place_named": "在地图上查看备忘“{{name}}”的位置",
@@ -1954,6 +1984,9 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.add_from_search": "加入備忘",
     "memo.added_to_notes": "已加入備忘",
     "memo.add_from_search_named": "將「{{name}}」加入備忘",
+    "memo.err_limit_from_search":
+      "備忘最多 {{count}} 則。刪除不需要的備忘後即可繼續加入",
+    "memo.sources_more": "另有 {{count}} 則",
     "memo.from_search_exists": "備忘「{{name}}」在此處已存在（未重複加入）",
     "memo.source": "出處：",
     "memo.show_place_named": "在地圖上查看備忘「{{name}}」的位置",

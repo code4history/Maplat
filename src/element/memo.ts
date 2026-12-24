@@ -28,6 +28,7 @@ import {
 } from "../headless/memo";
 import {
   addPlaceToMemo,
+  findPlaceMemo,
   type PlaceMemoSeed
 } from "../headless/memo-from-search";
 
@@ -681,9 +682,11 @@ export class MemoController {
     if (!store) return "failed";
     const t = (key: string, option?: object) => this.#host.t(key, option);
     try {
-      const { status, memo } = addPlaceToMemo(store, seed, {
-        sourceLabel: t("memo.source")
-      });
+      const { status, memo } = addPlaceToMemo(
+        store,
+        seed,
+        this.#placeOptions()
+      );
       const name = this.#displayName(memo);
       if (status === "duplicate") {
         this.#host.toast(t("memo.from_search_exists", { name }));
@@ -699,8 +702,31 @@ export class MemoController {
       );
       return "added";
     } catch (error) {
-      this.#host.toast(this.#errorText(error));
+      // 上限のときは、次の手（不要なメモを消す）も添える
+      this.#host.toast(
+        isMemoError(error) && error.code === "limit"
+          ? t("memo.err_limit_from_search", { count: MEMO_MAX_COUNT })
+          : this.#errorText(error)
+      );
       return "failed";
+    }
+  }
+
+  #placeOptions() {
+    return {
+      sourceLabel: this.#host.t("memo.source"),
+      moreLabel: (count: number) => this.#host.t("memo.sources_more", { count })
+    };
+  }
+
+  /** 検索の結果と同じ（位置・題が同じ）メモが、もう地図メモにあるか。 */
+  hasFromPlace(seed: PlaceMemoSeed): boolean {
+    const store = this.#ensureStore();
+    if (!store) return false;
+    try {
+      return findPlaceMemo(store, seed, this.#placeOptions()) !== undefined;
+    } catch {
+      return false;
     }
   }
 

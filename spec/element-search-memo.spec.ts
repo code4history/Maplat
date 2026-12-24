@@ -159,10 +159,17 @@ describe("検索結果 → 地図メモ", () => {
     addButtons(ui)[0].click();
     // 押した場所のそばで「追加済み」になり、押せない
     expect(addButtons(ui)[0].textContent).toBe("Added to notes");
-    expect((addButtons(ui)[0] as HTMLButtonElement).disabled).toBe(true);
-    // 行を閉じて開き直して、もう一度押す
+    expect(addButtons(ui)[0].getAttribute("aria-disabled")).toBe("true");
+    expect((addButtons(ui)[0] as HTMLButtonElement).disabled).toBe(false);
+    // 押し直しても何もしない
+    addButtons(ui)[0].click();
+    expect(stored().memos).toHaveLength(1);
+    // 行を開き直すと、最初から「追加済み」（足されていない）
     await openRow(ui, "Sample Bakery");
     await openRow(ui, "Sample Bakery");
+    expect(addButtons(ui)[0].getAttribute("aria-disabled")).toBe("true");
+    // 押せる状態に戻して押しても、足さずに知らせる
+    addButtons(ui)[0].removeAttribute("aria-disabled");
     addButtons(ui)[0].click();
     expect(stored().memos).toHaveLength(1);
     expect(toast(ui)).toContain("already exists");
@@ -191,9 +198,11 @@ describe("検索結果 → 地図メモ", () => {
     await openRow(ui, "Sample Bakery");
     addButtons(ui)[0].click();
     expect(stored().memos).toHaveLength(MEMO_MAX_COUNT);
-    expect(toast(ui)).toBe(`You can keep up to ${MEMO_MAX_COUNT} notes`);
+    expect(toast(ui)).toBe(
+      `You can keep up to ${MEMO_MAX_COUNT} notes. Delete a note you no longer need to add more`
+    );
     // 足せなかったときは、押し直せる
-    expect((addButtons(ui)[0] as HTMLButtonElement).disabled).toBe(false);
+    expect(addButtons(ui)[0].getAttribute("aria-disabled")).toBeNull();
   });
 
   it("enable-memo が無ければ「メモに追加」は出ない。後から付けると出る", async () => {
@@ -207,5 +216,28 @@ describe("検索結果 → 地図メモ", () => {
     await search(ui, "bakery");
     await openRow(ui, "Sample Bakery");
     expect(addButtons(ui)).toHaveLength(1);
+  });
+
+  it("行を開いたとき、同じメモが既にあれば最初から「追加済み」になる", async () => {
+    const ui = await mountUi();
+    await search(ui, "bakery");
+    await openRow(ui, "Sample Bakery");
+    addButtons(ui)[0].click();
+    await openRow(ui, "Sample Bakery");
+    await openRow(ui, "Sample Bakery");
+    expect(addButtons(ui)[0].textContent).toBe("Added to notes");
+    expect(addButtons(ui)[0].getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("行を開いたまま enable-memo を外したら、押しても足さずにボタンを消す", async () => {
+    const ui = await mountUi();
+    await search(ui, "bakery");
+    await openRow(ui, "Sample Bakery");
+    const button = addButtons(ui)[0];
+    ui.removeAttribute("enable-memo");
+    await settle();
+    if (button.isConnected) button.click();
+    expect(localStorage.getItem(memoStorageKey("search-memo"))).toBeNull();
+    expect(addButtons(ui)).toHaveLength(0);
   });
 });

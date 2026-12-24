@@ -25,20 +25,54 @@ function fold(text: string): string {
 }
 
 const ENTITIES: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&nbsp;": " "
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  copy: "\u00a9",
+  reg: "\u00ae",
+  trade: "\u2122",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  hellip: "\u2026",
+  middot: "\u00b7",
+  bull: "\u2022",
+  deg: "\u00b0",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  ldquo: "\u201c",
+  rdquo: "\u201d",
+  laquo: "\u00ab",
+  raquo: "\u00bb"
 };
+
+/** 実体参照（名前つき・10 進・16 進）を文字に戻す。1 回だけ戻す（「&amp;lt;」は「&lt;」になる）。 */
+export function decodeEntities(text: string): string {
+  return text.replace(
+    /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z][a-zA-Z0-9]{1,8}));/g,
+    (match, dec?: string, hex?: string, name?: string) => {
+      if (name !== undefined) return ENTITIES[name] ?? match;
+      const code = dec !== undefined ? Number(dec) : parseInt(hex!, 16);
+      if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+        return match;
+      const char = String.fromCodePoint(code);
+      return code < 0x20 || (code >= 0x7f && code <= 0x9f) ? " " : char;
+    }
+  );
+}
 
 /** 説明の HTML からタグを落とした文字（script・style は中身ごと落とす）。 */
 export function stripTags(html: string): string {
-  return html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, m => ENTITIES[m]);
+  return decodeEntities(
+    html
+      .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+  );
 }
 
 function localized(value: unknown, lang: string): string {
