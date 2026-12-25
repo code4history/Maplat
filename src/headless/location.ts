@@ -844,12 +844,25 @@ export interface LocationLegStroke {
   lineDash?: [number, number];
 }
 
+/**
+ * 手段ごとの既定の色。どれも白に対する明るさの比が 3 以上（白い縁の上で読める）。バスは、道の色（橙・黄）と
+ * 紛れない赤紫。区間の一覧の色の印も、この値（`routeLegStroke` の戻り値）を使う。
+ */
 const LEG_COLORS: Record<string, string> = {
   walk: "#1a5fd0",
-  bus: "#d96b00",
+  bus: "#b3005f",
   rail: "#1c8f4a",
   other: "#7a4fc9"
 };
+
+/**
+ * 経路の線の下に敷く白い縁（線の左右に 2px ずつ）。古地図・明るい地図・航空写真のどれの上でも、線が
+ * 背景に埋もれないようにする。`addLine` の `stroke` に渡せる形。
+ */
+export const ROUTE_CASING_STROKE: Readonly<LocationLegStroke> = Object.freeze({
+  color: "#ffffff",
+  width: 9
+});
 
 /**
  * 経路の区間の線の様式。徒歩は点線、バス・鉄道・そのほかは実線で、手段ごとに色が違う。

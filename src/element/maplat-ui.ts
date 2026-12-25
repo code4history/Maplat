@@ -93,6 +93,7 @@ import {
   SEARCH_DENSE_MARKS,
   SEARCH_HIT_ICON,
   SEARCH_HIT_ICON_SMALL,
+  SEARCH_ORIGIN_ICON,
   SEARCH_PLACE_ICON,
   SEARCH_PLACE_ICON_FAINT,
   SEARCH_PLACE_ICON_SELECTED
@@ -499,6 +500,8 @@ const SEARCH_PANEL_GAP_PX = 6;
 /** 枠の高さがこれ以下なら、検索の板の余白を詰める（px）。 */
 const SEARCH_SHORT_FRAME_PX = 480;
 /** 検索で選んだ場所を板の外へ寄せ直す前に、層 A の動きが終わるのを待つ間隔・静まる時間・最短・上限（ミリ秒）。 */
+/** 経路を収めるときの、拡大の上限（これ以上は寄らない）。 */
+const ROUTE_FIT_MAX_ZOOM = 18;
 const REVEAL_POLL_MS = 60;
 const REVEAL_QUIET_MS = 240;
 const REVEAL_MIN_MS = 420;
@@ -510,6 +513,13 @@ const REVEAL_WAIT_MAX_MS = 2500;
 const SEARCH_LAYER_ID = "maplat-ui-search";
 /** 経路の線の id の接頭辞（ページが自分で足した線の id と重ならないようにする）。 */
 const ROUTE_LINE_PREFIX = "maplat-ui-route-";
+/** 経路の線の下に敷く白い縁の線の id の接頭辞（ROUTE_LINE_PREFIX で始まらない）。 */
+const ROUTE_CASING_PREFIX = "maplat-ui-routecase-";
+/** 経路の全体を収めるとき、隠れていない範囲の縁に残す余白（px）。 */
+const ROUTE_FIT_PADDING_PX = 40;
+/** 経路を収める範囲から除く、上の地図の題名と、下の地図の切り替え（スライダー）の高さ（px）。 */
+const ROUTE_FIT_TOP_RESERVE_PX = 40;
+const ROUTE_FIT_BOTTOM_RESERVE_PX = 70;
 /** 地図の帰属表記の欄に足すときの持ち主の名前（setExtraAttributions の owner）。 */
 const LOCATION_ATTRIBUTION_OWNER = "maplat-ui-location";
 /** プロパティのみで、層 B 自身が持つキー（層 A へは流さない）。 */
@@ -592,6 +602,14 @@ function cacheStatsComplete(stats: TileCacheStats): boolean {
 }
 
 /** GPS のエラーの種類 → 文言のキー（旧 initGpsHandlers の errorMap）。 */
+/** 経路の出発地の「現在地」が取れなかった理由（GPS のエラーの種類 → 短い文）。 */
+const GPS_ROUTE_REASON_KEYS: Record<string, string> = {
+  user_gps_deny: "route.gps_deny",
+  gps_miss: "route.gps_miss",
+  gps_timeout: "route.gps_timeout",
+  gps_out: "route.gps_out"
+};
+
 const GPS_ERROR_KEYS: Record<string, string> = {
   user_gps_deny: "app.user_gps_deny",
   gps_miss: "app.gps_miss",
@@ -902,6 +920,12 @@ export class MaplatUiElement extends BaseElement {
   #routeLineIds: string[] = [];
   /** 最後に分かった現在地（[経度, 緯度]）。GPS が止まった・失敗したら null。 */
   #lastGpsLngLat: [number, number] | null = null;
+  /** 経路の出発地の「現在地」から位置の取得を始めて、答えを待っている（失敗はモーダルでなく経路の表示に出す）。 */
+  #gpsFromRoute = false;
+  /** 利用者が、検索の板の外で地図を動かした（経路を収め直さない）。 */
+  #userMovedMap = false;
+  /** 経路を収める要求の通し番号。 */
+  #fitSeq = 0;
   // 出している提供元の結果の帰属表記（地図の帰属表記の欄・地図情報に出す）
   #locationAttributions: string[] = [];
   #warned = new Set<string>();
@@ -1106,7 +1130,13 @@ export class MaplatUiElement extends BaseElement {
         keepsPlacesWhenClosed: () => this.#supports("attribution-extras"),
         memoEnabled: () => this.#memo.enabled,
         addMemo: seed => this.#memo.addFromPlace(seed),
-        hasMemo: seed => this.#memo.hasFromPlace(seed)
+        hasMemo: seed => this.#memo.hasFromPlace(seed),
+        memos: () =>
+          this.#memo.enabled ? (this.#memo.store?.list() ?? []) : [],
+        openMemo: id => this.#memo.openEdit(id),
+        startGps: () => this.#startGpsForRoute(),
+        gpsReason: code => this.#gpsReason(code),
+        fitRoute: (points, reset) => this.#fitRoute(points, reset)
       }
     );
     this.#memo = new MemoController(this.#root, {
@@ -2610,6 +2640,14 @@ export class MaplatUiElement extends BaseElement {
         this.#notifyOutOfMap(OUT_OF_MAP_NOTICE.view);
         break;
       case "gps_error":
+        // 経路の出発地の「現在地」から始めた取得の失敗は、経路の表示に理由を出す（画面を覆うモーダルは出さない）
+        if (this.#gpsFromRoute) {
+          this.#gpsFromRoute = false;
+          this.#search.gpsFailed(
+            typeof detail === "string" ? detail : "gps_error"
+          );
+          break;
+        }
         this.#showGpsModal(
           false,
           typeof detail === "string" ? detail : undefined
@@ -2637,10 +2675,18 @@ export class MaplatUiElement extends BaseElement {
         this.#search.gpsChanged();
         if (typeof error !== "string") {
           this.#lastGpsError = undefined;
+          if (this.#lastGpsLngLat) this.#gpsFromRoute = false;
           break;
         }
         if (error === "gps_off") {
           this.#lastGpsError = undefined;
+          break;
+        }
+        if (this.#gpsFromRoute) {
+          // 経路の出発地の「現在地」から始めた取得の失敗（範囲外を含む）: 経路の表示に理由を出す
+          this.#gpsFromRoute = false;
+          this.#lastGpsError = error === "gps_out_hide" ? "gps_out" : error;
+          this.#search.gpsFailed(error === "gps_out_hide" ? "gps_out" : error);
           break;
         }
         if (error === "gps_out_hide") {
@@ -3099,6 +3145,16 @@ export class MaplatUiElement extends BaseElement {
         return app.handleGPS(!app.gpsEnabled);
       })
     );
+    // 検索の板の外での操作（地図の移動・拡大・キー）を覚える（経路を収め直さないため）
+    const noteUserMove = (evt: Event) => {
+      if (!evt.composedPath().includes(this.#search.element))
+        this.#userMovedMap = true;
+    };
+    for (const type of ["pointerdown", "wheel", "keydown"])
+      el.frame.addEventListener(type, noteUserMove, {
+        capture: true,
+        passive: true
+      });
     el.slider.addEventListener("pointerdown", () => {
       this.#sliderDragging = true;
     });
@@ -3868,6 +3924,11 @@ export class MaplatUiElement extends BaseElement {
                 : SEARCH_PLACE_ICON,
             selectedIcon: hit ? ring : SEARCH_PLACE_ICON_SELECTED
           };
+          // 経路の出発地は、目的地のピンと形の違う印
+          if (mark.origin) {
+            poi.icon = SEARCH_ORIGIN_ICON;
+            poi.selectedIcon = SEARCH_ORIGIN_ICON;
+          }
           if (mark.lnglat) poi.lnglat = [mark.lnglat[0], mark.lnglat[1]];
           if (mark.x !== undefined && mark.y !== undefined) {
             poi.x = mark.x;
@@ -3907,13 +3968,22 @@ export class MaplatUiElement extends BaseElement {
     if (lines.length === 0 && this.#routeLineIds.length === 0) return;
     this.#call("route lines", app => {
       for (const id of this.#routeLineIds) app.removeLine(id);
-      this.#routeLineIds = lines.map((line, index) =>
+      // 白い縁を先に敷き、その上に区間の線を重ねる（縁どうしが、隣の区間の線を隠さないように）
+      const casings = lines.map((line, index) =>
+        app.addLine({
+          id: `${ROUTE_CASING_PREFIX}${index}`,
+          lnglats: line.lnglats.map(point => [point[0], point[1]]),
+          stroke: { ...line.casing }
+        })
+      );
+      const colored = lines.map((line, index) =>
         app.addLine({
           id: `${ROUTE_LINE_PREFIX}${index}`,
           lnglats: line.lnglats.map(point => [point[0], point[1]]),
           stroke: { ...line.stroke }
         })
       );
+      this.#routeLineIds = [...casings, ...colored];
     });
   }
 
@@ -4186,6 +4256,186 @@ export class MaplatUiElement extends BaseElement {
     } else app.style.removeProperty("--maplat-attribution-bottom");
   }
 
+  /**
+   * 経路の出発地の「現在地」を選んだとき、位置の取得を始める。位置は端末の中で取り、検索・経路の提供元へは
+   * 経路の出発地として渡す経緯度のほかは何も送らない（これまでどおり）。
+   */
+  #startGpsForRoute(): "started" | "waiting" | "unsupported" {
+    const app = this.#app;
+    if (!app || !this.#appReady) return "unsupported";
+    if (typeof navigator === "undefined" || !navigator.geolocation)
+      return "unsupported";
+    this.#gpsFromRoute = true;
+    try {
+      if (app.gpsEnabled === true) return "waiting";
+      app.handleGPS(true);
+      return "started";
+    } catch {
+      this.#gpsFromRoute = false;
+      return "unsupported";
+    }
+  }
+
+  /** 位置が取れなかった理由の短い文（経路の表示の 1 行に入れる）。 */
+  #gpsReason(code: string): string {
+    return this.t(GPS_ROUTE_REASON_KEYS[code] ?? "route.gps_miss");
+  }
+
+  /** 板に隠れていない範囲（画面上の座標）。板が閉じていれば地図の全体。 */
+  #visibleRect(map: DOMRect): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  } {
+    const { top, right } = map;
+    let { left, bottom } = map;
+    if (this.#search.isOpen) {
+      const panel = this.#search.element.getBoundingClientRect();
+      if (panel.width > 0) {
+        if (this.#searchIsSheet()) bottom = Math.min(bottom, panel.top);
+        else left = Math.max(left, panel.right);
+      }
+    }
+    return { left, top, right, bottom };
+  }
+
+  /**
+   * 経路を収める範囲: 板に隠れていない範囲から、上の題名・下の地図の切り替え（下から出る板が開いている間は
+   * 隠れる）の分を除く。
+   */
+  #routeFitRect(map: DOMRect) {
+    const rect = this.#visibleRect(map);
+    rect.top += ROUTE_FIT_TOP_RESERVE_PX;
+    if (!(this.#search.isOpen && this.#searchIsSheet()))
+      rect.bottom -= ROUTE_FIT_BOTTOM_RESERVE_PX;
+    return rect;
+  }
+
+  /** 視点が一定の間（QUIET）動かなくなり、動き始める時間（MIN）が過ぎるのを待つ（上限あり）。 */
+  #untilViewSettled(app: MaplatAppElement, isStale: () => boolean) {
+    return new Promise<boolean>(resolve => {
+      let last = "";
+      const startedAt = performance.now();
+      let changedAt = startedAt;
+      const tick = () => {
+        if (isStale()) return resolve(false);
+        const at = performance.now();
+        const now = JSON.stringify(app.getViewpoint?.() ?? null);
+        if (now !== last) changedAt = at;
+        last = now;
+        const settled =
+          at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= REVEAL_MIN_MS;
+        if (settled || at - startedAt >= REVEAL_WAIT_MAX_MS)
+          return resolve(true);
+        setTimeout(tick, REVEAL_POLL_MS);
+      };
+      setTimeout(tick, REVEAL_POLL_MS);
+    });
+  }
+
+  /**
+   * 経路の全体（出発地・目的地・線の点）を、板に隠れていない範囲へ収める（縁に余白を残す）。大きさは、今の
+   * 画面での点の位置から、拡大の段を割り出す。`reset`（新しく調べた）なら利用者が動かした記録を消して収め、
+   * そうでなく（候補を替えた）、利用者が板の外で地図を動かしていたら、動かさない。
+   */
+  #fitRoute(points: [number, number][], reset: boolean) {
+    if (reset) this.#userMovedMap = false;
+    else if (this.#userMovedMap) return;
+    const app = this.#app;
+    if (!app || !this.#appReady || points.length === 0) return;
+    if (
+      typeof app.lngLatToClientPoint !== "function" ||
+      typeof app.clientPointToLngLat !== "function"
+    )
+      return;
+    const seq = ++this.#fitSeq;
+    this.#revealSeq++;
+    const stale = () => seq !== this.#fitSeq;
+    let west = Infinity;
+    let east = -Infinity;
+    let south = Infinity;
+    let north = -Infinity;
+    for (const [lng, lat] of points) {
+      west = Math.min(west, lng);
+      east = Math.max(east, lng);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+    }
+    const corners: [number, number][] = [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north]
+    ];
+    /** 4 隅の、画面上の外接する四角（画面の座標）。 */
+    const measure = async () => {
+      const at = await Promise.all(
+        corners.map(([lng, lat]) => app.lngLatToClientPoint(lng, lat))
+      );
+      if (at.some(p => !p)) return null;
+      const xs = at.map(p => p!.x);
+      const ys = at.map(p => p!.y);
+      return {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys)
+      };
+    };
+    const run = async () => {
+      const first = await measure();
+      if (!first || stale()) return;
+      const map = app.getBoundingClientRect();
+      const vis = this.#routeFitRect(map);
+      const availW = vis.right - vis.left - ROUTE_FIT_PADDING_PX * 2;
+      const availH = vis.bottom - vis.top - ROUTE_FIT_PADDING_PX * 2;
+      if (availW < 60 || availH < 60) return;
+      const vp = app.getViewpoint?.();
+      const width = first.right - first.left;
+      const height = first.bottom - first.top;
+      // 今の拡大で、隠れていない範囲に入りきるか・どれだけ余るか（2 倍で 1 段）
+      const scale = Math.min(
+        width > 1 ? availW / width : Infinity,
+        height > 1 ? availH / height : Infinity
+      );
+      const target: Record<string, number> = {
+        longitude: (west + east) / 2,
+        latitude: (south + north) / 2
+      };
+      if (Number.isFinite(scale) && vp && typeof vp.mercZoom === "number")
+        target.mercZoom = Math.min(
+          ROUTE_FIT_MAX_ZOOM,
+          Math.max(2, vp.mercZoom + Math.log2(scale))
+        );
+      this.#call("setViewpoint", a => a.setViewpoint(target));
+      if (!(await this.#untilViewSettled(app, stale))) return;
+      // 動いた後の、点の外接する四角の中央を、隠れていない範囲の中央へ寄せる
+      const second = await measure();
+      if (!second || stale()) return;
+      const vis2 = this.#routeFitRect(app.getBoundingClientRect());
+      const tx = (vis2.left + vis2.right) / 2;
+      const ty = (vis2.top + vis2.bottom) / 2;
+      const px = (second.left + second.right) / 2;
+      const py = (second.top + second.bottom) / 2;
+      if (Math.hypot(px - tx, py - ty) < 4) return;
+      const m = app.getBoundingClientRect();
+      const cx = (m.left + m.right) / 2;
+      const cy = (m.top + m.bottom) / 2;
+      const center = await app.clientPointToLngLat(cx + px - tx, cy + py - ty);
+      if (!center || stale()) return;
+      this.#call("setViewpoint", a =>
+        a.setViewpoint({
+          longitude: center.longitude,
+          latitude: center.latitude
+        })
+      );
+    };
+    void run().catch(() => {
+      // 収められなければ、そのままの位置（利用者が動かせる）
+    });
+  }
+
   /** 選んだ場所を寄せる要求の通し番号（新しい要求が来たら、古い答えは捨てる）。 */
   #revealSeq = 0;
 
@@ -4199,37 +4449,23 @@ export class MaplatUiElement extends BaseElement {
     if (!app || !this.#appReady || !this.#search.isOpen) return;
     if (typeof app.clientPointToLngLat !== "function") return;
     const seq = ++this.#revealSeq;
-    // 層 A は選んだマーカーへ、少し遅れて動き始め、動きながら寄せる。視点が一定の間（QUIET）動かなくなり、
-    // かつ動き始める時間（MIN）が過ぎるのを待ってから測る
-    let last = "";
-    const startedAt = performance.now();
-    let changedAt = startedAt;
-    const tick = () => {
-      if (seq !== this.#revealSeq || !this.#search.isOpen) return;
-      const at = performance.now();
-      const now = JSON.stringify(app.getViewpoint?.() ?? null);
-      if (now !== last) changedAt = at;
-      last = now;
-      const settled =
-        at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= REVEAL_MIN_MS;
-      if (!settled && at - startedAt < REVEAL_WAIT_MAX_MS) {
-        setTimeout(tick, REVEAL_POLL_MS);
-        return;
-      }
-      this.#moveSelectionToVisibleCenter(app, seq);
-    };
-    setTimeout(tick, REVEAL_POLL_MS);
+    this.#fitSeq++;
+    // 層 A は選んだマーカーへ、少し遅れて動き始め、動きながら寄せる。動き終わるのを待ってから測る
+    void this.#untilViewSettled(app, () => seq !== this.#revealSeq).then(
+      ok => ok && this.#moveSelectionToVisibleCenter(app, seq)
+    );
   }
 
   /** 枠の中央にある選んだ場所を、板に隠れていない範囲の中央へ動かす（#revealSearchSelection の後半）。 */
   #moveSelectionToVisibleCenter(app: MaplatAppElement, seq: number) {
+    if (!this.#search.isOpen) return;
     const map = app.getBoundingClientRect();
-    const panel = this.#search.element.getBoundingClientRect();
-    if (map.width === 0 || panel.width === 0) return;
-    const { top, right } = map;
-    let { left, bottom } = map;
-    if (this.#searchIsSheet()) bottom = Math.min(bottom, panel.top);
-    else left = Math.max(left, panel.right);
+    if (
+      map.width === 0 ||
+      this.#search.element.getBoundingClientRect().width === 0
+    )
+      return;
+    const { left, top, right, bottom } = this.#visibleRect(map);
     // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
     if (right - left < 120 || bottom - top < 120) return;
     const tx = (left + right) / 2;

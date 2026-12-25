@@ -49,3 +49,13 @@ export const SEARCH_PLACE_ICON_FAINT = svg(
   28,
   40
 );
+
+/**
+ * 経路の出発地の印。目的地（しずくの形のピン）と、色だけでなく形でも見分けられるよう、白い台に濃い輪と
+ * 中心の点を置いた丸に、短い尖りを付けたもの（下端が地点）。
+ */
+export const SEARCH_ORIGIN_ICON = svg(
+  `<path d="M16 31 8.500 21h15z" fill="#0b3a8a" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/><circle cx="16" cy="14" r="11" fill="#fff" stroke="#0b3a8a" stroke-width="4"/><circle cx="16" cy="14" r="4" fill="#0b3a8a"/>`,
+  32,
+  32
+);

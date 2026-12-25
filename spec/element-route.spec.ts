@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // <maplat-ui> の検索のパネルの、経路の表示（「ここへの経路を調べる」→ 徒歩・バス・電車の経路）の単体テスト。
 // @maplat/core/conformance の模擬の層 A と、偽の提供元で確かめる（本物のサービスは呼ばない）。
-//   - 目的地は選んだ結果、出発地は現在地か地図の中心（位置の取得は、ここからは始めない）
+//   - 目的地は選んだ結果、出発地は現在地か検索したときの地図の中心（「現在地」を選んだときに、位置の取得を始める）
 //   - 提供元へ渡すのは、出発地と目的地の経緯度と手段だけ（目的地がマーカーでも、名前・説明は渡さない）
 //   - 徒歩が既定。バス・電車は、提供元が受けるときだけ切り替えられる
-//   - 線は層 A の addLine（徒歩は点線、バスは橙、電車は緑）。消すのは自分の線だけ
+//   - 線は層 A の addLine（徒歩は点線、バスは赤紫、電車は緑）。消すのは自分の線だけ
 //   - 所要時間・距離・候補の一覧・区間の一覧・道順。帰属表記
 //   - 見つからない・失敗・待ち
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
@@ -570,11 +570,11 @@ describe("手段の切り替え（バス・電車）", () => {
           li.querySelector(".route-leg-swatch") as HTMLElement
         ).style.getPropertyValue("--_leg-color")
       )
-    ).toEqual(["#1a5fd0", "#d96b00", "#1c8f4a", "#123456"]);
-    // 地図の線: 徒歩は点線、バスは橙、電車は緑、提供元の色（#rrggbb）はそのまま
+    ).toEqual(["#1a5fd0", "#b3005f", "#1c8f4a", "#123456"]);
+    // 地図の線: 徒歩は点線、バスは赤紫、電車は緑、提供元の色（#rrggbb）はそのまま
     expect(routeLines(ui).map(l => [l.id, l.stroke])).toEqual([
       ["maplat-ui-route-0", { color: "#1a5fd0", width: 5, lineDash: [1, 9] }],
-      ["maplat-ui-route-1", { color: "#d96b00", width: 5 }],
+      ["maplat-ui-route-1", { color: "#b3005f", width: 5 }],
       ["maplat-ui-route-2", { color: "#1c8f4a", width: 5 }],
       ["maplat-ui-route-3", { color: "#123456", width: 5 }]
     ]);
@@ -592,7 +592,7 @@ describe("手段の切り替え（バス・電車）", () => {
       "Bus <img src=x onerror=alert(1)>Express"
     );
     expect(routeLines(ui).map(l => [l.id, l.stroke])).toEqual([
-      ["maplat-ui-route-0", { color: "#d96b00", width: 5 }]
+      ["maplat-ui-route-0", { color: "#b3005f", width: 5 }]
     ]);
     // 矢印キーで、次の候補（直行の案）へ移って選ぶ
     part(ui, "route-options").dispatchEvent(
@@ -665,36 +665,90 @@ describe("時刻と線の座標", () => {
 });
 
 describe("出発地（現在地・地図の中心）", () => {
-  it("現在地が分からない間は「現在地」を押せない形で出し、理由をすぐ下に書く。既定は地図の中心", async () => {
+  it("「現在地」はいつでも押せる。押すと位置の取得を始め、取れたら現在地から調べ直す。既定は検索したときの地図の中心", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: {},
+      configurable: true
+    });
+    const fake = fakeProvider();
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    const handle = vi.spyOn(ui.app as any, "handleGPS");
+    await openRoute(ui);
+    const [gps, center] = radios(ui, "route-origin");
+    expect(gps.textContent).toBe("Current location");
+    expect(gps.disabled).toBe(false);
+    expect(center.textContent).toBe("Map center when searched");
+    expect(checked(ui, "route-origin")).toBe("Map center when searched");
+    expect(part(ui, "route-origin-note").hidden).toBe(true);
+    expect(handle).not.toHaveBeenCalled();
+
+    // 押すと、位置の取得を始めて待つ（まだ調べ直さない・出発地も替えない）
+    gps.click();
+    await settle();
+    expect(handle).toHaveBeenCalledWith(true);
+    expect(text(ui, "route-origin-note")).toBe("Finding your location…");
+    expect(part(ui, "route-origin-note").hidden).toBe(false);
+    expect(fake.routes).toHaveLength(1);
+    expect(checked(ui, "route-origin")).toBe("Map center when searched");
+
+    // 位置が分かったら、現在地から調べ直す
+    fixGps(ui, [139.69, 35.69]);
+    await settle();
+    expect(fake.routes).toHaveLength(2);
+    expect(fake.routes[1].query.from).toEqual([139.69, 35.69]);
+    expect(checked(ui, "route-origin")).toBe("Current location");
+    expect(part(ui, "route-origin-note").hidden).toBe(true);
+  });
+
+  it("位置を取れなかったら、理由を経路の表示に出す（モーダルは出さない）。別の出発地は選べる", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: {},
+      configurable: true
+    });
     const fake = fakeProvider();
     const ui = await mountUi(u => {
       u.locationProviders = [fake.provider];
     });
     await openRoute(ui);
-    const [gps, center] = radios(ui, "route-origin");
-    expect(gps.textContent).toBe("Current location");
-    expect(gps.disabled).toBe(true);
-    expect(center.textContent).toBe("Map center");
-    expect(checked(ui, "route-origin")).toBe("Map center");
+    radios(ui, "route-origin")[0].click();
+    await settle();
+    getMockLayerAController(ui.app as HTMLElement)!.fire("gps_result", {
+      error: "user_gps_deny"
+    });
+    await settle();
     const note = part(ui, "route-origin-note");
     expect(note.hidden).toBe(false);
     expect(note.textContent).toBe(
-      "To use your current location, start GPS with the GPS button"
+      "Couldn't use your location (Location permission was not granted). Choose another start."
     );
-    expect(gps.getAttribute("aria-describedby")).toBe(note.id);
-
-    // 現在地が分かっても、勝手に切り替えない・調べ直さない。押せるようになる
-    fixGps(ui, [139.69, 35.69]);
+    expect(part(ui, "gps-modal").hidden).toBe(true);
+    // 出発地は替わらず、調べ直しもしない。ほかの出発地は選べる
     expect(fake.routes).toHaveLength(1);
-    expect(checked(ui, "route-origin")).toBe("Map center");
-    expect(radios(ui, "route-origin")[0].disabled).toBe(false);
-    expect(part(ui, "route-origin-note").hidden).toBe(true);
-    // 押すと、現在地から調べ直す
+    expect(checked(ui, "route-origin")).toBe("Map center when searched");
+    const [, center] = radios(ui, "route-origin");
+    expect(center.disabled).toBe(false);
+  });
+
+  it("位置の取得を始められない端末では、その旨を出す", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: undefined,
+      configurable: true
+    });
+    const fake = fakeProvider();
+    const ui = await mountUi(u => {
+      u.locationProviders = [fake.provider];
+    });
+    const handle = vi.spyOn(ui.app as any, "handleGPS");
+    await openRoute(ui);
     radios(ui, "route-origin")[0].click();
     await settle();
-    expect(fake.routes).toHaveLength(2);
-    expect(fake.routes[1].query.from).toEqual([139.69, 35.69]);
-    expect(checked(ui, "route-origin")).toBe("Current location");
+    expect(handle).not.toHaveBeenCalled();
+    expect(text(ui, "route-origin-note")).toBe(
+      "Your location isn't available on this device"
+    );
+    expect(fake.routes).toHaveLength(1);
   });
 
   it("位置の更新が届くたびに、出発地の切り替えを作り直さない（押している途中のボタンが消えるため）", async () => {
@@ -722,13 +776,10 @@ describe("出発地（現在地・地図の中心）", () => {
     await openRoute(ui);
     expect(checked(ui, "route-origin")).toBe("Current location");
     expect(fake.routes[0].query.from).toEqual([139.69, 35.69]);
-    // GPS を止めると、「現在地」は押せなくなる（出ている経路は残す）
+    // GPS を止めても、出ている経路は残す（「現在地」は押せるまま。押せば、位置の取得を始め直す）
     (ui.app as any).handleGPS(false);
-    expect(radios(ui, "route-origin")[0].disabled).toBe(true);
-    expect(part(ui, "route-origin-note").hidden).toBe(false);
+    expect(radios(ui, "route-origin")[0].disabled).toBe(false);
     expect(routeLines(ui)).toHaveLength(1);
-    // Tab で入る先は、押せる選択肢（地図の中心）に移る
-    expect(radios(ui, "route-origin").map(r => r.tabIndex)).toEqual([-1, 0]);
   });
 
   it("現在地から「地図の中心」へ戻したとき、地図が目的地に寄っているだけなら、出発地を目的地にしない（最初の中心のまま）。動かした後なら、今の中心", async () => {
@@ -848,7 +899,7 @@ describe("見つからない・失敗・待ち", () => {
     await openRoute(ui);
     expect(
       part(ui, "route-error").querySelector(".route-error-text")!.textContent
-    ).toBe("Sample Search is not available on this site");
+    ).toBe("Routes can't be looked up right now");
     expect(part(ui, "route-retry").hidden).toBe(true);
     part(ui, "route-back").click();
     const open = routeOpen(ui)!;
@@ -856,9 +907,7 @@ describe("見つからない・失敗・待ち", () => {
     const reason = shadow(ui).getElementById(
       open.getAttribute("aria-describedby")!
     )!;
-    expect(reason.textContent).toBe(
-      "Sample Search is not available on this site"
-    );
+    expect(reason.textContent).toBe("Routes can't be looked up right now");
   });
 
   it("2 秒を超えて待つと、時間がかかっている旨を出す（起こしの口を持つ提供元は、準備中）", async () => {
@@ -997,7 +1046,7 @@ describe("一覧との行き来・片付け", () => {
     expect(text(ui, "route-summary")).toBe("徒歩 12 分 · 0.9 km");
     expect(radios(ui, "route-origin").map(r => r.textContent)).toEqual([
       "現在地",
-      "地図の中心"
+      "検索したときの地図の中心"
     ]);
     expect(radios(ui, "route-mode").map(r => r.textContent)).toEqual([
       "徒歩",

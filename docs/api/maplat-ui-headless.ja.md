@@ -417,9 +417,13 @@ const parts = await session.search({ text: '見本駅' });
   | `mode` | 色 | 太さ | 線 |
   |---|---|---|---|
   | `walk` | `#1a5fd0` | 5 | 点線（`lineDash: [1, 9]`） |
-  | `bus` | `#d96b00` | 5 | 実線 |
+  | `bus` | `#b3005f` | 5 | 実線 |
   | `rail` | `#1c8f4a` | 5 | 実線 |
   | そのほか | `#7a4fc9` | 5 | 実線 |
+
+  既定の色はどれも、白に対する明るさの比が 3 以上です。
+- **`ROUTE_CASING_STROKE`** — `{ color: "#ffffff", width: 9 }`。経路の線の下に敷く白い縁です。古地図・明るい
+  地図・航空写真の上でも線が埋もれません。`routeLegStroke` の線の下に、`addLine` で足してください。
 
 ## 地図メモ
 

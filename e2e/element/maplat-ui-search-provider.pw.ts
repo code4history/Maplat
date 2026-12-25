@@ -799,14 +799,14 @@ test.describe("reference provider over HTTP (mocked origin)", () => {
       name: "401（鍵が無い・無効）",
       status: 401,
       body: { error: "invalid key", reason: "key" },
-      text: "検索サービスは使えません（鍵が無いか、無効です）",
+      text: "場所の検索は、いま使えません",
       retry: false
     },
     {
       name: "403（このサイトでは使えない）",
       status: 403,
       body: { error: "origin not allowed", reason: "referer" },
-      text: "検索サービスは、このサイトでは使えません",
+      text: "場所の検索は、いま使えません",
       retry: false
     },
     {
@@ -1046,7 +1046,7 @@ test.describe("search providers (narrow 390x844)", () => {
     await input(page).fill("寺");
     await page.keyboard.press("Enter");
     await expect(errors(page).locator(".search-error-text")).toHaveText(
-      "見本の検索は、このサイトでは使えません"
+      "場所の検索は、いま使えません"
     );
     await expect(rows(page)).toHaveCount(10);
     const view = page.viewportSize()!;
