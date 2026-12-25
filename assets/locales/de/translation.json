@@ -47,7 +47,7 @@
     "help_etc_attr": "<img src='${attr.png}'>-Taste: Zeigt verschiedene Informationen (wie Ersteller, Beitragender oder Lizenz) zur aktuell angezeigten Karte an.",
     "help_etc_help": "<img src='${help.png}'>-Taste: Zeigt diese Hilfe an.",
     "help_share_help": "<img src='${share.png}'>-Taste: Sie können diese App in sozialen Netzwerken usw. teilen.",
-    "help_etc_border": "<img src='${border.png}'>-Taste: Zeigt die Kartenrandlinien an.<br>Sie können die Karte auch wechseln, indem Sie innerhalb der Grenze klicken.<br>Auf einem PC wählen Sie eine Karte mit der Maus aus und wechseln sie durch einen Klick, auf einem Smartphone wählen Sie eine Karte durch einen Klick aus und wechseln sie durch einen weiteren Klick.",
+    "help_etc_border": "<img src='${border.png}'>-Taste: Zeigt die Ausdehnung jeder Karte als Linie in einer eigenen Farbe auf der Karte an.<br>In den Schiebereglern erhalten die Thumbnails von Karten mit Ausdehnung einen gestrichelten Rahmen in derselben Farbe; die Ausdehnung der Karte in der Mitte des Reglers für historische oder illustrierte Karten wird farbig gefüllt.",
     "help_etc_hide_marker": "<img src='${hide_marker.png}'>-Taste: Blendet die Marker ein/aus.",
     "help_etc_marker_list": "<img src='${marker_list.png}'>-Taste: Zeigt einen Bildschirm an, um das Ein-/Ausblenden für jede Markerebene anzuzeigen.",
     "help_etc_slider": "<img src='${slider.png}'>-Schieberegler: Ändert die Transparenz der angezeigten Karte, sodass die Basiskarte sichtbar wird.<br>Dies funktioniert nur bei der Anzeige von historischen oder illustrierten Karten, bei der Anzeige von Basiskarten funktioniert es nicht.",

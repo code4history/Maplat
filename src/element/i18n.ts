@@ -183,6 +183,14 @@ const STRINGS: Record<string, Dict> = {
       "${search.png}ボタン: 場所・住所と、この地図のマーカーを検索します。",
     "html.help_etc_search_markers":
       "${search.png}ボタン: この地図のマーカーを、名前・住所・説明から検索します。",
+    "html.help_etc_memo":
+      "${memo.png}ボタン: 地図メモの一覧を開きます。地図を長押し（マウスは右クリック）して「ここにメモを追加」を選ぶと、その場所に地図メモを残せます。メモはこの端末のブラウザにだけ保存されます。",
+    "html.help_poi_annotation":
+      "地図の上に、地名の訳や短い説明の文字（表記）が置かれている場合があります。説明のある表記を押すと、吹き出しが開きます。",
+    "html.help_poi_annotation_list":
+      "表記は、${marker_list.png}ボタンの一覧に「表記」として並び、レイヤーごとに表示/非表示を切り替えられます。",
+    "html.help_etc_attr_cache":
+      "地図情報の画面では、表示中の地図のタイルを端末に一括ダウンロードでき、キャッシュの削除もできます。",
     "control.zoom_in": "拡大",
     "control.zoom_out": "縮小",
     "control.home": "ホーム位置復帰",
@@ -268,7 +276,7 @@ const STRINGS: Record<string, Dict> = {
     "html.help_share_help":
       "${share.png}ボタン: SNS等へのアプリシェア画面が表示されます。",
     "html.help_etc_border":
-      "${border.png}ボタン: 地図の境界を表示します。<br>パソコンではマウスオーバーで地図を選びクリックで地図を切り替え、スマホではワンクリックで地図を選びもう一度クリックで地図を切り替えます。",
+      "${border.png}ボタン: 各地図の範囲を、地図ごとに色を替えた線で地図の上に表示します。<br>スライダーでは、範囲のある地図のサムネイルが同じ色の破線で囲まれ、絵地図・古地図のスライダーの中央にある地図は、範囲が色で塗られます。",
     "html.help_etc_hide_marker":
       "${hide_marker.png}ボタン: マーカーの表示/非表示を切り替えます。",
     "html.help_etc_marker_list":
@@ -444,6 +452,14 @@ const STRINGS: Record<string, Dict> = {
       "${search.png} button: searches places, addresses and the markers on this map.",
     "html.help_etc_search_markers":
       "${search.png} button: searches the markers on this map by name, address and description.",
+    "html.help_etc_memo":
+      "${memo.png} Button: Opens the list of map notes. Press and hold the map (right-click with a mouse) and choose “Add a note here” to leave a map note at that place. Notes are saved only in this browser on this device.",
+    "html.help_poi_annotation":
+      "Text such as translated place names or short notes (labels) may be placed on the map. Press a label that has a description to open its popup.",
+    "html.help_poi_annotation_list":
+      "Labels are listed as “Labels” in the list of the ${marker_list.png} button, and each layer can be shown or hidden.",
+    "html.help_etc_attr_cache":
+      "On the map information screen you can also download the tiles of the displayed map to this device in bulk, and delete the cache.",
     "control.zoom_in": "Zoom in",
     "control.zoom_out": "Zoom out",
     "control.home": "Return to Home Position",
@@ -532,7 +548,7 @@ const STRINGS: Record<string, Dict> = {
     "html.help_share_help":
       "${share.png} Button: Opens a screen for sharing this app on social networks and elsewhere.",
     "html.help_etc_border":
-      "${border.png} Button: Shows map borders.<br>On a PC, hover over a map to select it and click to switch; on a smartphone, tap once to select a map and tap again to switch.",
+      "${border.png} Button: Shows the extent of each map on the map as a line in a different color for each map.<br>In the sliders, the thumbnails of maps that have an extent get a dashed frame in the same color, and the extent of the map at the center of the historical or illustrated map slider is filled with color.",
     "html.help_etc_hide_marker":
       "${hide_marker.png} Button: Toggles marker visibility.",
     "html.help_etc_marker_list":
@@ -543,24 +559,14 @@ const STRINGS: Record<string, Dict> = {
 };
 
 /**
- * 層 B（<maplat-ui>）の上書き。画面の作りが旧 UI と違うために意味が変わった文言だけを、旧 UI の言語ファイル
- * より後に重ねる（旧 UI のファイルは旧 UI が使うので変えない）。
- *   - html.help_selection_content: 地図の切り替えがスライダーになったので、上書きをやめた
- *     （旧 UI の言語ファイルの「左下と右下のスライダー」の説明が、そのまま正しくなった）。
- *   - html.help_etc_border: 旧 UI の言語ファイルには「境界の内側をクリックして地図を切り替える」とあるが、
- *     旧 UI にも層 B にもその操作は無い（その一文だけを除き、ほかは言語ファイルの訳のまま）。
+ * 層 B（<maplat-ui>）の上書き。言語ファイルに無いキー（<maplat-ui> で足した文言）の、ja・en 以外の訳を持つ。
+ * 言語ファイルにあるキーは、言語ファイルの訳が正（ここでは上書きしない）。
+ *   - 言語ファイルに無いキーのうち、ヘルプの行（検索・地図メモ・表記・地図のキャッシュ）は、
+ *     その機能が出ているときだけヘルプに出る（#renderHelp）。
  *   - STRINGS にしか無いキー（control.zoom_in・slider.base 等）の ja・en 以外の訳。
  * 引く順は 言語 → 基底の言語 → en（overrides を参照）。
  */
 const OVERRIDES: Record<string, Dict> = {
-  ja: {
-    "html.help_etc_border":
-      "<img src='${border.png}'>ボタン: 地図の境界を表示します。<br>パソコンではマウスオーバーで地図を選びクリックで地図を切り替え、スマホではワンクリックで地図を選びもう一度クリックで地図を切り替えます。"
-  },
-  en: {
-    "html.help_etc_border":
-      "<img src='${border.png}'> Button: Shows map borders.<br>On a PC, hover over a map to select it and click to switch; on a smartphone, tap once to select a map and tap again to switch."
-  },
   de: {
     // 地図メモ
     "memo.control": "Kartennotizen",
@@ -731,6 +737,14 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}-Taste: Sucht Orte, Adressen und die Marker auf dieser Karte.",
     "html.help_etc_search_markers":
       "${search.png}-Taste: Durchsucht die Marker auf dieser Karte nach Name, Adresse und Beschreibung.",
+    "html.help_etc_memo":
+      "${memo.png}-Taste: Öffnet die Liste der Kartennotizen. Halten Sie die Karte gedrückt (mit der Maus: Rechtsklick) und wählen Sie „Hier Notiz hinzufügen“, um an dieser Stelle eine Kartennotiz zu hinterlassen. Notizen werden nur in diesem Browser auf diesem Gerät gespeichert.",
+    "html.help_poi_annotation":
+      "Auf der Karte können Texte wie übersetzte Ortsnamen oder kurze Erläuterungen (Beschriftungen) stehen. Tippen Sie auf eine Beschriftung mit Beschreibung, um ihre Sprechblase zu öffnen.",
+    "html.help_poi_annotation_list":
+      "Beschriftungen stehen in der Liste der ${marker_list.png}-Taste unter „Beschriftungen“; jede Ebene lässt sich ein- oder ausblenden.",
+    "html.help_etc_attr_cache":
+      "Auf dem Bildschirm mit den Karteninformationen können Sie außerdem die Kacheln der angezeigten Karte gesammelt auf dieses Gerät laden und den Cache löschen.",
     "control.zoom_in": "Vergrößern",
     "control.zoom_out": "Verkleinern",
     "control.compass_north": "Norden nach oben drehen",
@@ -739,9 +753,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "Vorherige Karte",
     "slider.next": "Nächste Karte",
     "menu.poi_candidates": "Standort wählen",
-    "html.share_qr": "QR-Code",
-    "html.help_etc_border":
-      "<img src='${border.png}'>-Taste: Zeigt die Kartenrandlinien an.<br>Auf einem PC wählen Sie eine Karte mit der Maus aus und wechseln sie durch einen Klick, auf einem Smartphone wählen Sie eine Karte durch einen Klick aus und wechseln sie durch einen weiteren Klick."
+    "html.share_qr": "QR-Code"
   },
   es: {
     // 地図メモ
@@ -911,6 +923,14 @@ const OVERRIDES: Record<string, Dict> = {
       "Botón ${search.png}: busca lugares, direcciones y los marcadores de este mapa.",
     "html.help_etc_search_markers":
       "Botón ${search.png}: busca los marcadores de este mapa por nombre, dirección y descripción.",
+    "html.help_etc_memo":
+      "Botón ${memo.png}: abre la lista de notas del mapa. Mantenga pulsado el mapa (con el ratón, clic derecho) y elija «Añadir una nota aquí» para dejar una nota del mapa en ese lugar. Las notas se guardan solo en este navegador de este dispositivo.",
+    "html.help_poi_annotation":
+      "En el mapa puede haber textos como traducciones de topónimos o breves explicaciones (rótulos). Pulse un rótulo que tenga descripción para abrir su globo.",
+    "html.help_poi_annotation_list":
+      "Los rótulos aparecen en la lista del botón ${marker_list.png} como «Rótulos», y cada capa se puede mostrar u ocultar.",
+    "html.help_etc_attr_cache":
+      "En la pantalla de información del mapa también puede descargar de una vez las teselas del mapa mostrado en este dispositivo y borrar la caché.",
     "control.zoom_in": "Acercar",
     "control.zoom_out": "Alejar",
     "control.compass_north": "Orientar al norte",
@@ -919,9 +939,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "Mapa anterior",
     "slider.next": "Mapa siguiente",
     "menu.poi_candidates": "Elegir un lugar",
-    "html.share_qr": "Código QR",
-    "html.help_etc_border":
-      "Botón <img src='${border.png}'>: muestra los límites de los mapas.<br>En un PC, seleccione un mapa pasando el ratón por encima y cambie de mapa con un clic; en un teléfono, seleccione un mapa con un clic y cambie de mapa con otro clic."
+    "html.share_qr": "Código QR"
   },
   fr: {
     // 地図メモ
@@ -1097,6 +1115,14 @@ const OVERRIDES: Record<string, Dict> = {
       "Bouton ${search.png} : recherche des lieux, des adresses et les marqueurs de cette carte.",
     "html.help_etc_search_markers":
       "Bouton ${search.png} : recherche les marqueurs de cette carte par nom, adresse et description.",
+    "html.help_etc_memo":
+      "Bouton ${memo.png} : ouvre la liste des notes de la carte. Appuyez longuement sur la carte (clic droit avec la souris) et choisissez « Ajouter une note ici » pour laisser une note de la carte à cet endroit. Les notes sont enregistrées uniquement dans ce navigateur, sur cet appareil.",
+    "html.help_poi_annotation":
+      "La carte peut porter des textes tels que des traductions de noms de lieux ou de courtes explications (libellés). Touchez un libellé qui a une description pour ouvrir sa bulle.",
+    "html.help_poi_annotation_list":
+      "Les libellés figurent dans la liste du bouton ${marker_list.png} sous « Libellés » ; chaque couche peut être affichée ou masquée.",
+    "html.help_etc_attr_cache":
+      "L'écran d'informations de la carte permet aussi de télécharger en une fois les tuiles de la carte affichée sur cet appareil, et de vider le cache.",
     "control.zoom_in": "Zoom avant",
     "control.zoom_out": "Zoom arrière",
     "control.compass_north": "Orienter vers le nord",
@@ -1105,9 +1131,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "Carte précédente",
     "slider.next": "Carte suivante",
     "menu.poi_candidates": "Choisir un lieu",
-    "html.share_qr": "Code QR",
-    "html.help_etc_border":
-      "Bouton <img src='${border.png}'> : affiche les limites des cartes.<br>Sur PC, sélectionnez une carte en la survolant avec la souris puis changez de carte d'un clic ; sur smartphone, sélectionnez une carte d'un premier clic et changez de carte d'un second clic."
+    "html.share_qr": "Code QR"
   },
   id: {
     // 地図メモ
@@ -1271,6 +1295,14 @@ const OVERRIDES: Record<string, Dict> = {
       "Tombol ${search.png}: mencari tempat, alamat, dan penanda di peta ini.",
     "html.help_etc_search_markers":
       "Tombol ${search.png}: mencari penanda di peta ini berdasarkan nama, alamat, dan deskripsi.",
+    "html.help_etc_memo":
+      "Tombol ${memo.png}: membuka daftar catatan peta. Tekan lama pada peta (klik kanan dengan mouse) lalu pilih “Tambah catatan di sini” untuk meninggalkan catatan peta di tempat itu. Catatan hanya disimpan di browser ini pada perangkat ini.",
+    "html.help_poi_annotation":
+      "Di peta mungkin ada teks seperti terjemahan nama tempat atau penjelasan singkat (label). Tekan label yang memiliki deskripsi untuk membuka gelembung infonya.",
+    "html.help_poi_annotation_list":
+      "Label tercantum sebagai “Label” dalam daftar tombol ${marker_list.png}, dan setiap lapisan dapat ditampilkan atau disembunyikan.",
+    "html.help_etc_attr_cache":
+      "Di layar informasi peta, Anda juga dapat mengunduh sekaligus ubin peta yang ditampilkan ke perangkat ini dan menghapus cache.",
     "control.zoom_in": "Perbesar",
     "control.zoom_out": "Perkecil",
     "control.compass_north": "Arahkan ke utara",
@@ -1279,9 +1311,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "Peta sebelumnya",
     "slider.next": "Peta berikutnya",
     "menu.poi_candidates": "Pilih tempat",
-    "html.share_qr": "Kode QR",
-    "html.help_etc_border":
-      "Tombol <img src='${border.png}'>: menampilkan garis batas peta.<br>Di PC, pilih peta dengan mengarahkan mouse lalu klik untuk mengganti peta; di ponsel, pilih peta dengan satu ketukan dan ganti peta dengan ketukan berikutnya."
+    "html.share_qr": "Kode QR"
   },
   ko: {
     // 地図メモ
@@ -1442,6 +1472,14 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}버튼: 장소·주소와 이 지도의 마커를 검색합니다.",
     "html.help_etc_search_markers":
       "${search.png}버튼: 이 지도의 마커를 이름, 주소, 설명으로 검색합니다.",
+    "html.help_etc_memo":
+      "${memo.png}버튼: 지도 메모 목록을 엽니다. 지도를 길게 누르고(마우스는 오른쪽 클릭) ‘여기에 메모 추가’를 선택하면 그 위치에 지도 메모를 남길 수 있습니다. 메모는 이 기기의 이 브라우저에만 저장됩니다.",
+    "html.help_poi_annotation":
+      "지도 위에 지명의 번역이나 짧은 설명 같은 글자(표기)가 놓여 있는 경우가 있습니다. 설명이 있는 표기를 누르면 말풍선이 열립니다.",
+    "html.help_poi_annotation_list":
+      "표기는 ${marker_list.png}버튼의 목록에 ‘표기’로 나열되며, 레이어별로 표시/숨기기를 전환할 수 있습니다.",
+    "html.help_etc_attr_cache":
+      "지도 정보 화면에서는 표시 중인 지도의 타일을 이 기기에 일괄 다운로드하거나 캐시를 삭제할 수도 있습니다.",
     "control.zoom_in": "확대",
     "control.zoom_out": "축소",
     "control.compass_north": "북쪽을 위로",
@@ -1450,9 +1488,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "이전 지도",
     "slider.next": "다음 지도",
     "menu.poi_candidates": "스팟 선택",
-    "html.share_qr": "QR 코드",
-    "html.help_etc_border":
-      "<img src='${border.png}'>버튼: 지도의 경계를 표시합니다.<br>PC에서는 마우스를 올려 지도를 선택하고 클릭하여 전환합니다. 스마트폰에서는 한 번 탭하여 지도를 선택하고, 다시 탭하여 전환합니다."
+    "html.share_qr": "QR 코드"
   },
   th: {
     // 地図メモ
@@ -1611,6 +1647,14 @@ const OVERRIDES: Record<string, Dict> = {
       "ปุ่ม ${search.png}: ค้นหาสถานที่ ที่อยู่ และหมุดบนแผนที่นี้",
     "html.help_etc_search_markers":
       "ปุ่ม ${search.png}: ค้นหาหมุดบนแผนที่นี้จากชื่อ ที่อยู่ และคำอธิบาย",
+    "html.help_etc_memo":
+      "ปุ่ม ${memo.png}: เปิดรายการบันทึกบนแผนที่ กดแผนที่ค้างไว้ (ถ้าใช้เมาส์ให้คลิกขวา) แล้วเลือก “เพิ่มบันทึกที่นี่” เพื่อทิ้งบันทึกบนแผนที่ไว้ที่ตำแหน่งนั้น บันทึกจะเก็บไว้ในเบราว์เซอร์นี้บนอุปกรณ์นี้เท่านั้น",
+    "html.help_poi_annotation":
+      "บนแผนที่อาจมีข้อความ เช่น คำแปลชื่อสถานที่หรือคำอธิบายสั้น ๆ (ป้ายกำกับ) วางอยู่ แตะป้ายกำกับที่มีคำอธิบายเพื่อเปิดกล่องข้อความ",
+    "html.help_poi_annotation_list":
+      "ป้ายกำกับจะอยู่ในรายการของปุ่ม ${marker_list.png} ในชื่อ “ป้ายกำกับ” และสลับแสดง/ซ่อนได้ทีละเลเยอร์",
+    "html.help_etc_attr_cache":
+      "ในหน้าข้อมูลแผนที่ ยังดาวน์โหลดไทล์ของแผนที่ที่แสดงอยู่ลงในอุปกรณ์นี้พร้อมกันทั้งหมด และลบแคชได้ด้วย",
     "control.zoom_in": "ซูมเข้า",
     "control.zoom_out": "ซูมออก",
     "control.compass_north": "หันทิศเหนือขึ้นด้านบน",
@@ -1619,9 +1663,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "แผนที่ก่อนหน้า",
     "slider.next": "แผนที่ถัดไป",
     "menu.poi_candidates": "เลือกสถานที่",
-    "html.share_qr": "คิวอาร์โค้ด",
-    "html.help_etc_border":
-      "ปุ่ม <img src='${border.png}'>: แสดงเส้นขอบเขตของแผนที่<br>บนคอมพิวเตอร์ ให้เลื่อนเมาส์ไปเลือกแผนที่แล้วคลิกเพื่อสลับ ส่วนบนสมาร์ตโฟน ให้แตะหนึ่งครั้งเพื่อเลือกแผนที่ แล้วแตะอีกครั้งเพื่อสลับ"
+    "html.share_qr": "คิวอาร์โค้ด"
   },
   vi: {
     // 地図メモ
@@ -1784,6 +1826,14 @@ const OVERRIDES: Record<string, Dict> = {
       "Nút ${search.png}: Tìm địa điểm, địa chỉ và các điểm đánh dấu trên bản đồ này.",
     "html.help_etc_search_markers":
       "Nút ${search.png}: Tìm các điểm đánh dấu trên bản đồ này theo tên, địa chỉ và mô tả.",
+    "html.help_etc_memo":
+      "Nút ${memo.png}: Mở danh sách ghi chú bản đồ. Nhấn giữ trên bản đồ (với chuột thì nhấp phải) rồi chọn “Thêm ghi chú tại đây” để để lại ghi chú bản đồ ở vị trí đó. Ghi chú chỉ được lưu trong trình duyệt này trên thiết bị này.",
+    "html.help_poi_annotation":
+      "Trên bản đồ có thể có các dòng chữ như bản dịch tên địa danh hoặc lời giải thích ngắn (nhãn). Nhấn vào nhãn có phần mô tả để mở bong bóng thông tin.",
+    "html.help_poi_annotation_list":
+      "Các nhãn được liệt kê là “Nhãn” trong danh sách của nút ${marker_list.png}, và có thể bật/tắt hiển thị cho từng lớp.",
+    "html.help_etc_attr_cache":
+      "Trong màn hình thông tin bản đồ, bạn cũng có thể tải hàng loạt các ô của bản đồ đang hiển thị về thiết bị này và xóa bộ nhớ đệm.",
     "control.zoom_in": "Phóng to",
     "control.zoom_out": "Thu nhỏ",
     "control.compass_north": "Hướng bắc lên trên",
@@ -1792,9 +1842,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "Bản đồ trước",
     "slider.next": "Bản đồ tiếp theo",
     "menu.poi_candidates": "Chọn điểm đánh dấu",
-    "html.share_qr": "Mã QR",
-    "html.help_etc_border":
-      "Nút <img src='${border.png}'>: Hiển thị đường viền bản đồ.<br>Trên máy tính, chọn bản đồ bằng cách di chuột và nhấp để chuyển bản đồ, trên điện thoại, nhấp một lần để chọn và nhấp lần nữa để chuyển."
+    "html.share_qr": "Mã QR"
   },
   zh: {
     // 地図メモ
@@ -1942,6 +1990,14 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}按钮：搜索地点、地址以及此地图上的标记。",
     "html.help_etc_search_markers":
       "${search.png}按钮：按名称、地址和说明搜索此地图上的标记。",
+    "html.help_etc_memo":
+      "${memo.png}按钮：打开地图备忘的列表。长按地图（用鼠标则右键单击）并选择“在此添加备忘”，即可在该位置留下地图备忘。备忘只保存在这台设备的这个浏览器中。",
+    "html.help_poi_annotation":
+      "地图上可能放有地名译文或简短说明等文字（标注）。点击带有说明的标注，会打开气泡。",
+    "html.help_poi_annotation_list":
+      "标注会以“标注”之名列在${marker_list.png}按钮的列表中，可按图层切换显示/隐藏。",
+    "html.help_etc_attr_cache":
+      "在地图信息界面中，还可以把显示中地图的瓦片批量下载到本设备，也可以删除缓存。",
     "control.zoom_in": "放大",
     "control.zoom_out": "缩小",
     "control.compass_north": "正北朝上",
@@ -1950,9 +2006,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "上一张地图",
     "slider.next": "下一张地图",
     "menu.poi_candidates": "选择场所",
-    "html.share_qr": "二维码",
-    "html.help_etc_border":
-      "<img src='${border.png}'>按钮：显示地图边界。<br>在电脑上用鼠标移到想看的地图上并点击切换；在手机上先点击选择地图，再次点击即可切换。"
+    "html.share_qr": "二维码"
   },
   "zh-TW": {
     // 地図メモ
@@ -2100,6 +2154,14 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}按鈕：搜尋地點、地址以及此地圖上的標記。",
     "html.help_etc_search_markers":
       "${search.png}按鈕：依名稱、地址和說明搜尋此地圖上的標記。",
+    "html.help_etc_memo":
+      "${memo.png}按鈕：開啟地圖備忘的清單。長按地圖（使用滑鼠則按右鍵），選擇「在此新增備忘」，即可在該位置留下地圖備忘。備忘只會儲存在這台裝置的這個瀏覽器中。",
+    "html.help_poi_annotation":
+      "地圖上可能放有地名譯文或簡短說明等文字（標註）。點按附有說明的標註，會開啟氣泡視窗。",
+    "html.help_poi_annotation_list":
+      "標註會以「標註」之名列在${marker_list.png}按鈕的清單中，可依圖層切換顯示／隱藏。",
+    "html.help_etc_attr_cache":
+      "在地圖資訊畫面中，也可以將顯示中地圖的圖磚批次下載到本裝置，並可刪除快取。",
     "control.zoom_in": "放大",
     "control.zoom_out": "縮小",
     "control.compass_north": "北方朝上",
@@ -2108,9 +2170,7 @@ const OVERRIDES: Record<string, Dict> = {
     "slider.prev": "上一張地圖",
     "slider.next": "下一張地圖",
     "menu.poi_candidates": "選擇景點",
-    "html.share_qr": "QR 碼",
-    "html.help_etc_border":
-      "<img src='${border.png}'>按鈕：顯示地圖邊界線。<br>在電腦上以滑鼠移到想看的地圖上並點擊切換；在手機上先點一下選擇地圖，再點一下即可切換。"
+    "html.share_qr": "QR 碼"
   }
 };
 

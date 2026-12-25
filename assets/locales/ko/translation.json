@@ -47,7 +47,7 @@
     "help_etc_attr": "<img src='${attr.png}'>버튼: 지금 표시되어 있는 지도의 작성자, 소유자, 라이센스 등 각종 정보가 표시됩니다.",
     "help_etc_help": "<img src='${help.png}'>버튼: 이 도움말이 표시됩니다.",
     "help_share_help": "<img src='${share.png}'>버튼: SNS 등에 앱 공유 화면이 표시됩니다.",
-    "help_etc_border": "<img src='${border.png}'>버튼: 지도의 경계를 표시합니다.<br>경계 안쪽을 클릭해서 지도를 변경할 수도 있습니다.<br>PC에서는 마우스를 올려 지도를 선택하고 클릭하여 전환합니다. 스마트폰에서는 한 번 탭하여 지도를 선택하고, 다시 탭하여 전환합니다.",
+    "help_etc_border": "<img src='${border.png}'>버튼: 각 지도의 범위를 지도마다 색을 달리한 선으로 지도 위에 표시합니다.<br>슬라이더에서는 범위가 있는 지도의 섬네일이 같은 색의 점선으로 둘러싸이고, 그림 지도나 고지도 슬라이더의 가운데에 있는 지도는 범위가 색으로 칠해집니다.",
     "help_etc_hide_marker": "<img src='${hide_marker.png}'>버튼: 마커 표시/숨기기를 전환합니다.",
     "help_etc_marker_list": "<img src='${marker_list.png}'>버튼: 마커 레이어별 표시/숨기기를 전환하는 화면이 표시됩니다.",
     "help_etc_slider": "<img src='${slider.png}'>슬라이더: 표시 중인 지도의 투명도를 조정하여 베이스맵이 비쳐 보이게 합니다.<br>그림 지도나 고지도를 표시할 때만 작동하며, 베이스맵을 표시할 때는 작동하지 않습니다.",

@@ -150,7 +150,7 @@ describe("ヘルプ（旧 maplat_control.ts の Maplat・ui_init.ts の modal_he
     ui.enableMarkerList = true;
     expect(items().length).toBe(7);
     expect(items().some(t => t.includes("social networks"))).toBe(true);
-    expect(items().some(t => t.includes("Shows map borders"))).toBe(true);
+    expect(items().some(t => t.includes("Shows the extent of each map"))).toBe(true);
     expect(items().some(t => t.includes("Toggles marker visibility"))).toBe(
       true
     );

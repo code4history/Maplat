@@ -242,8 +242,9 @@ const UI_ATTRS: readonly AttrDef[] = [
   ATTR_PWA_SCOPE
 ];
 const UI_ATTR_BY_NAME = new Map(UI_ATTRS.map(d => [d.attr, d]));
-/** ヘルプの付随の行を出し入れする属性（旧 CSS の .share_help・.border_help 等と同じ条件。検索の行も同じ出し入れ）。 */
+/** ヘルプの付随の行を出し入れする属性（旧 CSS の .share_help・.border_help 等と同じ条件。検索・地図メモの行も同じ出し入れ）。 */
 const HELP_GATED_ATTRS = new Set<AttrDef>([
+  ATTR_ENABLE_MEMO,
   ATTR_ENABLE_SHARE,
   ATTR_ENABLE_BORDER,
   ATTR_ENABLE_HIDE_MARKER,
@@ -482,6 +483,7 @@ const HELP_ICONS: Record<string, string> = {
   border: "layer-group",
   hide_marker: "map-pin",
   marker_list: "list",
+  memo: "note-sticky",
   search: "magnifying-glass"
 };
 
@@ -4323,6 +4325,12 @@ export class MaplatUiElement extends BaseElement {
     section("p", "html.help_gps_content");
     section("h4", "html.help_poi_title");
     section("p", "html.help_poi_content");
+    // 設定ファイルに表記レイヤーがあるときだけ（一覧の説明は、一覧のボタンも出ているときだけ）
+    if (this.#annotation.layers.length > 0) {
+      section("p", "html.help_poi_annotation");
+      if (!this.#el.markerListButton.hidden)
+        section("p", "html.help_poi_annotation_list");
+    }
     section("h4", "html.help_etc_title");
     const list = document.createElement("ul");
     list.className = "help-list";
@@ -4332,6 +4340,13 @@ export class MaplatUiElement extends BaseElement {
       list.appendChild(li);
     };
     item("html.help_etc_attr");
+    // 地図情報の画面にタイルのキャッシュの欄が出るときだけ、地図情報の行に 1 文足す
+    const app = this.#app;
+    if (app && this.#appReady && this.#cacheAvailable(app)) {
+      const li = list.lastElementChild as HTMLElement;
+      li.appendChild(document.createElement("br"));
+      this.#appendHelpHtml(li, this.t("html.help_etc_attr_cache"));
+    }
     item("html.help_etc_help");
     if (this.#parseOwnAttribute(ATTR_ENABLE_SHARE) === true)
       item("html.help_share_help");
@@ -4349,7 +4364,9 @@ export class MaplatUiElement extends BaseElement {
             ? "html.help_etc_search"
             : "html.help_etc_search_markers"
       );
-    item("html.help_etc_slider");
+    if (!this.#el.memoButton.hidden) item("html.help_etc_memo");
+    // 透過度のスライダーは、重ね表示でないとき（overlay="false"）は出ないので、説明も出さない
+    if (!this.#el.slider.hidden) item("html.help_etc_slider");
     body.appendChild(list);
     // 旧と同じ末尾のクレジット（href は固定値。DOM で組む）
     const footer = document.createElement("p");
@@ -4503,6 +4520,12 @@ export class MaplatUiElement extends BaseElement {
       "marker-list",
       "list",
       !this.#el.markerListButton.hidden
+    );
+    this.#helpFigureVisible(
+      bottomRight,
+      "memo",
+      "note-sticky",
+      !this.#el.memoButton.hidden
     );
     ui.appendChild(bottomRight);
 

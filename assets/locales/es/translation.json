@@ -47,7 +47,7 @@
     "help_etc_attr": "Botón <img src='${attr.png}'>: muestra información variada del mapa actual (creador, colaborador, licencia, etc.).",
     "help_etc_help": "Botón <img src='${help.png}'>: muestra esta ayuda.",
     "help_share_help": "Botón <img src='${share.png}'>: permite compartir esta aplicación en redes sociales, etc.",
-    "help_etc_border": "Botón <img src='${border.png}'>: muestra los límites de los mapas.<br>También puede cambiar de mapa haciendo clic dentro de un límite.<br>En un PC, seleccione un mapa pasando el ratón por encima y cambie de mapa con un clic; en un teléfono, seleccione un mapa con un clic y cambie de mapa con otro clic.",
+    "help_etc_border": "Botón <img src='${border.png}'>: muestra en el mapa la extensión de cada mapa con una línea de un color distinto para cada uno.<br>En los controles deslizantes, las miniaturas de los mapas que tienen extensión se enmarcan con una línea discontinua del mismo color, y la extensión del mapa situado en el centro del control de mapas históricos o ilustrados se rellena de color.",
     "help_etc_hide_marker": "Botón <img src='${hide_marker.png}'>: muestra u oculta los marcadores.",
     "help_etc_marker_list": "Botón <img src='${marker_list.png}'>: muestra una pantalla para mostrar u ocultar cada capa de marcadores.",
     "help_etc_slider": "Control <img src='${slider.png}'>: ajusta la transparencia del mapa mostrado para que se vea el mapa base.<br>Solo funciona al mostrar mapas históricos o ilustrados; no funciona al mostrar mapas base.",

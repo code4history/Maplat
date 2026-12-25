@@ -47,7 +47,7 @@
     "help_etc_attr": "Tombol <img src='${attr.png}'>: menampilkan berbagai informasi peta yang sedang ditampilkan (pembuat, kontributor, lisensi, dll.).",
     "help_etc_help": "Tombol <img src='${help.png}'>: menampilkan bantuan ini.",
     "help_share_help": "Tombol <img src='${share.png}'>: membagikan aplikasi ini ke media sosial, dll.",
-    "help_etc_border": "Tombol <img src='${border.png}'>: menampilkan garis batas peta.<br>Anda juga dapat mengganti peta dengan mengeklik bagian dalam batas.<br>Di PC, pilih peta dengan mengarahkan mouse lalu klik untuk mengganti peta; di ponsel, pilih peta dengan satu ketukan dan ganti peta dengan ketukan berikutnya.",
+    "help_etc_border": "Tombol <img src='${border.png}'>: menampilkan cakupan setiap peta di atas peta dengan garis yang warnanya berbeda untuk tiap peta.<br>Pada penggeser, gambar mini peta yang memiliki cakupan diberi bingkai putus-putus berwarna sama, dan cakupan peta di tengah penggeser peta bersejarah atau bergambar diisi dengan warna.",
     "help_etc_hide_marker": "Tombol <img src='${hide_marker.png}'>: menampilkan/menyembunyikan penanda.",
     "help_etc_marker_list": "Tombol <img src='${marker_list.png}'>: menampilkan layar untuk menampilkan/menyembunyikan tiap lapisan penanda.",
     "help_etc_slider": "Penggeser <img src='${slider.png}'>: mengatur transparansi peta yang ditampilkan sehingga peta dasar dapat terlihat.<br>Hanya berfungsi saat menampilkan peta bersejarah atau bergambar; tidak berfungsi saat menampilkan peta dasar.",
