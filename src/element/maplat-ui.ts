@@ -33,6 +33,7 @@ import {
   buildSlideAttrs,
   formatAttributeValue,
   parseAttributeValue,
+  resolveIconAnimation,
   sanitizeHtml,
   sanitizeIiifHtml,
   type AttrDef,
@@ -66,6 +67,7 @@ import { loadLanguage, translateKey } from "./i18n";
 import { normalizeLang, pickLocalized } from "../headless/lang";
 import { initPwa } from "./pwa";
 import { buildPoiBody } from "./poi-html";
+import { createPinIcon } from "./pin-icon";
 import { renderQr } from "./share";
 import {
   copyText,
@@ -135,6 +137,8 @@ export type CompassAction = "auto" | "north" | "rotation";
 export interface MaplatMenuItem {
   /** 画像の URL（http/https・相対 URL だけを画像にする。`poi_safe.ts` の許可リスト） */
   icon?: string;
+  /** `icon` がコマを並べた画像（POI の `iconAnimation` の `"sprite"`）なら、その値。1 コマ目だけを出す */
+  iconAnimation?: unknown;
   /** 文言（`html: false` のときは文字として入れる） */
   text: string;
   /** `text` を HTML として入れるか（既定: 真。POI の名前は偽で文字として入れる） */
@@ -6289,10 +6293,10 @@ export class MaplatUiElement extends BaseElement {
       const chevron = document.createElement("span");
       chevron.className = "chevron";
       chevron.setAttribute("aria-hidden", "true");
-      const icon = document.createElement("img");
-      icon.className = "icon";
-      icon.alt = "";
-      icon.src = poiIconUrl(this.#defaultPin(), layer.icon);
+      const icon = createPinIcon(
+        poiIconUrl(this.#defaultPin(), layer.icon),
+        layer.iconAnimation
+      );
       const text = document.createElement("span");
       text.className = "name";
       text.textContent = name;
@@ -6337,12 +6341,16 @@ export class MaplatUiElement extends BaseElement {
         button.setAttribute("part", "marker-list-poi");
         const id = poiKey(poi);
         if (id !== undefined) button.dataset.poiId = id;
-        const pin = document.createElement("img");
-        pin.className = "icon";
-        pin.alt = "";
-        pin.src = annotation
-          ? poiIconUrl(this.#defaultPin(), layer.icon)
-          : poiIconUrl(this.#defaultPin(), poi.icon, layer.icon);
+        const pin = annotation
+          ? createPinIcon(poiIconUrl(this.#defaultPin(), layer.icon))
+          : createPinIcon(
+              poiIconUrl(this.#defaultPin(), poi.icon, layer.icon),
+              resolveIconAnimation(
+                poi.iconAnimation,
+                undefined,
+                layer.iconAnimation
+              )
+            );
         const label = document.createElement("span");
         label.className = "name";
         label.textContent = annotation
@@ -6487,6 +6495,7 @@ export class MaplatUiElement extends BaseElement {
   #poiMenuItems(): MaplatMenuItem[] {
     return this.#poiMenuList.map(datum => ({
       icon: poiIconUrl(this.#defaultPin(), datum.icon),
+      iconAnimation: datum.iconAnimation,
       // 名前は信頼できない POI データ: 文字として入れる（旧は escapeHtml して HTML に組んでいた）
       text: this.translateText(datum.name) || "",
       html: false,
@@ -6568,11 +6577,7 @@ export class MaplatUiElement extends BaseElement {
       button.dataset.index = `${index}`;
       const src = item.icon === undefined ? undefined : safeImageUrl(item.icon);
       if (src !== undefined) {
-        const icon = document.createElement("img");
-        icon.className = "icon";
-        icon.alt = "";
-        icon.src = src;
-        button.appendChild(icon);
+        button.appendChild(createPinIcon(src, item.iconAnimation));
       }
       const text = document.createElement("span");
       text.className = "name";

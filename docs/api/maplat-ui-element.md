@@ -829,6 +829,10 @@ property, and the values in the app's setting file or in a POI file are passed t
 - **Kinds**: `"pulse"` (the size pulsates), `"ripple"` (a ring spreads from the foot of
   the marker), `"bounce"` (the marker hops) and `false` (does not move). The value on a
   marker wins over the value on its layer.
+- **Frame-by-frame pictures**: with
+  `{ "type": "sprite", "width": 40, "height": 48, "frames": 8, "fps": 10 }` the marker's `icon` is read as
+  one picture holding 8 frames of 40 × 48 px side by side, and the frames are played in turn. The marker list and
+  the menu of overlapping markers show the first frame.
 - **Only while selected**: with `"when": "selected"` the marker moves only while it is
   selected, whether it was pressed on the map or its row was pressed in the marker list or
   in the search results.

@@ -65,6 +65,23 @@
           },
           "lnglat": [139.5333, 36.2487],
           "iconAnimation": { "type": "bounce", "when": "selected" }
+        },
+        {
+          "id": "place-festival",
+          "name": { "ja": "祭りの会場", "en": "Festival site" },
+          "desc": {
+            "ja": "コマを並べた 1 枚の画像を、順に出して動かします（sprite）。",
+            "en": "Plays the frames laid out in one picture (sprite)."
+          },
+          "lnglat": [139.5321, 36.2482],
+          "icon": "img/animated_flag.png",
+          "iconAnimation": {
+            "type": "sprite",
+            "width": 40,
+            "height": 48,
+            "frames": 8,
+            "fps": 10
+          }
         }
       ]
     }
