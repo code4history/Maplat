@@ -87,7 +87,8 @@
       if (new URLSearchParams(location.search).has("always-gps"))
         ui.setAttribute("always-gps-on", "");
       // ?app=<appID> で開く設定ファイル（apps/<appID>.json）を替える（既定は sample。app-id は起動時のみのキー）
-      //   ?app=annotation-sample は表記レイヤー（設定ファイルの annotations。架空の地名）の見本
+      //   ?app=annotation-sample は表記レイヤー（設定ファイルの annotations。架空の地名）の見本、
+      //   ?app=annotation-sample-3000 は上限（3,000 件）の見本
       const appParam = new URLSearchParams(location.search).get("app");
       if (appParam && /^[\w-]+$/.test(appParam))
         ui.setAttribute("app-id", appParam);

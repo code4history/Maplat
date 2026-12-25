@@ -1,28 +1,26 @@
 // <maplat-ui> の表記レイヤー（地図の上に、翻訳や説明の文字を置く）。
 //
 //   - 表記は、作り手がアプリの設定ファイルの `annotations` に書いて配るもの（利用者が足す地図メモとは別）
-//   - 文字は、層 A の POI レイヤー（表記 1 レイヤーが POI レイヤー 1 つ）に、文字の画像（SVG）を持つ POI として
-//     渡す。座標の変換・地図を切り替えたときの描き直し・古地図の座標の扱い・範囲の外の扱いは層 A が行う
-//     （層 A には、文字を直接置く口は無い。このため Core の変更は要らない）
-//   - 表記のレイヤーは、ページのマーカー（POI）のレイヤーとは別の id（ANNOTATION_LAYER_PREFIX）で、
-//     表示の切り替え（showPoiLayer・hidePoiLayer）はレイヤーごとに独立している。マーカーの一覧にも並ぶ
-//   - 設定ファイルの表記レイヤーは、地図が準備できたら常に層 A に在る。拡大の範囲・今の地図の外にいる間は
-//     中身（pois）だけを空にする（レイヤーごと外すと、隠した状態が状態 URL から落ちるため）
-//   - 言語が替わると文字の画像を作り直し、見える表記が替わったレイヤーだけを描き直す（地図の描き直しは重いので）
-//   - 文字の画像は通常のものだけを先に作り、選ばれたときの画像（selectedIcon）は選ばれた表記だけ、選ぶ直前に作る
+//   - 文字は、層 A の文字のレイヤー（機能名 text-layer。setTextLayer ほか）に、表記 1 レイヤーを文字のレイヤー
+//     1 つとして渡す。見た目（書体・縁・下地）・重なりの間引き・拡大の範囲・地図ごとの出し分け・座標の変換・
+//     古地図の座標の扱いは層 A が行うので、ここには持たない
+//   - 層 A を呼ぶのは 3 つの契機だけ: 準備の完了・言語の切り替え・設定ファイルの差し替え（視点の変化・地図の切り替えでは
+//     呼ばない）。同じ言語・同じ設定ファイルなら呼び直さない
+//   - 口の無い層 A（supports("text-layer") が偽、または supports が無い）では、表記を描かない。開発者に 1 回だけ知らせ、
+//     ほかの機能は変えない（文字を別の描き方で代用しない）
+//   - 表記のレイヤーは、ページのマーカー（POI）とは別のもの。「マーカーを隠す」は表記を隠さず、表記の表示の切り替え
+//     （showTextLayer・hideTextLayer）はレイヤーごとに独立している。隠した状態は層 A が覚え、状態 URL（ht）に載る
+//   - マーカーの一覧の表記の行は、設定ファイルの表記と、層 A の listTextLayers の hide から作る
+//   - 説明（desc）のある表記だけが押せる（clickable）。押すと層 A が clickText を出し、吹き出しを開く
 //   - 通信・読み込みの API は持たない（spec/element-annotation.spec.ts がソースの文字列で確かめる）
 import type { MaplatAppElement, MaplatPoi } from "@maplat/core/common";
 import {
   ANNOTATIONS_KEY,
-  annotationFontStack,
-  buildAnnotationIcon,
-  isAnnotationKey,
+  annotationIdOfKey,
   parseAnnotations,
-  selectAnnotations,
-  type AnnotationIcon,
+  wrapAnnotationText,
   type AnnotationItem,
-  type AnnotationLayer,
-  type MeasureText
+  type AnnotationLayer
 } from "../headless/annotation";
 import { pickLocalized } from "../headless/lang";
 
@@ -46,47 +44,46 @@ export interface AnnotationHost {
   app(): MaplatAppElement | null;
   /** アプリの設定ファイルの中身（無ければ null）。 */
   appData(): Readonly<Record<string, unknown>> | null;
-  /** 今表示している地図の id。 */
-  mapId(): string | null;
-  /** 今の拡大（Web メルカトルの zoom。分からなければ undefined）。 */
-  zoom(): number | undefined;
   call(name: string, fn: (app: MaplatAppElement) => unknown): void;
-  /** 開発者への知らせ（設定の誤り）。 */
+  /** 開発者への知らせ（設定の誤り・口が無いこと）。 */
   warn(message: string): void;
 }
 
-/** canvas で文字の幅を測る関数を作る元（OffscreenCanvas が無い環境では undefined で、見積もりを使う）。 */
-function canvasContext(): OffscreenCanvasRenderingContext2D | undefined {
-  if (typeof OffscreenCanvas === "undefined") return undefined;
-  try {
-    return new OffscreenCanvas(1, 1).getContext("2d") ?? undefined;
-  } catch {
-    return undefined;
-  }
+/** 層 A の文字のレイヤーの口のうち、ここで使う分（層 A の型の新しい名前を import しない）。 */
+interface TextLayerApp {
+  setTextLayer(id: string, layer: Record<string, unknown>): void;
+  removeTextLayer(id: string): boolean;
+  showTextLayer(id: string): void;
+  hideTextLayer(id: string): void;
+  listTextLayers(): Array<{ id: string; hide: boolean; count: number }>;
 }
 
-const ICON_CACHE_MAX = 4000;
-
-/** 層 A に足した表記の POI の出どころ（選ぶ直前に、選ばれたときの画像を作るため）。 */
-interface PoiSource {
-  layer: AnnotationLayer;
-  item: AnnotationItem;
+/** マーカーの一覧に出す表記レイヤー 1 つ。 */
+export interface AnnotationListLayer {
+  /** 層 A の文字のレイヤーの id（showTextLayer・hideTextLayer に渡す）。 */
+  key: string;
+  name: AnnotationLayer["name"];
+  hide: boolean;
+  pois: MaplatPoi[];
 }
+
+/** 表記 1 つの、吹き出し・一覧に使う POI の形（層 A の POI ではない。層 A には渡さない）。 */
+type AnnotationPoi = MaplatPoi & { namespaceID: string };
 
 export class AnnotationController {
   readonly #host: AnnotationHost;
   #raw: unknown = undefined;
   #layers: AnnotationLayer[] = [];
-  #ctx: OffscreenCanvasRenderingContext2D | undefined | null = null;
-  #icons = new Map<string, AnnotationIcon>();
-  /** 層 A に足してあるレイヤーと、その中身の並びの写し（同じ並びなら描き直さない）。 */
-  #drawn = new Map<string, string>();
-  /** レイヤーごとの「隠している」状態（描き直す間・外している間も覚えておく）。 */
+  /** 層 A に渡してある（言語・設定ファイル・口を付けた要素）。同じなら呼び直さない。 */
+  #drawn: { lang: string; raw: unknown; app: unknown } | undefined;
+  /** 層 A に渡してあるレイヤーの id。 */
+  #keys = new Set<string>();
+  /** 外す地図から片付けるときに覚えた、隠していたレイヤー（付け直すときに隠して始める）。 */
   #hidden = new Map<string, boolean>();
-  /** 補足の説明（desc）を持つ表記の POI の id（押したときに吹き出しを開く表記）。 */
-  #withDesc = new Set<string>();
-  /** 層 A に足した表記の POI の id → 出どころ。 */
-  #sources = new Map<string, PoiSource>();
+  /** 表記の POI（吹き出し・一覧用）。レイヤーの id → 表記の位置 → POI。 */
+  #pois = new Map<string, Map<number, AnnotationPoi>>();
+  #poisLang: string | undefined;
+  #unsupportedWarned = false;
 
   constructor(host: AnnotationHost) {
     this.#host = host;
@@ -106,205 +103,291 @@ export class AnnotationController {
     const { layers, warnings } = parseAnnotations(raw);
     // 表記が 1 つも残らないレイヤーは足さない
     this.#layers = layers.filter(layer => layer.items.length > 0);
-    this.#hidden.clear();
+    this.#pois.clear();
     for (const message of warnings) this.#host.warn(message);
   }
 
-  /** 設定ファイルの表記を、今の言語・地図・拡大で地図に合わせる（見える並びが同じレイヤーは触らない）。描き直したら true。 */
+  /** 層 A の文字のレイヤーの口（無ければ undefined）。 */
+  #textApp(app: MaplatAppElement): TextLayerApp | undefined {
+    if (typeof app.supports !== "function") return undefined;
+    try {
+      if (app.supports("text-layer") !== true) return undefined;
+    } catch {
+      return undefined;
+    }
+    const text = app as unknown as Partial<TextLayerApp>;
+    return typeof text.setTextLayer === "function" &&
+      typeof text.removeTextLayer === "function" &&
+      typeof text.showTextLayer === "function" &&
+      typeof text.hideTextLayer === "function" &&
+      typeof text.listTextLayers === "function"
+      ? (text as TextLayerApp)
+      : undefined;
+  }
+
+  /** 表記を描ける状態か（層 A に文字のレイヤーの口があり、設定ファイルに表記がある）。操作の説明を出すかに使う。 */
+  get active(): boolean {
+    const app = this.#host.app();
+    return !!app && this.#textApp(app) !== undefined && this.layers.length > 0;
+  }
+
+  /** 設定ファイルの表記を、今の言語で層 A に渡す（言語・設定ファイルが同じなら触らない）。渡したら true。 */
   sync(): boolean {
     const app = this.#host.app();
     if (!app) return false;
     this.#parse();
+    const text = this.#textApp(app);
+    if (!text) {
+      if (this.#layers.length > 0 && !this.#unsupportedWarned) {
+        this.#unsupportedWarned = true;
+        this.#host.warn(
+          'annotations are not drawn: the map layer does not support "text-layer".'
+        );
+      }
+      return false;
+    }
     const lang = this.#host.currentLang;
-    const shown = new Map(
-      selectAnnotations(this.#layers, {
-        mapId: this.#host.mapId(),
-        zoom: this.#host.zoom()
-      }).map(s => [s.layer.key, s.items])
-    );
-    const keyOf = (layer: AnnotationLayer) =>
-      JSON.stringify([lang, (shown.get(layer.key) ?? []).map(i => i.index)]);
-    const wanted = new Set(this.#layers.map(l => l.key));
-    const gone = [...this.#drawn.keys()].filter(key => !wanted.has(key));
-    const stale = this.#layers.filter(
-      layer => this.#drawn.get(layer.key) !== keyOf(layer)
-    );
-    if (gone.length === 0 && stale.length === 0) return false;
-    this.#host.call("annotation layers", app => {
-      for (const key of gone) {
-        if (app.getPoiLayer(key)) app.removePoiLayer(key);
-        this.#forget(key);
+    const drawn = this.#drawn;
+    if (
+      drawn &&
+      drawn.lang === lang &&
+      drawn.raw === this.#raw &&
+      drawn.app === app
+    )
+      return false;
+    this.#drawn = { lang, raw: this.#raw, app };
+    this.#host.call("annotation layers", () => {
+      const wanted = new Set(this.#layers.map(layer => layer.key));
+      for (const key of [...this.#keys])
+        if (!wanted.has(key)) {
+          text.removeTextLayer(key);
+          this.#keys.delete(key);
+          this.#hidden.delete(key);
+        }
+      for (const layer of this.#layers) {
+        const spec: Record<string, unknown> = {
+          items: layer.items.map(item => this.#specItem(item, lang)),
+          color: layer.color,
+          size: layer.size,
+          lang
+        };
+        const hide = this.#hidden.get(layer.key) ?? layer.hide;
+        if (hide) spec.hide = true;
+        if (layer.mapID !== undefined) spec.mapID = layer.mapID;
+        if (layer.minZoom !== undefined) spec.minZoom = layer.minZoom;
+        if (layer.maxZoom !== undefined) spec.maxZoom = layer.maxZoom;
+        text.setTextLayer(layer.key, spec);
+        this.#keys.add(layer.key);
       }
-      for (const layer of stale) {
-        this.#replace(app, layer, shown.get(layer.key) ?? [], lang);
-        this.#drawn.set(layer.key, keyOf(layer));
-      }
+      this.#hidden.clear();
     });
     return true;
   }
 
-  /** レイヤー 1 つを、見える表記（無ければ空）で層 A に足し直す。隠した状態は保つ。 */
-  #replace(
-    app: MaplatAppElement,
-    layer: AnnotationLayer,
-    items: AnnotationItem[],
-    lang: string
-  ) {
-    // 描き直す前に、利用者が切り替えた表示の状態を覚える（足し直した後で戻せるように）
-    const existing = app.getPoiLayer(layer.key);
-    if (existing) this.#hidden.set(layer.key, existing.hide === true);
-    else if (!this.#hidden.has(layer.key))
-      this.#hidden.set(layer.key, this.#initiallyHidden(app, layer));
-    if (existing) app.removePoiLayer(layer.key);
-    this.#forgetPois(layer.key);
-    const pois = items.map(item => {
-      const id = `${layer.key}:${item.index}`;
-      const text = pickLocalized(item.text, lang) ?? "";
-      const poi: Record<string, unknown> = {
-        id,
-        namespaceID: id,
-        name: item.text,
-        icon: this.#icon(layer, text, false, lang).url
-      };
-      if (item.lnglat) poi.lnglat = [item.lnglat[0], item.lnglat[1]];
-      else if (item.x !== undefined && item.y !== undefined) {
-        poi.x = item.x;
-        poi.y = item.y;
+  /** 表記 1 つを、層 A の文字にする（今の言語の文字を折り返して、改行でつなぐ。説明のある表記だけ押せる）。 */
+  #specItem(item: AnnotationItem, lang: string): Record<string, unknown> {
+    const text = pickLocalized(item.text, lang) ?? "";
+    const out: Record<string, unknown> = {
+      id: String(item.index),
+      text: wrapAnnotationText(text).join("\n")
+    };
+    if (item.lnglat) out.lnglat = [item.lnglat[0], item.lnglat[1]];
+    if (item.x !== undefined && item.y !== undefined) {
+      out.x = item.x;
+      out.y = item.y;
+    }
+    if (item.minZoom !== undefined) out.minZoom = item.minZoom;
+    if (item.maxZoom !== undefined) out.maxZoom = item.maxZoom;
+    if (item.desc !== undefined) out.clickable = true;
+    return out;
+  }
+
+  /** 外す地図から、表記のレイヤーを片付ける（設定の表記は残す。付け直したら渡し直す）。 */
+  removeFromMap() {
+    const keys = [...this.#keys];
+    this.#drawn = undefined;
+    this.#keys.clear();
+    this.#pois.clear();
+    const app = this.#host.app();
+    const text = app ? this.#textApp(app) : undefined;
+    if (!text) return;
+    this.#host.call("annotation layers", () => {
+      const hidden = new Map(text.listTextLayers().map(l => [l.id, l.hide]));
+      for (const key of keys) {
+        this.#hidden.set(key, hidden.get(key) === true);
+        text.removeTextLayer(key);
       }
-      if (item.desc !== undefined) {
-        poi.desc = item.desc;
-        this.#withDesc.add(id);
-      }
-      this.#sources.set(id, { layer, item });
-      return poi;
     });
-    app.addPoiLayer(layer.key, {
-      name: layer.name ?? this.#host.t("annotation.layer_name"),
-      icon: ANNOTATION_LIST_ICON,
-      selectedIcon: ANNOTATION_LIST_ICON,
-      pois
-    });
-    if (this.#hidden.get(layer.key)) app.hidePoiLayer(layer.key);
   }
 
-  #forgetPois(key: string) {
-    const prefix = `${key}:`;
-    for (const id of [...this.#sources.keys()])
-      if (id.startsWith(prefix)) {
-        this.#sources.delete(id);
-        this.#withDesc.delete(id);
-      }
+  /** 地図が替わって（子を付け直して）渡し直しが要る。 */
+  redraw(): boolean {
+    this.#drawn = undefined;
+    return this.sync();
   }
 
-  #forget(key: string) {
-    this.#forgetPois(key);
-    this.#drawn.delete(key);
-    this.#hidden.delete(key);
-  }
-
-  /** 最初に隠すか（設定ファイルの hide・共有の URL などで復元された隠した層）。 */
-  #initiallyHidden(app: MaplatAppElement, layer: AnnotationLayer): boolean {
-    if (layer.hide) return true;
+  /** 層 A に渡してあるレイヤーが隠れているか（口が無ければ false）。 */
+  isHidden(key: string): boolean {
+    const app = this.#host.app();
+    const text = app ? this.#textApp(app) : undefined;
+    if (!text) return false;
     try {
-      const state = app.state as { hideLayer?: unknown } | null | undefined;
-      const hideLayer = state?.hideLayer;
-      return (
-        typeof hideLayer === "string" &&
-        hideLayer.split(",").includes(layer.key)
-      );
+      return text.listTextLayers().some(l => l.id === key && l.hide);
     } catch {
       return false;
     }
   }
 
-  /** 同じ言語・色・大きさ・文字の画像は 1 つを使い回す（文字の画像を作り直さず、同じ画像として地図に渡す）。 */
-  #icon(
-    layer: AnnotationLayer,
-    text: string,
-    selected: boolean,
-    lang: string
-  ): AnnotationIcon {
-    const key = `${lang}|${layer.color}|${layer.size}|${selected ? 1 : 0}|${text}`;
-    let icon = this.#icons.get(key);
-    if (icon) return icon;
-    icon = buildAnnotationIcon(text, {
-      color: layer.color,
-      size: layer.size,
-      selected,
-      lang,
-      measure: this.#measureFor(lang)
+  /** レイヤーを見せる・隠す（隠した状態は層 A が覚え、状態 URL に載る）。 */
+  setHidden(key: string, hide: boolean) {
+    this.#host.call(hide ? "hideTextLayer" : "showTextLayer", app => {
+      const text = this.#textApp(app);
+      if (!text) return;
+      if (hide) text.hideTextLayer(key);
+      else text.showTextLayer(key);
     });
-    if (this.#icons.size >= ICON_CACHE_MAX) this.#icons.clear();
-    this.#icons.set(key, icon);
-    return icon;
-  }
-
-  /** 言語に合わせた書体で文字の幅を測る関数（canvas が無ければ undefined。見積もりを使う）。 */
-  #measureFor(lang: string): MeasureText | undefined {
-    if (this.#ctx === null) this.#ctx = canvasContext();
-    const ctx = this.#ctx;
-    if (!ctx) return undefined;
-    const stack = annotationFontStack(lang);
-    return (text, size) => {
-      ctx.font = `600 ${size}px ${stack}`;
-      return ctx.measureText(text).width;
-    };
   }
 
   /**
-   * 表記の POI を選ぶ直前に、選ばれたときの画像（文字の縁が黄色）を、その POI に持たせる（まだ無ければ作る）。
-   * 選ばれる表記は 1 つずつなので、画像を全件には作らない。層 A の格納している POI にそのまま書く
-   * （updateMarker だと描き直しがもう 1 回走る。選ぶ操作がすぐ描き直す）。
+   * 状態 URL から読んだ隠した表記のレイヤー（層 A の id を「,」でつないだもの）を当てる。指した表記だけを隠し、
+   * ほかの表記は見せる（地図の切り替えの途中から当てるとき。起動時は層 A が restore の値を読む）。
+   * 値が無い（URL に ht が無い）ときは何もしない（設定ファイルの hide を壊さない）。
    */
-  prepareSelection(app: MaplatAppElement, id: string): void {
-    const source = this.#sources.get(id);
-    if (!source) return;
-    const poi = app
-      .getPoiLayer(source.layer.key)
-      ?.pois?.find((p: MaplatPoi) => p.namespaceID === id) as
-      (MaplatPoi & { selectedIcon?: string }) | undefined;
-    if (!poi) return;
+  applyHidden(value: string | undefined) {
+    if (typeof value !== "string") return;
+    const ids = new Set(value.split(","));
+    this.#parse();
+    for (const layer of this.#layers)
+      this.setHidden(layer.key, ids.has(layer.key));
+  }
+
+  /**
+   * マーカーの一覧に出す表記のレイヤー（今の地図に出る表記。mapID を指したレイヤーは、その地図のときだけ）。
+   * 層 A に渡していない（口が無い・まだ渡していない）ときは空。
+   */
+  listing(mapId: string | null): AnnotationListLayer[] {
+    const app = this.#host.app();
+    if (!app || !this.#textApp(app) || !this.#drawn) return [];
+    this.#parse();
     const lang = this.#host.currentLang;
-    const text = pickLocalized(source.item.text, lang) ?? "";
-    poi.selectedIcon = this.#icon(source.layer, text, true, lang).url;
+    if (this.#poisLang !== lang) {
+      this.#pois.clear();
+      this.#poisLang = lang;
+    }
+    const out: AnnotationListLayer[] = [];
+    for (const layer of this.#layers) {
+      if (layer.mapID !== undefined && layer.mapID !== mapId) continue;
+      out.push({
+        key: layer.key,
+        name: layer.name ?? this.#host.t("annotation.layer_name"),
+        hide: this.isHidden(layer.key),
+        pois: layer.items.map(item => this.#poi(layer, item))
+      });
+    }
+    return out;
   }
 
-  /** 外す地図から、表記のレイヤーを片付ける（設定の表記は残す。付け直したら描き直す）。 */
-  removeFromMap() {
-    const keys = [...this.#drawn.keys()];
-    this.#drawn.clear();
-    this.#withDesc.clear();
-    this.#sources.clear();
-    this.#host.call("annotation layers", app => {
-      for (const key of keys) {
-        const existing = app.getPoiLayer(key);
-        if (!existing) continue;
-        this.#hidden.set(key, existing.hide === true);
-        app.removePoiLayer(key);
-      }
-    });
+  /** 今の地図の一覧に出る表記の数（マーカーの一覧のボタンを出すかに足す）。 */
+  count(mapId: string | null): number {
+    const app = this.#host.app();
+    if (!app || !this.#textApp(app) || !this.#drawn) return 0;
+    this.#parse();
+    let n = 0;
+    for (const layer of this.#layers)
+      if (layer.mapID === undefined || layer.mapID === mapId)
+        n += layer.items.length;
+    return n;
   }
 
-  /** 地図が替わって（子を付け直して）描き直しが要る。 */
-  redraw(): boolean {
-    this.#drawn.clear();
-    return this.sync();
+  /** 表記の吹き出し・一覧に使う POI（層 A の POI ではないので、層 A には渡さない）。 */
+  #poi(layer: AnnotationLayer, item: AnnotationItem): AnnotationPoi {
+    let byIndex = this.#pois.get(layer.key);
+    if (!byIndex) this.#pois.set(layer.key, (byIndex = new Map()));
+    let poi = byIndex.get(item.index);
+    if (poi) return poi;
+    const id = `${layer.key}:${item.index}`;
+    poi = { id, namespaceID: id, name: item.text } as AnnotationPoi;
+    if (item.desc !== undefined) poi.desc = item.desc;
+    if (item.lnglat) poi.lnglat = [item.lnglat[0], item.lnglat[1]];
+    else if (item.x !== undefined && item.y !== undefined) {
+      poi.x = item.x;
+      poi.y = item.y;
+    }
+    byIndex.set(item.index, poi);
+    return poi;
   }
 
-  /** 表記のレイヤーの id（層 A の POI レイヤーの id）か。 */
-  isLayer(key: string | undefined): boolean {
-    return isAnnotationKey(key);
+  /** 層 A の clickText の detail から、表記の POI を引く（表記でなければ undefined）。 */
+  poiOfClick(detail: unknown): MaplatPoi | undefined {
+    if (!detail || typeof detail !== "object" || !this.#drawn) return undefined;
+    const { layer: key, id } = detail as { layer?: unknown; id?: unknown };
+    if (annotationIdOfKey(key) === undefined || typeof id !== "string")
+      return undefined;
+    this.#parse();
+    const layer = this.#layers.find(l => l.key === key);
+    const item = layer?.items.find(i => String(i.index) === id);
+    // 層 A は説明のある表記だけを押せるものにする。説明の無い表記の clickText は開くものが無いので無視する
+    return layer && item && item.desc !== undefined
+      ? this.#poi(layer, item)
+      : undefined;
   }
 
-  /** 押された POI が表記か。 */
-  isAnnotation(poi: MaplatPoi): boolean {
-    return isAnnotationKey(poi.namespaceID);
+  /** 表記の POI か（この表記レイヤーが作ったもの）。 */
+  owns(poi: MaplatPoi | null | undefined): boolean {
+    if (!poi) return false;
+    for (const byIndex of this.#pois.values())
+      for (const own of byIndex.values()) if (own === poi) return true;
+    return false;
   }
 
-  /** 押された表記が、吹き出しで見せる説明を持つか（持たなければ押しても何も開かない）。 */
+  /** 表記の POI の id（`<レイヤーの id>:<位置>`）か。 */
+  ownsId(id: string): boolean {
+    const at = id.lastIndexOf(":");
+    return at > 0 && annotationIdOfKey(id.slice(0, at)) !== undefined;
+  }
+
+  /** 表記が、吹き出しで見せる説明を持つか（持たなければ押しても何も開かない）。 */
   hasDescription(poi: MaplatPoi): boolean {
-    return (
-      typeof poi.namespaceID === "string" && this.#withDesc.has(poi.namespaceID)
-    );
+    return poi.desc !== undefined;
+  }
+
+  /**
+   * 一覧で押した表記へ地図を移す視点（lnglat か、古地図の x・y）。見える拡大の範囲の外なら、範囲の中へ寄せる
+   * （移った先で文字が見えないことが無いように）。
+   */
+  viewpointOf(
+    poi: MaplatPoi,
+    zoom: number | undefined
+  ): Record<string, number> | undefined {
+    const view: Record<string, number> = {};
+    if (poi.lnglat) {
+      view.longitude = poi.lnglat[0];
+      view.latitude = poi.lnglat[1];
+    } else if (typeof poi.x === "number" && typeof poi.y === "number") {
+      view.x = poi.x;
+      view.y = poi.y;
+    } else return undefined;
+    const item = this.#itemOf(poi);
+    if (item && zoom !== undefined) {
+      const layer = this.#layers.find(l =>
+        poi.namespaceID?.startsWith(`${l.key}:`)
+      );
+      const lo = Math.max(
+        layer?.minZoom ?? -Infinity,
+        item.minZoom ?? -Infinity
+      );
+      const hi = Math.min(layer?.maxZoom ?? Infinity, item.maxZoom ?? Infinity);
+      if (lo <= hi && (zoom < lo || zoom > hi))
+        view.mercZoom = Math.min(hi, Math.max(lo, zoom));
+    }
+    return view;
+  }
+
+  #itemOf(poi: MaplatPoi): AnnotationItem | undefined {
+    const id = poi.namespaceID;
+    if (typeof id !== "string") return undefined;
+    const at = id.lastIndexOf(":");
+    const layer = this.#layers.find(l => l.key === id.slice(0, at));
+    return layer?.items.find(i => String(i.index) === id.slice(at + 1));
   }
 }

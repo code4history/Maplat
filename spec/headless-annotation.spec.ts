@@ -1,6 +1,6 @@
 // `@maplat/ui/headless` の表記レイヤー（src/headless/annotation.ts）の単体テスト。
-// 設定ファイルの `annotations`（信頼できない値）の検査、見える表記の選び方（拡大・地図）、文字の画像（SVG）の作り方、
-// 通信の口が無いことを確かめる。見本の名前は架空。
+// 設定ファイルの `annotations`（信頼できない値）の検査、長い行の折り返し、通信の口が無いこと、公開の入口に
+// 描き方の代用（文字の画像・書体の並び・見える表記の選び方）が無いことを確かめる。見本の名前は架空。
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
@@ -11,20 +11,16 @@ import {
   ANNOTATION_MAX_ITEMS_PER_LAYER,
   ANNOTATION_MAX_LAYERS,
   ANNOTATION_TEXT_MAX,
-  inZoomRange,
-  parseAnnotations,
-  selectAnnotations
+  parseAnnotations
 } from "../src/headless";
 import * as publicApi from "../src/headless";
 import {
   ANNOTATION_LAYER_PREFIX,
   ANNOTATION_LINE_MAX,
+  ANNOTATION_ID_MAX,
   ANNOTATION_MAX_RENDER_LINES,
-  annotationFontStack,
+  annotationIdOfKey,
   annotationLayerKey,
-  buildAnnotationIcon,
-  estimateTextWidth,
-  isAnnotationKey,
   wrapAnnotationText
 } from "../src/headless/annotation";
 
@@ -167,7 +163,7 @@ describe("parseAnnotations", () => {
     expect(layers[0].items[2].desc).toContain("<b>太字</b>");
   });
 
-  it("x・y は 0 以上だけ受ける（0 は画像の端。負の値は捨てて知らせる）", () => {
+  it("x・y は有限の数ならそのまま受ける（0 は画像の端。画像の外は層 A が描かない）", () => {
     const { layers, warnings } = parseAnnotations([
       layer({
         mapID: "old1",
@@ -175,10 +171,10 @@ describe("parseAnnotations", () => {
           { text: "ok", x: 1, y: 2 },
           { text: "x0", x: 0, y: 5 },
           { text: "y0", x: 5, y: 0 },
-          { text: "neg", x: -3, y: 5 },
           { text: "both", x: 0, y: 0 },
-          { text: "負の y", x: 5, y: -0.1 },
-          { text: "lnglat 優先", lnglat: [139, 36], x: 0, y: 0 }
+          { text: "負", x: -3, y: -0.1 },
+          { text: "lnglat 優先", lnglat: [139, 36], x: 0, y: 0 },
+          { text: "NaN", x: Number.NaN, y: 0 }
         ]
       })
     ]);
@@ -187,11 +183,13 @@ describe("parseAnnotations", () => {
       "x0",
       "y0",
       "both",
+      "負",
       "lnglat 優先"
     ]);
     expect(layers[0].items[3]).toMatchObject({ x: 0, y: 0 });
-    expect(warnings).toHaveLength(2);
-    expect(warnings[0]).toContain("0 or greater");
+    expect(layers[0].items[4]).toMatchObject({ x: -3, y: -0.1 });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("no valid lnglat");
   });
 
   it("拡大の範囲: 範囲外の値は捨て、min が max より大きければ両方捨てる", () => {
@@ -255,138 +253,36 @@ describe("parseAnnotations", () => {
     expect(total).toBe(
       Math.min(ANNOTATION_MAX_ITEMS, 3 * ANNOTATION_MAX_ITEMS_PER_LAYER)
     );
-    expect(ANNOTATION_MAX_ITEMS).toBeLessThanOrEqual(300);
-    expect(ANNOTATION_MAX_ITEMS_PER_LAYER).toBeLessThanOrEqual(200);
+    expect(ANNOTATION_MAX_ITEMS).toBe(3000);
+    expect(ANNOTATION_MAX_ITEMS_PER_LAYER).toBe(1000);
+  });
+
+  it("id は、予約の接頭辞を付けても層 A の文字のレイヤーの id の上限（64 字）に収まる長さまで", () => {
+    expect(
+      annotationLayerKey("a".repeat(ANNOTATION_ID_MAX)).length
+    ).toBeLessThanOrEqual(64);
+    const { layers, warnings } = parseAnnotations([
+      layer({ id: "a".repeat(ANNOTATION_ID_MAX) }),
+      layer({ id: "b".repeat(ANNOTATION_ID_MAX + 1) })
+    ]);
+    expect(layers.map(l => l.id)).toEqual(["a".repeat(ANNOTATION_ID_MAX)]);
+    expect(layers[0].key).toBe(
+      annotationLayerKey("a".repeat(ANNOTATION_ID_MAX))
+    );
+    expect(warnings).toHaveLength(1);
   });
 });
 
-describe("isAnnotationKey", () => {
-  it("接頭辞で見分ける", () => {
-    expect(isAnnotationKey(annotationLayerKey("a"))).toBe(true);
-    expect(isAnnotationKey("maplat-ui-memo")).toBe(false);
-    expect(isAnnotationKey(undefined)).toBe(false);
+describe("annotationIdOfKey", () => {
+  it("接頭辞を除いた設定ファイルの id を返す（表記のものでなければ undefined）", () => {
+    expect(annotationIdOfKey(annotationLayerKey("a"))).toBe("a");
+    expect(annotationIdOfKey(ANNOTATION_LAYER_PREFIX)).toBeUndefined();
+    expect(annotationIdOfKey("maplat-ui-memo")).toBeUndefined();
+    expect(annotationIdOfKey(undefined)).toBeUndefined();
   });
 });
 
-describe("selectAnnotations（拡大・地図で見えるものを選ぶ）", () => {
-  const parsed = parseAnnotations([
-    layer({ id: "all" }),
-    layer({
-      id: "z",
-      minZoom: 16,
-      maxZoom: 18,
-      items: [
-        { text: "近", lnglat: [139, 36], minZoom: 17 },
-        { text: "遠", lnglat: [139, 36] }
-      ]
-    }),
-    layer({ id: "m", mapID: "old1" })
-  ]).layers;
-  const ids = (ctx: Parameters<typeof selectAnnotations>[1]) =>
-    selectAnnotations(parsed, ctx).map(s => [s.layer.id, s.items.length]);
-
-  it("拡大が分からなければ拡大では縛らない", () => {
-    expect(ids({ mapId: "old1" })).toEqual([
-      ["all", 1],
-      ["z", 2],
-      ["m", 1]
-    ]);
-  });
-
-  it("レイヤーの範囲の外では出ない・表記の範囲でさらに絞る（両端を含む）", () => {
-    expect(ids({ mapId: "old1", zoom: 15.9 })).toEqual([
-      ["all", 1],
-      ["m", 1]
-    ]);
-    expect(ids({ mapId: "old1", zoom: 16 })).toEqual([
-      ["all", 1],
-      ["z", 1],
-      ["m", 1]
-    ]);
-    expect(ids({ mapId: "old1", zoom: 17 })).toEqual([
-      ["all", 1],
-      ["z", 2],
-      ["m", 1]
-    ]);
-    expect(ids({ mapId: "old1", zoom: 18.1 })).toEqual([
-      ["all", 1],
-      ["m", 1]
-    ]);
-  });
-
-  it("mapID を指したレイヤーは、その地図のときだけ", () => {
-    expect(ids({ mapId: "old2", zoom: 17 })).toEqual([
-      ["all", 1],
-      ["z", 2]
-    ]);
-    expect(ids({ mapId: null, zoom: 17 }).map(r => r[0])).not.toContain("m");
-  });
-
-  it("inZoomRange", () => {
-    expect(inZoomRange(undefined, 5, 6)).toBe(true);
-    expect(inZoomRange(NaN, 5, 6)).toBe(true);
-    expect(inZoomRange(5, 5, 6)).toBe(true);
-    expect(inZoomRange(4.9, 5)).toBe(false);
-    expect(inZoomRange(6.1, undefined, 6)).toBe(false);
-  });
-});
-
-describe("buildAnnotationIcon（文字の画像）", () => {
-  const decode = (url: string) =>
-    decodeURIComponent(url.replace("data:image/svg+xml,", ""));
-
-  it("文字・縁・地点の点を持つ SVG の data URL を返す。外へ取りに行かない", () => {
-    const icon = buildAnnotationIcon("見本城跡", {
-      color: "#7a1f1f",
-      size: 15
-    });
-    expect(icon.url.startsWith("data:image/svg+xml,")).toBe(true);
-    const svg = decode(icon.url);
-    expect(svg).toContain("見本城跡");
-    expect(svg).toContain('fill="#7a1f1f"');
-    expect(svg).toContain("<circle");
-    expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(
-      /https?:|<image|href=/
-    );
-    expect(icon.width).toBeGreaterThan(estimateTextWidth("見本城跡", 15));
-    expect(svg).toContain(`width="${icon.width}"`);
-  });
-
-  it("文字は SVG の記号を逃がす（要素を差し込めない）", () => {
-    const svg = decode(
-      buildAnnotationIcon('<script>alert(1)</script> & "x"', {
-        color: "#000",
-        size: 14
-      }).url
-    );
-    expect(svg).not.toContain("<script>");
-    expect(svg).toContain("&lt;script&gt;");
-    expect(svg).toContain("&amp;");
-    expect(svg).toContain("&quot;x&quot;");
-  });
-
-  it("色が不正なら既定の色（属性に差し込ませない）", () => {
-    const svg = decode(
-      buildAnnotationIcon("a", { color: '"/><script>', size: 14 }).url
-    );
-    expect(svg).not.toContain("<script>");
-    expect(svg).toContain(`fill="${ANNOTATION_DEFAULT_COLOR}"`);
-  });
-
-  it("複数行は高くなり、幅は最も長い行で決まる。選択中は縁の色が替わる", () => {
-    const one = buildAnnotationIcon("ab", { color: "#000", size: 14 });
-    const two = buildAnnotationIcon("ab\nabcdefgh", {
-      color: "#000",
-      size: 14
-    });
-    expect(two.height).toBeGreaterThan(one.height);
-    expect(two.width).toBeGreaterThan(one.width);
-    const sel = decode(
-      buildAnnotationIcon("ab", { color: "#000", size: 14, selected: true }).url
-    );
-    expect(sel).toContain("#ffd54a");
-  });
-
+describe("wrapAnnotationText（長い行の折り返し）", () => {
   it("1 行が長いときは折り返す（空白があればその後ろで。字数の上限は 1 行 40 字）", () => {
     const long = "あ".repeat(ANNOTATION_LINE_MAX + 5);
     expect(wrapAnnotationText(long)).toEqual([
@@ -403,46 +299,6 @@ describe("buildAnnotationIcon（文字の画像）", () => {
     expect(
       wrapAnnotationText("い".repeat(ANNOTATION_LINE_MAX * 20))
     ).toHaveLength(ANNOTATION_MAX_RENDER_LINES);
-    const one = buildAnnotationIcon("あ", { color: "#000", size: 14 });
-    const wrapped = buildAnnotationIcon(long, { color: "#000", size: 14 });
-    expect(wrapped.height).toBeGreaterThan(one.height);
-    expect(decode(wrapped.url).match(/<text /g)).toHaveLength(4);
-  });
-
-  it("SVG に lang を入れ、書体の並びを言語に合わせる（zh・ko で日本の字形にならない）", () => {
-    const svgOf = (lang?: string) =>
-      decode(
-        buildAnnotationIcon("漢字", { color: "#000", size: 14, lang }).url
-      );
-    expect(svgOf("zh-TW")).toContain('lang="zh-TW"');
-    expect(svgOf("zh-TW")).toContain("PingFang TC");
-    expect(svgOf("zh-TW")).not.toContain("Hiragino");
-    expect(svgOf("zh")).toContain("PingFang SC");
-    expect(svgOf("zh-Hans")).toContain("Noto Sans CJK SC");
-    expect(svgOf("ko")).toContain("Apple SD Gothic Neo");
-    expect(svgOf("ja")).toContain("Hiragino Sans");
-    expect(svgOf("ja")).toContain('lang="ja"');
-    expect(svgOf("en")).toContain('lang="en"');
-    // 言語が無い・不正な値は lang を書かない（属性に差し込ませない）
-    expect(svgOf(undefined)).not.toContain("lang=");
-    expect(svgOf('"><script>')).not.toContain("lang=");
-    expect(annotationFontStack("zh-HK")).toBe(annotationFontStack("zh-Hant"));
-    expect(annotationFontStack("fr")).toContain("system-ui");
-  });
-
-  it("測る関数を渡せる（0・NaN を返したら見積もりに戻る）", () => {
-    const a = buildAnnotationIcon("abc", {
-      color: "#000",
-      size: 10,
-      measure: () => 100
-    });
-    expect(a.width).toBe(110);
-    const b = buildAnnotationIcon("abc", {
-      color: "#000",
-      size: 10,
-      measure: () => NaN
-    });
-    expect(b.width).toBe(Math.ceil(estimateTextWidth("abc", 10)) + 10);
   });
 });
 
@@ -470,7 +326,7 @@ describe("外へ出さない", () => {
 });
 
 describe("公開の入口（@maplat/ui/headless）", () => {
-  it("描き方の代用（文字の画像・予約のレイヤーの id）は公開しない", () => {
+  it("描き方の代用（文字の画像・書体の並び・見える表記の選び方・予約のレイヤーの id）は公開しない", () => {
     const names = Object.keys(publicApi);
     for (const name of [
       "ANNOTATION_FONT_STACK",
@@ -479,13 +335,16 @@ describe("公開の入口（@maplat/ui/headless）", () => {
       "ANNOTATION_MAX_RENDER_LINES",
       "annotationFontStack",
       "annotationLayerKey",
+      "annotationIdOfKey",
       "buildAnnotationIcon",
       "estimateTextWidth",
       "isAnnotationKey",
+      "inZoomRange",
+      "selectAnnotations",
       "wrapAnnotationText"
     ])
       expect(names).not.toContain(name);
     expect(names).toContain("parseAnnotations");
-    expect(names).toContain("selectAnnotations");
+    expect(names).toContain("ANNOTATION_ID_MAX");
   });
 });
