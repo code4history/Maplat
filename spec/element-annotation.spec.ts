@@ -221,8 +221,10 @@ describe("言語で文字が替わる", () => {
     const ui = await mountUi();
     expect(textCalls).toHaveLength(2);
     ui.setAttribute("lang", "en");
-    await wait(60);
-    expect(textCalls).toHaveLength(4);
+    // 言語ファイルの読み込みを待つ（負荷の高い環境でも、固定の待ち時間に頼らない）
+    await vi.waitFor(() => expect(textCalls).toHaveLength(4), {
+      timeout: 3000
+    });
     const en = callsFor(TR)[1].spec;
     expect(en.lang).toBe("en");
     expect(en.items.map((i: any) => i.text)).toEqual([
@@ -231,7 +233,9 @@ describe("言語で文字が替わる", () => {
     ]);
     // 対応する言語が無ければ en に落ちる
     ui.setAttribute("lang", "de");
-    await wait(60);
+    await vi.waitFor(() => expect(callsFor(TR)).toHaveLength(3), {
+      timeout: 3000
+    });
     expect(callsFor(TR)[2].spec.items[0].text).toBe("Sample Castle Ruins");
     expect(callsFor(TR)[2].spec.lang).toBe("de");
     const before = textCalls.length;
