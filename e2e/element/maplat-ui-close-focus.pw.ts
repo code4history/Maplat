@@ -88,7 +88,7 @@ async function expectRing(target: Locator, keyboard = false) {
             opacity: "1",
             fv: true
           }
-        : { style: "none", opacity: "0.2" }
+        : { style: "none", opacity: "0.65" }
     );
 }
 async function shot(page: Page, name: string) {
@@ -240,12 +240,12 @@ test("Escape で閉じて開き直しても属性が残らず例外もない", a
   await expectRing(close(page));
   expect(errors).toEqual([]);
 });
-test("hover は属性を解除せず、濃さを 0.5 にする", async ({ page }) => {
+test("hover は属性を解除せず、濃さを 0.9 にする", async ({ page }) => {
   await openPage(page);
   await openPoi(page);
   const before = await close(page).getAttribute("data-focus-origin");
   await close(page).hover();
-  await expect(close(page)).toHaveCSS("opacity", "0.5");
+  await expect(close(page)).toHaveCSS("opacity", "0.9");
   expect(await close(page).getAttribute("data-focus-origin")).toBe(before);
 });
 

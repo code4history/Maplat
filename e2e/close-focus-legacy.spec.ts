@@ -24,5 +24,5 @@ test("旧 API の起動経路でもスクリプトのフォーカスに囲いを
   const close = page.locator('maplat-ui [part="poi-close"]');
   await expect(close).toBeFocused();
   await expect(close).toHaveCSS("outline-style", "none");
-  await expect(close).toHaveCSS("opacity", "0.2");
+  await expect(close).toHaveCSS("opacity", "0.65");
 });
