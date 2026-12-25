@@ -2,7 +2,7 @@
 // 見本の設定は public/apps/annotation-sample.json（架空の地名。ふつうのマーカー 1 つと、表記のレイヤー 2 つ）。
 //   - 表記（文字）は層 A の文字のレイヤー（text-layer）として 1 レイヤー 1 回で渡り、言語（lang）を替えると渡し直す。
 //     視点の変化・地図の切り替えでは渡し直さない
-//   - 表記のレイヤーは、マーカーの一覧に「表記」の札つきで並び、POI のレイヤーと独立に切り替わる
+//   - 表記のレイヤーは、マーカーの一覧に「地図の文字」の札つきで並び、POI のレイヤーと独立に切り替わる
 //     （「マーカーを隠す」は表記を隠さない）
 //   - 隠した表記のレイヤーは、拡大の範囲の外へ引いても状態 URL（ht）に残り、その URL を開き直しても隠れたまま
 //   - 説明のある表記は押すと説明が開き（マウスとタッチ）、文字だけの表記は押しても何も開かない（地図のクリックになる）
@@ -192,7 +192,7 @@ for (const [label, viewport, touch] of [
       expect(stray).toEqual([]);
     });
 
-    test("マーカーの一覧に「表記」の札つきで並び、POI のレイヤーと独立に切り替わる。「マーカーを隠す」は表記を隠さない", async ({
+    test("マーカーの一覧に「地図の文字」の札つきで並び、POI のレイヤーと独立に切り替わる。「マーカーを隠す」は表記を隠さない", async ({
       page
     }) => {
       await guardNetwork(page);
@@ -208,7 +208,7 @@ for (const [label, viewport, touch] of [
       const row = rowOf(page, TR);
       await expect(row.locator(".layer-row .name")).toHaveText("地名の翻訳");
       await expect(row.locator('[part="marker-list-layer-kind"]')).toHaveText(
-        "表記"
+        "地図の文字"
       );
       await expect(
         rowOf(page, "main").locator('[part="marker-list-layer-kind"]')
@@ -248,7 +248,7 @@ for (const [label, viewport, touch] of [
         "Place name translations"
       );
       await expect(row.locator('[part="marker-list-layer-kind"]')).toHaveText(
-        "Labels"
+        "Map text"
       );
       expect((await layerOf(page, TR))?.hide).toBe(true);
       await expect(trSwitch).not.toBeChecked();
@@ -309,6 +309,8 @@ for (const [label, viewport, touch] of [
         };
       });
       await wells.first().click();
+      // 開く本文が無いので、一覧は閉じて、地図を見せる
+      await expect(listModal(page)).toBeHidden();
       const moves = await page.evaluate(() => (window as any).__moves);
       // 「見本の井戸」は minZoom 18 の表記: 範囲の中（18）へ寄せて、表記の位置へ移す
       expect(moves).toEqual([
@@ -335,7 +337,12 @@ for (const [label, viewport, touch] of [
       );
       expect(Math.abs(vp.longitude - 139.5335)).toBeLessThan(0.002);
       expect(Math.abs(vp.latitude - 36.248)).toBeLessThan(0.002);
-      // 説明のある行は本文が開く
+      // 説明のある行は本文が開く（一覧は閉じたので、開き直す）
+      await listButton(page).click();
+      await expect(listModal(page)).toBeVisible();
+      await rowOf(page, GUIDE)
+        .locator('[part="marker-list-layer-label"]')
+        .click();
       await rowOf(page, GUIDE)
         .locator("button.poi:not(.plain)")
         .first()
