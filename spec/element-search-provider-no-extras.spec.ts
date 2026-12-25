@@ -111,7 +111,7 @@ describe("帰属表記の欄に足せない層 A", () => {
     expect(rowNames(ui)).toEqual(["Sample Castle"]);
     expect(part(ui, "location-attribution").hidden).toBe(true);
     expect(part(ui, "search-status").textContent).toBe(
-      "Markers on this map: 1"
+      "1 result"
     );
     part(ui, "info").querySelector("button")!.click();
     expect(ui.shadowRoot!.querySelector(".attribution-location")).toBeNull();

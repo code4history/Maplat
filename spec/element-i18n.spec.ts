@@ -474,7 +474,8 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
       "control.search_markers",
       "search.placeholder_markers",
       "search.submit",
-      "search.count",
+      "search.total",
+      "search.total_limit",
       "search.no_results",
       "html.help_etc_search_markers",
       "html.help_etc_memo",
@@ -536,9 +537,8 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
 
   it("件数・語・残りの件数は差し込まれる", async () => {
     const ja = await mountUi(u => u.setAttribute("lang", "ja"));
-    expect(
-      ja.t("search.count", { label: ja.t("search.group_markers"), count: 2 })
-    ).toBe("この地図のマーカー 2 件");
+    expect(ja.t("search.total", { count: 2 })).toBe("2 件");
+    expect(ja.t("search.total_limit", { count: 50 })).toBe("50 件以上");
     expect(ja.t("search.no_results", { query: "寺" })).toBe(
       "見つかりませんでした: 寺"
     );

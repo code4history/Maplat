@@ -71,7 +71,14 @@ export const ROUTE_TEMPLATE = `
         <button type="button" class="route-back" part="route-back"></button>
         <h5 class="route-title" part="route-title"></h5>
       </div>
-      <div class="route-choice">
+      <p class="route-status" part="route-status" role="status" aria-live="polite"></p>
+      <p class="route-error" part="route-error" role="alert" hidden><span class="route-error-text"></span><button type="button" class="route-retry" part="route-retry"></button></p>
+      <p class="route-summary" part="route-summary" hidden></p>
+      <div class="route-options" part="route-options" role="radiogroup" hidden></div>
+      <ol class="route-legs" part="route-legs" hidden></ol>
+      <details class="route-steps" part="route-steps" hidden><summary></summary><ol></ol></details>
+      <p class="route-outside-note" part="route-outside-note" hidden></p>
+      <div class="route-choice route-origin-row">
         <span class="route-choice-label route-origin-label" id="route-origin-label"></span>
         <div class="route-radios route-origin" part="route-origin" role="radiogroup" aria-labelledby="route-origin-label"></div>
       </div>
@@ -81,13 +88,6 @@ export const ROUTE_TEMPLATE = `
         <span class="route-choice-label route-mode-label" id="route-mode-label"></span>
         <div class="route-radios route-mode" part="route-mode" role="radiogroup" aria-labelledby="route-mode-label"></div>
       </div>
-      <p class="route-status" part="route-status" role="status" aria-live="polite"></p>
-      <p class="route-error" part="route-error" role="alert" hidden><span class="route-error-text"></span><button type="button" class="route-retry" part="route-retry"></button></p>
-      <p class="route-summary" part="route-summary" hidden></p>
-      <div class="route-options" part="route-options" role="radiogroup" hidden></div>
-      <ol class="route-legs" part="route-legs" hidden></ol>
-      <details class="route-steps" part="route-steps" hidden><summary></summary><ol></ol></details>
-      <p class="route-outside-note" part="route-outside-note" hidden></p>
       <div class="route-foot">
         <button type="button" class="route-clear" part="route-clear"></button>
       </div>
@@ -371,6 +371,8 @@ export class RouteView {
     const dest = this.#dest;
     if (!dest) return;
     const seq = ++this.#seq;
+    // 結果は題のすぐ下にある。出発地や手段を替えた（下の操作を押した）ときは、先頭へ戻して結果を見せる
+    this.#el.root.scrollTop = 0;
     this.#clearSlow();
     this.#routes = [];
     this.#selected = 0;

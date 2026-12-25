@@ -603,7 +603,7 @@ describe("結果の一覧と地図の印", () => {
     await search(ui, "sample");
     // 答えを待つ間も、マーカーの当たりは出ている
     expect(groupTitles(ui)).toEqual(["Markers on this map (1)"]);
-    expect(status(ui)).toBe("Markers on this map: 1 / Searching…");
+    expect(status(ui)).toBe("1 result / Searching…");
     release();
     await settle();
     // 並び: この地図のマーカー → 住所 → 店舗・施設 → 提供元が名付けた種類
@@ -614,7 +614,7 @@ describe("結果の一覧と地図の印", () => {
       "Museums (1)"
     ]);
     expect(status(ui)).toBe(
-      "Markers on this map: 1 / Addresses: 1 / Shops and facilities: 12 / Museums: 1"
+      "15 results"
     );
     // 1 種類 10 件を超えたら「さらに表示」
     expect(part(ui, "search-more").textContent).toBe("Show more (2 left)");
@@ -1207,10 +1207,10 @@ describe("待っている間（2 秒を超えたら準備中）", () => {
     type(ui, "sample");
     pressEnter(ui);
     await vi.advanceTimersByTimeAsync(1900);
-    expect(status(ui)).toBe("Markers on this map: 1 / Searching…");
+    expect(status(ui)).toBe("1 result / Searching…");
     await vi.advanceTimersByTimeAsync(200);
     expect(status(ui)).toBe(
-      "Markers on this map: 1 / The search is taking longer than usual"
+      "1 result / The search is taking longer than usual"
     );
     // 待っている間も、マーカーの当たりは開ける
     rows(ui)[0].click();
@@ -1276,7 +1276,7 @@ describe("待っている間（2 秒を超えたら準備中）", () => {
     expect(part(ui, "search-retry").textContent).toBe("Search again");
     // マーカーの当たりは出たまま
     expect(rowNames(ui)).toEqual(["Sample Castle"]);
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
   });
 });
 
@@ -1365,7 +1365,7 @@ describe("失敗（理由をパネルに出し、地図とマーカーの検索�
     );
     // マーカーの検索は止まらない
     expect(rowNames(ui)).toEqual(["Sample Castle"]);
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
     // 地図も操作できる（パネルは背景を inert にしない）
     expect((ui.app as HTMLElement).hasAttribute("inert")).toBe(false);
     rows(ui)[0].click();

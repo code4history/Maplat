@@ -90,8 +90,11 @@ import { ANNOTATION_LIST_ICON, AnnotationController } from "./annotation";
 import { attachLongPress } from "./long-press";
 import type { RouteLine } from "./search-route";
 import {
+  SEARCH_DENSE_MARKS,
   SEARCH_HIT_ICON,
+  SEARCH_HIT_ICON_SMALL,
   SEARCH_PLACE_ICON,
+  SEARCH_PLACE_ICON_FAINT,
   SEARCH_PLACE_ICON_SELECTED
 } from "./search-icons";
 import { pointInPolygon, polygonArea } from "../shared/geo";
@@ -493,6 +496,13 @@ const HELP_ICONS: Record<string, string> = {
 
 /** 検索のボタンと、その右隣に開くパネルの間（px）。 */
 const SEARCH_PANEL_GAP_PX = 6;
+/** 枠の高さがこれ以下なら、検索の板の余白を詰める（px）。 */
+const SEARCH_SHORT_FRAME_PX = 480;
+/** 検索で選んだ場所を板の外へ寄せ直す前に、層 A の動きが終わるのを待つ間隔・静まる時間・最短・上限（ミリ秒）。 */
+const REVEAL_POLL_MS = 60;
+const REVEAL_QUIET_MS = 240;
+const REVEAL_MIN_MS = 420;
+const REVEAL_WAIT_MAX_MS = 2500;
 /**
  * 検索の印（提供元の結果のマーカー・当たったマーカーを囲む輪）を描く、予約の POI のレイヤーの id。
  * マーカー一覧・マーカーの検索の対象からは除く。
@@ -1073,7 +1083,10 @@ export class MaplatUiElement extends BaseElement {
         poiLayers: () => this.#poiLayers(),
         markersHidden: () => this.#hideMarker,
         setHideMarker: flag => this.setHideMarker(flag),
-        selectMarker: id => this.#selectMarker(id),
+        selectMarker: id => {
+          this.#selectMarker(id);
+          this.#revealSearchSelection();
+        },
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
         layoutChanged: () => this.#syncSearchLayout(),
@@ -3833,6 +3846,7 @@ export class MaplatUiElement extends BaseElement {
     // 層 A は描き直しの中でマーカーの数を知らせてくる。その中の探し直しが同じ並びを渡しても、描き直さない
     this.#searchMarksKey = key;
     this.#searchMarks = new Map(marks.map(mark => [mark.key, mark]));
+    const dense = marks.length > SEARCH_DENSE_MARKS;
     this.#call("search markers", app => {
       if (app.getPoiLayer(SEARCH_LAYER_ID)) app.removePoiLayer(SEARCH_LAYER_ID);
       if (marks.length === 0) return;
@@ -3842,11 +3856,17 @@ export class MaplatUiElement extends BaseElement {
         selectedIcon: SEARCH_PLACE_ICON_SELECTED,
         pois: marks.map(mark => {
           const hit = mark.target !== undefined;
+          // 印が多いときは、輪を小さく・提供元の結果のマーカーを薄くする（選んだ印は薄くしない）
+          const ring = dense ? SEARCH_HIT_ICON_SMALL : SEARCH_HIT_ICON;
           const poi: Record<string, unknown> = {
             id: mark.key,
             namespaceID: mark.key,
-            icon: hit ? SEARCH_HIT_ICON : SEARCH_PLACE_ICON,
-            selectedIcon: hit ? SEARCH_HIT_ICON : SEARCH_PLACE_ICON_SELECTED
+            icon: hit
+              ? ring
+              : dense
+                ? SEARCH_PLACE_ICON_FAINT
+                : SEARCH_PLACE_ICON,
+            selectedIcon: hit ? ring : SEARCH_PLACE_ICON_SELECTED
           };
           if (mark.lnglat) poi.lnglat = [mark.lnglat[0], mark.lnglat[1]];
           if (mark.x !== undefined && mark.y !== undefined) {
@@ -4108,7 +4128,13 @@ export class MaplatUiElement extends BaseElement {
     control.title = count > 0 ? `${name} (${count})` : name;
     control.setAttribute("aria-label", control.title);
     el.frame.classList.toggle("search-open", open);
+    // 枠が低いとき（記事に埋め込んだ高さ・横向き）は、板の中の余白を詰める（CSS の .short）
+    el.frame.classList.toggle(
+      "short",
+      el.frame.getBoundingClientRect().height <= SEARCH_SHORT_FRAME_PX
+    );
     el.title.classList.remove("search-covered");
+    this.#liftMapAttribution(open);
     if (!open) return;
     // パネルの左端は、検索のボタンの右端の実寸に合わせる（ボタンが自動非表示で隠れている間は前の値のまま）
     const button = el.searchButton.getBoundingClientRect();
@@ -4129,6 +4155,102 @@ export class MaplatUiElement extends BaseElement {
       a.top < b.bottom &&
       b.top < a.bottom;
     el.title.classList.toggle("search-covered", overlaps);
+  }
+
+  /** 検索のパネルが下から出る板か（板は枠の幅いっぱいに広がる。横長の画面の左上の板は広がらない）。 */
+  #searchIsSheet(): boolean {
+    const frame = this.#el.frame.getBoundingClientRect();
+    const panel = this.#search.element.getBoundingClientRect();
+    return (
+      panel.width > 0 &&
+      panel.left <= frame.left + 1 &&
+      panel.right >= frame.right - 1
+    );
+  }
+
+  /**
+   * 下から出る板が開いている間は、地図の帰属表記の箱を板の上へ上げる（板が覆うと、帰属表記が読めなくなる。
+   * 提供元の結果を出している間は、帰属表記が必ず見えること）。位置は層 A の変数（--maplat-attribution-bottom）で
+   * 渡す（地図の中の DOM には触れない）。閉じる・左上の板になる画面では、変数を外して既定の位置へ戻す。
+   */
+  #liftMapAttribution(open: boolean) {
+    const app = this.#app;
+    if (!app) return;
+    const panel = this.#search.element.getBoundingClientRect();
+    if (open && panel.height > 0 && this.#searchIsSheet()) {
+      const lift = Math.round(app.getBoundingClientRect().bottom - panel.top);
+      app.style.setProperty(
+        "--maplat-attribution-bottom",
+        `${Math.max(0, lift) + 4}px`
+      );
+    } else app.style.removeProperty("--maplat-attribution-bottom");
+  }
+
+  /** 選んだ場所を寄せる要求の通し番号（新しい要求が来たら、古い答えは捨てる）。 */
+  #revealSeq = 0;
+
+  /**
+   * 検索で場所を選んだとき、地図が寄せた中央（枠の中央）が板の下に入るので、板に隠れていない範囲の中央へ
+   * 寄せ直す。板の大きさは実寸で測る（幅・高さを決め打ちしない）。層 A が選んだ後の中央は、枠の中央にある
+   * ので、その点を「隠れていない範囲の中央」へ動かすには、枠の中央を挟んで反対側の点を新しい中心にする。
+   */
+  #revealSearchSelection() {
+    const app = this.#app;
+    if (!app || !this.#appReady || !this.#search.isOpen) return;
+    if (typeof app.clientPointToLngLat !== "function") return;
+    const seq = ++this.#revealSeq;
+    // 層 A は選んだマーカーへ、少し遅れて動き始め、動きながら寄せる。視点が一定の間（QUIET）動かなくなり、
+    // かつ動き始める時間（MIN）が過ぎるのを待ってから測る
+    let last = "";
+    const startedAt = performance.now();
+    let changedAt = startedAt;
+    const tick = () => {
+      if (seq !== this.#revealSeq || !this.#search.isOpen) return;
+      const at = performance.now();
+      const now = JSON.stringify(app.getViewpoint?.() ?? null);
+      if (now !== last) changedAt = at;
+      last = now;
+      const settled =
+        at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= REVEAL_MIN_MS;
+      if (!settled && at - startedAt < REVEAL_WAIT_MAX_MS) {
+        setTimeout(tick, REVEAL_POLL_MS);
+        return;
+      }
+      this.#moveSelectionToVisibleCenter(app, seq);
+    };
+    setTimeout(tick, REVEAL_POLL_MS);
+  }
+
+  /** 枠の中央にある選んだ場所を、板に隠れていない範囲の中央へ動かす（#revealSearchSelection の後半）。 */
+  #moveSelectionToVisibleCenter(app: MaplatAppElement, seq: number) {
+    const map = app.getBoundingClientRect();
+    const panel = this.#search.element.getBoundingClientRect();
+    if (map.width === 0 || panel.width === 0) return;
+    const { top, right } = map;
+    let { left, bottom } = map;
+    if (this.#searchIsSheet()) bottom = Math.min(bottom, panel.top);
+    else left = Math.max(left, panel.right);
+    // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
+    if (right - left < 120 || bottom - top < 120) return;
+    const tx = (left + right) / 2;
+    const ty = (top + bottom) / 2;
+    const cx = (map.left + map.right) / 2;
+    const cy = (map.top + map.bottom) / 2;
+    if (Math.hypot(tx - cx, ty - cy) < 8) return;
+    app.clientPointToLngLat(2 * cx - tx, 2 * cy - ty).then(
+      lnglat => {
+        if (seq !== this.#revealSeq || !lnglat) return;
+        this.#call("setViewpoint", a =>
+          a.setViewpoint({
+            longitude: lnglat.longitude,
+            latitude: lnglat.latitude
+          })
+        );
+      },
+      () => {
+        // 寄せられなければ、層 A が寄せた位置のまま
+      }
+    );
   }
 
   // ---- 共有（旧 maplat_control.ts の Share・ui_init.ts の共有モーダルと共有ボタンの処理・ui_marker.ts の吹き出しの共有）----

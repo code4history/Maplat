@@ -771,13 +771,18 @@ export class SearchPanel {
     const t = (key: string, option?: object) => this.#host.t(key, option);
     if (this.#status === "empty") return t("search.empty_query");
     if (this.#status !== "searched") return "";
-    // 種類ごとの件数（上限まで当たったときは、ほかにもありうることを書く。語を足して絞り込める）
-    const parts = sections.map(section =>
-      t(section.capped ? "search.count_limit" : "search.count", {
-        label: section.title,
-        count: section.rows.length
-      })
-    );
+    // 合計の 1 行（種類ごとの件数は、一覧の見出しにある。上限まで当たったときは、ほかにもありうることを書く。
+    // 語を足して絞り込める）
+    const parts: string[] = [];
+    if (sections.length > 0)
+      parts.push(
+        t(
+          sections.some(section => section.capped)
+            ? "search.total_limit"
+            : "search.total",
+          { count: sections.reduce((n, section) => n + section.rows.length, 0) }
+        )
+      );
     const pending = this.#places.pendingText();
     if (pending !== null) parts.push(pending);
     if (parts.length === 0)
@@ -922,6 +927,9 @@ export class SearchPanel {
    */
   #fillRow(detail: HTMLElement, row: Row) {
     row.fill(detail);
+    // 本文の先頭のボタンは 1 つの箱に横並びで入れる（8px の間隔は箱の gap）
+    const actions = document.createElement("div");
+    actions.className = "search-detail-actions";
     if (row.memo && this.#host.memoEnabled()) {
       const memo = row.memo;
       const add = document.createElement("button");
@@ -954,29 +962,31 @@ export class SearchPanel {
         if (this.#host.addMemo(memo) === "failed") return;
         markAdded();
       });
-      detail.prepend(add);
+      actions.append(add);
     }
     // 経路を調べられる提供元があり、行の座標が分かるときだけ出す
-    if (!row.dest || !this.#route.available) return;
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "search-route-open";
-    open.setAttribute("part", "route-open");
-    open.textContent = this.#host.t("route.open");
-    detail.prepend(open);
-    // 押せないとき（経路の提供元が、鍵・サイトの失敗で止まっている）は、押せない形で出し、理由をすぐ下に書く
-    const blocked = this.#route.blockedReason(row.dest.providerId);
-    if (blocked !== null) {
-      open.disabled = true;
-      const reason = document.createElement("p");
-      reason.className = "search-route-blocked";
-      reason.id = `${detail.id}-route-blocked`;
-      reason.textContent = blocked;
-      open.setAttribute("aria-describedby", reason.id);
-      open.after(reason);
-      return;
+    let reason: HTMLElement | null = null;
+    if (row.dest && this.#route.available) {
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "search-route-open";
+      open.setAttribute("part", "route-open");
+      open.textContent = this.#host.t("route.open");
+      actions.prepend(open);
+      // 押せないとき（経路の提供元が、鍵・サイトの失敗で止まっている）は、押せない形で出し、理由をすぐ下に書く
+      const blocked = this.#route.blockedReason(row.dest.providerId);
+      if (blocked !== null) {
+        open.disabled = true;
+        reason = document.createElement("p");
+        reason.className = "search-route-blocked";
+        reason.id = `${detail.id}-route-blocked`;
+        reason.textContent = blocked;
+        open.setAttribute("aria-describedby", reason.id);
+      } else open.addEventListener("click", () => this.#openRoute(row));
     }
-    open.addEventListener("click", () => this.#openRoute(row));
+    if (actions.childElementCount === 0) return;
+    detail.prepend(actions);
+    if (reason) actions.after(reason);
   }
 
   /** 地図のマーカーの当たりを、地図メモに取り込むときの中身にする（経緯度が無ければ取り込めない）。 */
@@ -1039,6 +1049,8 @@ export class SearchPanel {
     // 開いた行が一覧の外へはみ出したら、見える所へ送る
     if (typeof li.scrollIntoView === "function")
       li.scrollIntoView({ block: "nearest" });
+    // 行を開閉すると板の高さが変わる（まわりの部品の配置を合わせる）
+    this.#host.layoutChanged();
   }
 
   // ---- 狭い画面の画面キーボード ----

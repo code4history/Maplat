@@ -29,3 +29,23 @@ export const SEARCH_HIT_ICON = svg(
   64,
   62
 );
+
+/**
+ * 印の数がこれを超えたら、地図が印で埋まる。当たったマーカーを囲む輪は小さく、提供元の結果のマーカーは
+ * 薄くして、下の地図とマーカーが読めるようにする（選んだ印は、薄くしない）。
+ */
+export const SEARCH_DENSE_MARKS = 20;
+
+/** 印が多いときの、当たったマーカーを囲む小さな輪（輪の下端が地点。同じく中は塗らない）。 */
+export const SEARCH_HIT_ICON_SMALL = svg(
+  `<circle cx="20" cy="20" r="16" fill="none" stroke="#fff" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#1a5fd0" stroke-width="2.500"/>`,
+  40,
+  38
+);
+
+/** 印が多いときの、提供元の結果のマーカー（薄い。選んだものは SEARCH_PLACE_ICON_SELECTED のまま）。 */
+export const SEARCH_PLACE_ICON_FAINT = svg(
+  `<g opacity=".45"><path d="M14 39S2 23.5 2 14a12 12 0 1 1 24 0c0 9.500-12 25-12 25z" fill="#1a5fd0" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></g>`,
+  28,
+  40
+);

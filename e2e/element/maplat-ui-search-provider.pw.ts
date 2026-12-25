@@ -385,9 +385,7 @@ test.describe("search providers (wide)", () => {
     expect(sent[0].text).toBe("見本");
     expect(sent[0].near).toHaveLength(2);
     expect(sent[0].view).toHaveLength(4);
-    await expect(status(page)).toHaveText(
-      "住所 1 件 / 著名な場所 1 件 / 店舗・施設 12 件 / 博物館 1 件"
-    );
+    await expect(status(page)).toHaveText("15 件");
     await expect(page.locator('[part="search-more"]')).toHaveText(
       "さらに表示（残り 2 件）"
     );

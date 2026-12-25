@@ -405,7 +405,7 @@ describe("結果の一覧", () => {
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (1)"
     );
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
     const st = part(ui, "search-status");
     expect(st.getAttribute("role")).toBe("status");
     expect(st.getAttribute("aria-live")).toBe("polite");
@@ -431,7 +431,7 @@ describe("結果の一覧", () => {
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (13)"
     );
-    expect(status(ui)).toBe("Markers on this map: 13");
+    expect(status(ui)).toBe("13 results");
     expect(rows(ui)).toHaveLength(10);
     const more = part(ui, "search-more");
     expect(more.textContent).toBe("Show more (3 left)");
@@ -453,7 +453,7 @@ describe("結果の一覧", () => {
     });
     search(ui, "stone");
     expect(status(ui)).toBe(
-      "Markers on this map: 50 or more (showing the first 50)"
+      "50+ results"
     );
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (50+)"
@@ -645,7 +645,7 @@ describe("ほかの機能との関係", () => {
     });
     await app.changeMap("old2");
     expect(rowNames(ui)).toEqual(["New Temple 12"]);
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
     // 開いていた行のマーカーはもう無いので、選択を外す
     expect(getMockLayerAController(app)!.selectedMarker).toBeUndefined();
   });
@@ -665,7 +665,7 @@ describe("ほかの機能との関係", () => {
     expect(status(ui)).toBe("見つかりませんでした: castle");
     search(ui, "城");
     expect(rowNames(ui)).toEqual(["城"]);
-    expect(status(ui)).toBe("この地図のマーカー 1 件");
+    expect(status(ui)).toBe("1 件");
     rows(ui)[0].click();
     ui.setAttribute("lang", "en");
     await vi.waitFor(() =>

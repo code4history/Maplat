@@ -130,7 +130,8 @@ test.describe("search panel (wide)", () => {
 
     await page.keyboard.press("Enter");
     await expect(rows(page)).toHaveCount(10);
-    await expect(status(page)).toContainText("この地図のマーカー");
+    // 件数は合計の 1 行（種類ごとの数は見出しにある）
+    await expect(status(page)).toHaveText(/^\d+ 件/);
     await expect(page.locator('[part="search-group-title"]')).toContainText(
       "この地図のマーカー"
     );
