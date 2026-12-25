@@ -1030,7 +1030,8 @@ describe("POI のメディア（Quyuan のスライダー・旧 ui_marker.ts の
           { src: "https://example.com/kiln.GLTF" },
           { src: "https://example.com/kiln.glb?token=a.b#view" },
           { src: "https://example.com/movie.mp4?token=a.b" },
-          { src: "https://example.com/photo?file=kiln.glb" }
+          { src: "https://example.com/get.php?file=movie.mp4" },
+          { src: "https://example.com/photo.jpg?from=kiln.glb&v=2" }
         ]
       }
     ]);
@@ -1038,6 +1039,7 @@ describe("POI のメディア（Quyuan のスライダー・旧 ui_marker.ts の
       "3dmodel",
       "3dmodel",
       "3dmodel",
+      "video",
       "video",
       "image"
     ]);

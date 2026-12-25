@@ -374,31 +374,27 @@ function nodeHtml(node: Node): string {
   return div.innerHTML;
 }
 
+/** 拡張子 → メディアの種類（画像は書かない。どれでもなければ画像） */
+const MEDIA_TYPE_OF_EXTENSION: Readonly<Record<string, string>> = {
+  mp4: "video",
+  webm: "video",
+  obj: "3dmodel",
+  glb: "3dmodel",
+  gltf: "3dmodel",
+  splat: "gaussian",
+  ply: "gaussian"
+};
+
 /**
- * メディアの種類を src から決める（type を書いていないとき）。拡張子は、クエリ（?…）とフラグメント（#…）を除いて見る
- * （署名付きの URL などでも効くように）。どれでもなければ画像。
+ * メディアの種類を src から決める（type を書いていないとき）。拡張子は、まずクエリ（?…）とフラグメント（#…）を除いた
+ * パスで見る（署名付きの URL などでも効くように）。それで分からなければ、src の末尾で見る（get.php?file=movie.mp4 など）。
+ * どれでもなければ画像。
  */
 function detectMediaType(src: string): string {
   if (src.includes("youtube.com") || src.includes("youtu.be")) return "youtube";
-  const ext = src
-    .replace(/[?#].*$/s, "")
-    .split(".")
-    .pop()
-    ?.toLowerCase();
-  switch (ext) {
-    case "mp4":
-    case "webm":
-      return "video";
-    case "obj":
-    case "glb":
-    case "gltf":
-      return "3dmodel";
-    case "splat":
-    case "ply":
-      return "gaussian";
-    default:
-      return "image";
-  }
+  const typeOf = (name: string) =>
+    MEDIA_TYPE_OF_EXTENSION[name.split(".").pop()?.toLowerCase() ?? ""];
+  return typeOf(src.replace(/[?#].*$/s, "")) ?? typeOf(src) ?? "image";
 }
 
 /** POI のマーカーの画像（旧 UI と同じく POI → レイヤー → 既定のピン（fallback）の順）。 */

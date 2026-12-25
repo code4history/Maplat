@@ -847,10 +847,11 @@ The POI media (`media` / `image`) is shown with the Quyuan slider
 contains a `<qy-swiper>` after sanitizing. Quyuan registers the bundled Chuci
 elements (`cc-swiper`, `cc-viewer`, …) only when they are not registered yet, so
 `cc-swiper` stays available to pages that used it. If the page has already
-registered page's version.
+registered another version of Chuci, the `cc-viewer` inside `qy-viewer` is the
+page's version.
 
-When a medium has no `type`, it is decided from the extension of `src` (ignoring
-`?…` and `#…` in the URL).
+When a medium has no `type`, it is decided from the extension of `src`: first
+without `?…` and `#…`, then, if that does not tell, from the end of `src`.
 
 | Extension etc. | Kind |
 |---|---|
