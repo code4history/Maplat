@@ -2688,10 +2688,8 @@ export class MaplatUiElement extends BaseElement {
       }
       case "poi_number":
         if (typeof detail === "number") {
-          // 層 A の数は検索の印も数えるので、そのぶんを引く。表記は層 A の POI の数に入らないので足す
-          this.#poiCount =
-            Math.max(0, detail - this.#searchMarkCount()) +
-            this.#annotation.count(this.#currentMapId);
+          // 層 A の数は検索の印も数えるので、そのぶんを引く（表記は層 A の POI の数に入らない）
+          this.#poiCount = Math.max(0, detail - this.#searchMarkCount());
           this.#renderMarkerListButton();
           // マーカーが増減したら、検索の結果も同じ語で探し直す（端末の中だけ）
           if (this.#appReady) this.#search.refresh();
@@ -5450,9 +5448,7 @@ export class MaplatUiElement extends BaseElement {
   }
 
   #countPois() {
-    this.#poiCount =
-      this.#poiLayers().reduce((n, l) => n + l.pois.length, 0) +
-      this.#annotation.count(this.#currentMapId);
+    this.#poiCount = this.#poiLayers().reduce((n, l) => n + l.pois.length, 0);
     this.#renderMarkerListButton();
   }
 
@@ -5461,7 +5457,8 @@ export class MaplatUiElement extends BaseElement {
     const enabled =
       this.#parseOwnAttribute(ATTR_ENABLE_MARKER_LIST) === true &&
       this.#appReady &&
-      this.#poiCount > 0;
+      // 表記は層 A の POI の数に入らないので、一覧に出る表記の数を足して数える
+      this.#poiCount + this.#annotation.count(this.#currentMapId) > 0;
     this.#el.markerListButton.hidden = !enabled;
   }
 

@@ -103,8 +103,10 @@ const hiddenOf = (page: Page) =>
 const cursorOf = (page: Page) =>
   page.evaluate(() => {
     const app = (window as any).__maplatUi.app;
-    const viewport = app.mapDivDocument?.querySelector(".ol-viewport");
-    return (viewport?.parentElement as HTMLElement | null)?.style.cursor ?? "";
+    const viewports = Array.from(
+      (app.mapDivDocument ?? app).querySelectorAll(".ol-viewport")
+    ) as HTMLElement[];
+    return viewports.map(v => v.parentElement?.style.cursor ?? "").join(",");
   });
 const pointOf = (page: Page, lng: number, lat: number) =>
   page.evaluate(
@@ -435,8 +437,29 @@ for (const [label, viewport, touch] of [
       // 押せる表記（説明あり）の上だけ指の形になる（マウスのとき）
       if (!touch) {
         await page.mouse.move(shrine.x, shrine.y - 24);
-        await expect.poll(() => cursorOf(page)).toBe("pointer");
+        await expect.poll(() => cursorOf(page)).toContain("pointer");
       }
+      // 吹き出しの hidden が書かれた順と呼び出しの元を控える（押し方の切り分け用）
+      await page.evaluate(() => {
+        const ui = (window as any).__maplatUi as HTMLElement;
+        const modal = ui.shadowRoot!.querySelector('[part="poi-modal"]')!;
+        const log: string[] = [];
+        (window as any).__modalLog = log;
+        const desc = Object.getOwnPropertyDescriptor(
+          HTMLElement.prototype,
+          "hidden"
+        )!;
+        Object.defineProperty(modal, "hidden", {
+          configurable: true,
+          get: () => desc.get!.call(modal),
+          set: (value: boolean) => {
+            log.push(
+              `hidden=${value} ${(new Error().stack ?? "").split("\n").slice(2, 5).join(" <- ")}`
+            );
+            desc.set!.call(modal, value);
+          }
+        });
+      });
       await press(page, shrine.x, shrine.y - 24);
       await page.waitForTimeout(1500);
       expect(
@@ -446,7 +469,15 @@ for (const [label, viewport, touch] of [
         })),
         "押した後に届いた事象（clickText が出ていること）"
       ).toMatchObject({ events: ["clickText"] });
-      await expect(poiModal).toBeVisible({ timeout: 10_000 });
+      try {
+        await expect(poiModal).toBeVisible({ timeout: 10_000 });
+      } catch (error) {
+        // 開いたのに閉じられたのか、そもそも開かなかったのかを、失敗の表示に出す
+        const log = await page.evaluate(() => (window as any).__modalLog);
+        throw new Error(`${String(error)}\nmodal log: ${JSON.stringify(log)}`, {
+          cause: error
+        });
+      }
       await expect(page.locator('[part="poi-title"]')).toHaveText("見本神社");
       await expect(poiModal).toContainText("架空の神社です");
       expect(await page.evaluate(() => (window as any).__events)).toEqual([
@@ -470,7 +501,7 @@ for (const [label, viewport, touch] of [
       if (!touch) {
         await page.mouse.move(street.x, street.y - 28);
         await page.waitForTimeout(300);
-        expect(await cursorOf(page)).not.toBe("pointer");
+        expect(await cursorOf(page)).not.toContain("pointer");
       }
       await press(page, street.x, street.y - 28);
       await page.waitForTimeout(800);
