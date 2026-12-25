@@ -4173,10 +4173,12 @@ export class MaplatUiElement extends BaseElement {
     const topLeftValue = `${topLeft}px`;
     if (frame.style.getPropertyValue("--_ctl-top-left-h") !== topLeftValue)
       frame.style.setProperty("--_ctl-top-left-h", topLeftValue);
-    const app = this.#app as unknown as HTMLElement | null;
-    if (!app) return;
     const gap =
       parseFloat(getComputedStyle(column("bottom-right")).rowGap) || 7;
+    if (frame.style.getPropertyValue("--_ctl-gap") !== `${gap}px`)
+      frame.style.setProperty("--_ctl-gap", `${gap}px`);
+    const app = this.#app as unknown as HTMLElement | null;
+    if (!app) return;
     const right = boxes(column("bottom-right"));
     const columns = new Set(right.map(box => Math.round(box.left))).size;
     if (columns > 1) {
@@ -4305,7 +4307,8 @@ export class MaplatUiElement extends BaseElement {
     const names: string[] = [];
     if (this.#searchEnabled()) {
       names.push(this.t("html.share_note_search"));
-      if (this.#search.searchesRoutes) names.push(this.t("html.share_note_route"));
+      if (this.#search.searchesRoutes)
+        names.push(this.t("html.share_note_route"));
     }
     if (this.#memo.enabled) names.push(this.t("html.share_note_memo"));
     note.hidden = names.length === 0;
