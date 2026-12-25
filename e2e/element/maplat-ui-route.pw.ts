@@ -358,6 +358,12 @@ test.describe("route (wide)", () => {
     await expect(summary(page)).toHaveText(/^徒歩/);
     const recenter = page.locator('[part="route-recenter"]');
     await expect(recenter).toBeHidden();
+    // 経路を収める動き（要素が動かす）が終わってから、利用者の操作として地図を動かす
+    await expect(page.locator('[part="frame"]')).not.toHaveClass(
+      /route-fitting/,
+      { timeout: 30_000 }
+    );
+    await expect(recenter).toBeHidden();
     await page.evaluate(() =>
       (window as any).__maplatUi.app.setViewpoint({
         longitude: 139.5362,

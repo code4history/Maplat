@@ -4502,12 +4502,15 @@ export class MaplatUiElement extends BaseElement {
       await this.#untilViewSettled(app, stale, 0);
     };
     this.#fitRunning++;
+    this.#el.frame.classList.add("route-fitting");
     void run()
       .catch(() => {
         // 収められなければ、そのままの位置（利用者が動かせる）
       })
       .finally(() => {
         this.#fitRunning--;
+        if (this.#fitRunning === 0)
+          this.#el.frame.classList.remove("route-fitting");
         // 収め終わった位置を、経路の出発地（検索したときの中心）との比べ元にする
         if (seq === this.#fitSeq && this.#fitRunning === 0)
           this.#search.rebaseView();
