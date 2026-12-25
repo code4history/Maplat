@@ -374,15 +374,24 @@ function nodeHtml(node: Node): string {
   return div.innerHTML;
 }
 
-/** 旧 ui_marker.detectMediaType と同じ判定。 */
+/**
+ * メディアの種類を src から決める（type を書いていないとき）。拡張子は、クエリ（?…）とフラグメント（#…）を除いて見る
+ * （署名付きの URL などでも効くように）。どれでもなければ画像。
+ */
 function detectMediaType(src: string): string {
   if (src.includes("youtube.com") || src.includes("youtu.be")) return "youtube";
-  const ext = src.split(".").pop()?.toLowerCase();
+  const ext = src
+    .replace(/[?#].*$/s, "")
+    .split(".")
+    .pop()
+    ?.toLowerCase();
   switch (ext) {
     case "mp4":
     case "webm":
       return "video";
     case "obj":
+    case "glb":
+    case "gltf":
       return "3dmodel";
     case "splat":
     case "ply":

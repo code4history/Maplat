@@ -2,7 +2,7 @@
   {
     "package": "@maplat/transform",
     "repository": "code4history/MaplatTransform",
-    "ref": "master"
+    "ref": "train/2027-02"
   },
   {
     "package": "@maplat/core",
@@ -12,12 +12,12 @@
   {
     "package": "@c4h/chuci",
     "repository": "code4history/Chuci",
-    "ref": "master"
+    "ref": "train/2027-02"
   },
   {
     "package": "@c4h/quyuan",
     "repository": "code4history/Quyuan",
-    "ref": "master"
+    "ref": "train/2027-02"
   },
   {
     "package": "@c4h/weiwudi",

@@ -847,8 +847,18 @@ The POI media (`media` / `image`) is shown with the Quyuan slider
 contains a `<qy-swiper>` after sanitizing. Quyuan registers the bundled Chuci
 elements (`cc-swiper`, `cc-viewer`, …) only when they are not registered yet, so
 `cc-swiper` stays available to pages that used it. If the page has already
-registered another version of Chuci, the `cc-viewer` inside `qy-viewer` is the
-page's version.
+registered page's version.
+
+When a medium has no `type`, it is decided from the extension of `src` (ignoring
+`?…` and `#…` in the URL).
+
+| Extension etc. | Kind |
+|---|---|
+| A YouTube URL | `youtube` |
+| `mp4`, `webm` | `video` |
+| `glb`, `gltf`, `obj` | `3dmodel` (give the material of an `obj` in `material-url`; glTF compressed with Draco or KTX2 cannot be read) |
+| `splat`, `ply` | `gaussian` |
+| Anything else | `image` (write `type: "panorama"` for a panorama) |
 
 A POI template (`poiTemplate`, Nunjucks syntax) can write the same slider. It is
 drawn inside the POI's `html` (part `poi-html`) with the same height and colour
