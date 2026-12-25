@@ -668,6 +668,11 @@ export class SearchPanel {
     this.#route.viewMoved();
   }
 
+  /** 要素が地図を動かし終えた（経路を収めた）: いまの中心を、「調べ直す」を出す比べ元にする。 */
+  rebaseView() {
+    this.#route.rebaseView();
+  }
+
   /**
    * 地図で、提供元の結果のマーカーが押された: パネルを開いて（閉じていても）、その行を開く。
    * 一覧に無い id なら何もせず偽を返す。

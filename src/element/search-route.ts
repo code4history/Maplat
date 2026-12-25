@@ -550,6 +550,13 @@ export class RouteView {
     if (this.#dest) this.#syncRecenter();
   }
 
+  /** 要素が地図を動かし終えた: いまの中心を、動かしたかどうかの比べ元にする（要素が動かした分は、動かしたことにしない）。 */
+  rebaseView() {
+    if (!this.#dest) return;
+    this.#centerAtQuery = this.#host.center();
+    this.#syncRecenter();
+  }
+
   // ---- 描画 ----
 
   #syncRecenter() {

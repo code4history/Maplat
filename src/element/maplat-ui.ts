@@ -938,6 +938,8 @@ export class MaplatUiElement extends BaseElement {
   #userMoveCount = 0;
   /** 経路を収める要求の通し番号。 */
   #fitSeq = 0;
+  /** 経路を収める動きの数（動いている間は、地図が動いた知らせを経路の表示へ渡さない）。 */
+  #fitRunning = 0;
   // 出している提供元の結果の帰属表記（地図の帰属表記の欄・地図情報に出す）
   #locationAttributions: string[] = [];
   #warned = new Set<string>();
@@ -2612,7 +2614,8 @@ export class MaplatUiElement extends BaseElement {
           this.#viewpoint = { ...(detail as Viewpoint) };
         this.#renderCompass();
         // 地図が動いた後は、経路の出発地（地図の中心）を今の中心で調べ直す操作を出す
-        this.#search.viewMoved();
+        // 経路を収める動き（こちらが動かした）では、「いまの地図の中心で調べ直す」を出さない
+        if (this.#fitRunning === 0) this.#search.viewMoved();
         break;
       case "gpsEnabledChanged":
         this.#renderGps(
@@ -2726,7 +2729,8 @@ export class MaplatUiElement extends BaseElement {
         if (detail && typeof detail === "object")
           this.#viewpoint = { ...(detail as Viewpoint) };
         this.#updateUrl();
-        this.#search.viewMoved();
+        // 経路を収める動き（こちらが動かした）では、「いまの地図の中心で調べ直す」を出さない
+        if (this.#fitRunning === 0) this.#search.viewMoved();
         // 視点が止まったら、旧 moveend と同じく tap-duration の後にボタンを戻す
         this.#clearFadeTimer();
         this.#scheduleFade();
@@ -4494,9 +4498,17 @@ export class MaplatUiElement extends BaseElement {
         })
       );
     };
-    void run().catch(() => {
-      // 収められなければ、そのままの位置（利用者が動かせる）
-    });
+    this.#fitRunning++;
+    void run()
+      .catch(() => {
+        // 収められなければ、そのままの位置（利用者が動かせる）
+      })
+      .finally(() => {
+        this.#fitRunning--;
+        // 収め終わった位置を、経路の出発地（検索したときの中心）との比べ元にする
+        if (seq === this.#fitSeq && this.#fitRunning === 0)
+          this.#search.rebaseView();
+      });
   }
 
   /** 選んだ場所を寄せる要求の通し番号（新しい要求が来たら、古い答えは捨てる）。 */
