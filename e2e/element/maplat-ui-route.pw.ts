@@ -468,7 +468,20 @@ test.describe("route (wide)", () => {
     await expect(page.locator('[part="route-back"]')).toBeFocused();
     await expect(summary(page)).toHaveText(/^徒歩/);
     // 出発地の切り替え（選んでいる「地図の中心」）→ 手段の切り替え。矢印キーで「バス・電車」へ
-    await page.keyboard.press("Tab");
+    // （結果が題のすぐ下にあるので、出発地の切り替えは、道順の「details」の後ろ）
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      if (
+        await origin(page)
+          .nth(1)
+          .evaluate(
+            el =>
+              el.getRootNode() instanceof ShadowRoot &&
+              (el.getRootNode() as ShadowRoot).activeElement === el
+          )
+      )
+        break;
+    }
     await expect(origin(page).nth(1)).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(mode(page).nth(0)).toBeFocused();
@@ -476,8 +489,16 @@ test.describe("route (wide)", () => {
     await expect(mode(page).nth(1)).toHaveAttribute("aria-checked", "true");
     await expect(mode(page).nth(1)).toBeFocused();
     await expect(options(page)).toHaveCount(3);
-    // 候補の一覧へ。矢印キーで次の候補を選ぶ
-    await page.keyboard.press("Tab");
+    // 候補の一覧（結果は題のすぐ下にあるので、操作の前）へ、Shift+Tab で戻る。矢印キーで次の候補を選ぶ
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Shift+Tab");
+      if (
+        await options(page)
+          .nth(0)
+          .evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el)
+      )
+        break;
+    }
     await expect(options(page).nth(0)).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(options(page).nth(1)).toHaveAttribute("aria-checked", "true");
@@ -507,12 +528,18 @@ test.describe("route (narrow 390x844)", () => {
     await waitViewSettled(page);
     await shot(page, "j3-narrow-2-result");
     const view = page.viewportSize()!;
+    // 結果（題と所要時間）は、送らずに見えている。出発地と手段の切り替えは、その後ろ（板の中を送って届く）
     for (const locator of [
       page.locator('[part="route-back"]'),
-      origin(page).nth(1),
-      mode(page).nth(1),
       summary(page)
     ]) {
+      const box = (await locator.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+    }
+    for (const locator of [origin(page).nth(1), mode(page).nth(1)]) {
+      await locator.scrollIntoViewIfNeeded();
       const box = (await locator.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(view.height);
