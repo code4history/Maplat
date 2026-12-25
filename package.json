@@ -56,6 +56,7 @@
     "pretest:e2e:sanitize-browser": "vite build --config e2e/fixtures/vite.probe.config.js",
     "pretest:e2e:poi-html-isolation": "vite build --config e2e/fixtures/vite.probe-poi-html.config.js",
     "test:e2e:poi-html-isolation": "pnpm exec playwright test --config playwright-poi-html-isolation.config.ts",
+    "verify:package-consumer": "node scripts/verify-package-consumer.mjs",
     "verify:dist-freshness": "node scripts/verify-dist-freshness.mjs",
     "verify:dist-reproducible": "node scripts/verify-dist-reproducible.mjs",
     "verify:demo-query": "node scripts/demo-query/verify-demo-query-allowlist.mjs",

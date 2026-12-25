@@ -78,6 +78,10 @@ jobs:
       - name: Build package
         run: pnpm build
 
+      # npm pack の tarball を空のフォルダへ展開し、import・require・束ね・UMD・TypeScript の入口を確かめる（Issue #263）
+      - name: Verify package entry points (npm pack consumer)
+        run: node scripts/verify-package-consumer.mjs
+
       - name: Build demo
         run: pnpm build:demo
 
