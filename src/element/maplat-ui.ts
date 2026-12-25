@@ -506,6 +506,9 @@ const REVEAL_POLL_MS = 60;
 const REVEAL_QUIET_MS = 240;
 const REVEAL_MIN_MS = 420;
 const REVEAL_WAIT_MAX_MS = 2500;
+/** 選んだ場所が目標の中央から、これ以内（px）なら寄せ直さない・寄せ直しの測り直しの最大の回数。 */
+const REVEAL_TOLERANCE_PX = 8;
+const REVEAL_MAX_ROUNDS = 4;
 /**
  * 検索の印（提供元の結果のマーカー・当たったマーカーを囲む輪）を描く、予約の POI のレイヤーの id。
  * マーカー一覧・マーカーの検索の対象からは除く。
@@ -519,6 +522,13 @@ const ROUTE_CASING_PREFIX = "maplat-ui-routecase-";
 const ROUTE_FIT_PADDING_PX = 40;
 /** 経路を収める範囲から除く、上の地図の題名と、下の地図の切り替え（スライダー）の高さ（px）。 */
 const ROUTE_FIT_TOP_RESERVE_PX = 40;
+/** 避けると、収める範囲の幅・高さがこれを割るなら、その分は避けない（印が隠れないことを優先する）。 */
+const ROUTE_FIT_MIN_PX = 200;
+/** 収める範囲と、避けるものの間（px）。 */
+const ROUTE_FIT_GAP_PX = 6;
+/** 印の絵の大きさ（目的地の選択中のピンは高さ 52・幅 36）。点の上と左右へ、絵の分を足して収める。 */
+const ROUTE_FIT_PIN_HEIGHT_PX = 52;
+const ROUTE_FIT_PIN_HALF_WIDTH_PX = 18;
 const ROUTE_FIT_BOTTOM_RESERVE_PX = 70;
 /** 地図の帰属表記の欄に足すときの持ち主の名前（setExtraAttributions の owner）。 */
 const LOCATION_ATTRIBUTION_OWNER = "maplat-ui-location";
@@ -924,6 +934,8 @@ export class MaplatUiElement extends BaseElement {
   #gpsFromRoute = false;
   /** 利用者が、検索の板の外で地図を動かした（経路を収め直さない）。 */
   #userMovedMap = false;
+  /** 利用者が板の外で地図を動かした回数（寄せ直しの途中で動かされたら、そこでやめる）。 */
+  #userMoveCount = 0;
   /** 経路を収める要求の通し番号。 */
   #fitSeq = 0;
   // 出している提供元の結果の帰属表記（地図の帰属表記の欄・地図情報に出す）
@@ -1109,7 +1121,7 @@ export class MaplatUiElement extends BaseElement {
         setHideMarker: flag => this.setHideMarker(flag),
         selectMarker: id => {
           this.#selectMarker(id);
-          this.#revealSearchSelection();
+          this.#revealSearchSelection(id);
         },
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
@@ -3153,8 +3165,10 @@ export class MaplatUiElement extends BaseElement {
     );
     // 検索の板の外での操作（地図の移動・拡大・キー）を覚える（経路を収め直さないため）
     const noteUserMove = (evt: Event) => {
-      if (!evt.composedPath().includes(this.#search.element))
+      if (!evt.composedPath().includes(this.#search.element)) {
         this.#userMovedMap = true;
+        this.#userMoveCount++;
+      }
     };
     for (const type of ["pointerdown", "wheel", "keydown"])
       el.frame.addEventListener(type, noteUserMove, {
@@ -4308,18 +4322,60 @@ export class MaplatUiElement extends BaseElement {
 
   /**
    * 経路を収める範囲: 板に隠れていない範囲から、上の題名・下の地図の切り替え（下から出る板が開いている間は
-   * 隠れる）の分を除く。
+   * 隠れる）・地図の帰属表記の箱・四隅のボタンの列の分を除く。避けると狭くなりすぎるもの（幅・高さが
+   * ROUTE_FIT_MIN_PX を割る）は、避けない（印が隠れないことを優先する）。
    */
   #routeFitRect(map: DOMRect) {
     const rect = this.#visibleRect(map);
     rect.top += ROUTE_FIT_TOP_RESERVE_PX;
     if (!(this.#search.isOpen && this.#searchIsSheet()))
       rect.bottom -= ROUTE_FIT_BOTTOM_RESERVE_PX;
+    const roomy = (r: typeof rect) =>
+      r.right - r.left >= ROUTE_FIT_MIN_PX &&
+      r.bottom - r.top >= ROUTE_FIT_MIN_PX;
+    // 地図の帰属表記の箱（右下。実寸で測る）
+    const attrTop = this.#attributionTop();
+    if (attrTop !== undefined && attrTop < rect.bottom) {
+      const next = { ...rect, bottom: attrTop - ROUTE_FIT_GAP_PX };
+      if (roomy(next)) rect.bottom = next.bottom;
+    }
+    // 四隅のボタンの列（見えているものを実寸で測る）。左半分のものは左端、右半分のものは右端を避ける
+    const midX = (map.left + map.right) / 2;
+    for (const el of Array.from(
+      this.#el.frame.querySelectorAll<HTMLElement>(".ctl")
+    )) {
+      const b = el.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) continue;
+      const next = { ...rect };
+      if ((b.left + b.right) / 2 > midX)
+        next.right = Math.min(next.right, b.left - ROUTE_FIT_GAP_PX);
+      else next.left = Math.max(next.left, b.right + ROUTE_FIT_GAP_PX);
+      if (roomy(next)) Object.assign(rect, next);
+    }
     return rect;
   }
 
+  /** 地図の帰属表記の箱（見えているもの）の、いちばん上の端。無ければ undefined。 */
+  #attributionTop(): number | undefined {
+    const app = this.#app;
+    if (!app) return undefined;
+    let top: number | undefined;
+    for (const box of Array.from(
+      app.querySelectorAll<HTMLElement>(".maplat-attribution-text")
+    )) {
+      const b = box.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0)
+        top = top === undefined ? b.top : Math.min(top, b.top);
+    }
+    return top;
+  }
+
   /** 視点が一定の間（QUIET）動かなくなり、動き始める時間（MIN）が過ぎるのを待つ（上限あり）。 */
-  #untilViewSettled(app: MaplatAppElement, isStale: () => boolean) {
+  #untilViewSettled(
+    app: MaplatAppElement,
+    isStale: () => boolean,
+    minMs = REVEAL_MIN_MS
+  ) {
     return new Promise<boolean>(resolve => {
       let last = "";
       const startedAt = performance.now();
@@ -4331,7 +4387,7 @@ export class MaplatUiElement extends BaseElement {
         if (now !== last) changedAt = at;
         last = now;
         const settled =
-          at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= REVEAL_MIN_MS;
+          at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= minMs;
         if (settled || at - startedAt >= REVEAL_WAIT_MAX_MS)
           return resolve(true);
         setTimeout(tick, REVEAL_POLL_MS);
@@ -4382,10 +4438,11 @@ export class MaplatUiElement extends BaseElement {
       if (at.some(p => !p)) return null;
       const xs = at.map(p => p!.x);
       const ys = at.map(p => p!.y);
+      // 印の絵は、点の下端から上へ伸びる（ピンは点より上へ）。点ではなく、絵を含めた大きさで収める
       return {
-        left: Math.min(...xs),
-        right: Math.max(...xs),
-        top: Math.min(...ys),
+        left: Math.min(...xs) - ROUTE_FIT_PIN_HALF_WIDTH_PX,
+        right: Math.max(...xs) + ROUTE_FIT_PIN_HALF_WIDTH_PX,
+        top: Math.min(...ys) - ROUTE_FIT_PIN_HEIGHT_PX,
         bottom: Math.max(...ys)
       };
     };
@@ -4447,52 +4504,77 @@ export class MaplatUiElement extends BaseElement {
 
   /**
    * 検索で場所を選んだとき、地図が寄せた中央（枠の中央）が板の下に入るので、板に隠れていない範囲の中央へ
-   * 寄せ直す。板の大きさは実寸で測る（幅・高さを決め打ちしない）。層 A が選んだ後の中央は、枠の中央にある
-   * ので、その点を「隠れていない範囲の中央」へ動かすには、枠の中央を挟んで反対側の点を新しい中心にする。
+   * 寄せ直す。板の大きさは実寸で測る（幅・高さを決め打ちしない）。層 A の動きの長さは分からないので、
+   * 動きが止まるのを待って選んだ場所の画面上の位置を測り、中央から離れていれば動かして、もう一度測る
+   * （層 A の動きに上書きされても、次の測り直しで直る。数回まで。途中で利用者が地図を動かしたら、やめる）。
+   * 場所の位置が分からない印（x・y だけ）は、層 A が枠の中央へ寄せた、として 1 回だけ動かす。
    */
-  #revealSearchSelection() {
+  #revealSearchSelection(id: string) {
     const app = this.#app;
     if (!app || !this.#appReady || !this.#search.isOpen) return;
     if (typeof app.clientPointToLngLat !== "function") return;
     const seq = ++this.#revealSeq;
     this.#fitSeq++;
-    // 層 A は選んだマーカーへ、少し遅れて動き始め、動きながら寄せる。動き終わるのを待ってから測る
-    void this.#untilViewSettled(app, () => seq !== this.#revealSeq).then(
-      ok => ok && this.#moveSelectionToVisibleCenter(app, seq)
-    );
-  }
-
-  /** 枠の中央にある選んだ場所を、板に隠れていない範囲の中央へ動かす（#revealSearchSelection の後半）。 */
-  #moveSelectionToVisibleCenter(app: MaplatAppElement, seq: number) {
-    if (!this.#search.isOpen) return;
-    const map = app.getBoundingClientRect();
-    if (
-      map.width === 0 ||
-      this.#search.element.getBoundingClientRect().width === 0
-    )
-      return;
-    const { left, top, right, bottom } = this.#visibleRect(map);
-    // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
-    if (right - left < 120 || bottom - top < 120) return;
-    const tx = (left + right) / 2;
-    const ty = (top + bottom) / 2;
-    const cx = (map.left + map.right) / 2;
-    const cy = (map.top + map.bottom) / 2;
-    if (Math.hypot(tx - cx, ty - cy) < 8) return;
-    app.clientPointToLngLat(2 * cx - tx, 2 * cy - ty).then(
-      lnglat => {
-        if (seq !== this.#revealSeq || !lnglat) return;
-        this.#call("setViewpoint", a =>
-          a.setViewpoint({
-            longitude: lnglat.longitude,
-            latitude: lnglat.latitude
-          })
-        );
-      },
-      () => {
-        // 寄せられなければ、層 A が寄せた位置のまま
+    const moved0 = this.#userMoveCount;
+    const stale = () =>
+      seq !== this.#revealSeq || moved0 !== this.#userMoveCount;
+    let known: [number, number] | undefined;
+    try {
+      const lnglat = app.getMarker(id)?.lnglat;
+      if (Array.isArray(lnglat) && Number.isFinite(lnglat[0]))
+        known = [lnglat[0], lnglat[1]];
+    } catch {
+      known = undefined;
+    }
+    const step = async (round: number): Promise<void> => {
+      if (
+        !(await this.#untilViewSettled(
+          app,
+          stale,
+          round === 0 ? REVEAL_MIN_MS : 0
+        ))
+      )
+        return;
+      if (!this.#search.isOpen) return;
+      const map = app.getBoundingClientRect();
+      if (
+        map.width === 0 ||
+        this.#search.element.getBoundingClientRect().width === 0
+      )
+        return;
+      const { left, top, right, bottom } = this.#visibleRect(map);
+      // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
+      if (right - left < 120 || bottom - top < 120) return;
+      const tx = (left + right) / 2;
+      const ty = (top + bottom) / 2;
+      const cx = (map.left + map.right) / 2;
+      const cy = (map.top + map.bottom) / 2;
+      let px = cx;
+      let py = cy;
+      if (known) {
+        const at = await app.lngLatToClientPoint(known[0], known[1]);
+        if (at) {
+          px = at.x;
+          py = at.y;
+        }
       }
-    );
+      if (stale()) return;
+      if (Math.hypot(tx - px, ty - py) < REVEAL_TOLERANCE_PX) return;
+      // いまの中心を、選んだ場所が目標へ動くだけずらす（選んだ場所が px から tx へ動く中心は、c + (p - t)）
+      const center = await app.clientPointToLngLat(cx + px - tx, cy + py - ty);
+      if (!center || stale()) return;
+      this.#call("setViewpoint", a =>
+        a.setViewpoint({
+          longitude: center.longitude,
+          latitude: center.latitude
+        })
+      );
+      // 位置の分かる印だけ、測り直す（分からない印は 1 回で終える）
+      if (known && round + 1 < REVEAL_MAX_ROUNDS) await step(round + 1);
+    };
+    void step(0).catch(() => {
+      // 寄せられなければ、層 A が寄せた位置のまま
+    });
   }
 
   // ---- 共有（旧 maplat_control.ts の Share・ui_init.ts の共有モーダルと共有ボタンの処理・ui_marker.ts の吹き出しの共有）----

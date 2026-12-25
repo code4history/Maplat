@@ -231,39 +231,54 @@ describe("選んだ場所の寄せ方と帰属表記", () => {
 
   async function select(ui: Ui) {
     const app = ui.app as any;
-    app.clientPointToLngLat = vi.fn(async () => ({
-      longitude: 139.5,
-      latitude: 35.5
-    }));
-    const set = vi.spyOn(app, "setViewpoint");
     await search(ui, "castle");
     // 選んだ後の寄せ直しは、視点が静まるのを時間で待つ（時計を進めて確かめる）
     vi.useFakeTimers();
     parts(ui, "search-result")[0].click();
-    await vi.advanceTimersByTimeAsync(3000);
-    return { app, set };
+    await vi.advanceTimersByTimeAsync(5000);
+    // 選んだ場所（Sample Castle）の、画面上の位置
+    const at = await app.lngLatToClientPoint(139.71, 35.71);
+    return { app, at: at as { x: number; y: number } };
   }
 
-  it("横長の板: 板の右から枠の右までの中央へ寄せる", async () => {
+  it("横長の板: 選んだ場所は、板の右から枠の右までの範囲の中央に来る", async () => {
     const ui = await mountUi();
     stubRects(ui, rect(50, 8, 350, 500));
-    const { app, set } = await select(ui);
-    // 隠れていない範囲の中央は (675, 300)、枠の中央は (500, 300)。反対側の (325, 300) を新しい中心にする
-    expect(app.clientPointToLngLat).toHaveBeenLastCalledWith(325, 300);
-    expect(set).toHaveBeenCalledWith({ longitude: 139.5, latitude: 35.5 });
+    const { at } = await select(ui);
+    // 隠れていない範囲は x が 350〜1000・y が 0〜600 なので、中央は (675, 300)
+    expect(at.x).toBeCloseTo(675, 0);
+    expect(at.y).toBeCloseTo(300, 0);
   });
 
   it("下から出る板: 板の上の範囲の中央へ寄せ、帰属表記の箱を板の上へ上げる", async () => {
     const ui = await mountUi();
     stubRects(ui, rect(0, 400, 1000, 600));
-    const { app } = await select(ui);
-    expect(app.clientPointToLngLat).toHaveBeenLastCalledWith(500, 400);
+    const { app, at } = await select(ui);
+    // 隠れていない範囲は y が 0〜400 なので、中央は (500, 200)
+    expect(at.x).toBeCloseTo(500, 0);
+    expect(at.y).toBeCloseTo(200, 0);
     expect(app.style.getPropertyValue("--maplat-attribution-bottom")).toBe(
       "204px"
     );
     // 閉じたら既定の位置へ戻す
     (part(ui, "search-close") as HTMLButtonElement).click();
     expect(app.style.getPropertyValue("--maplat-attribution-bottom")).toBe("");
+  });
+
+  it("層 A の動きに上書きされても、測り直して寄せ直す（選んだ場所の位置は、動きが止まった後で測る）", async () => {
+    const ui = await mountUi();
+    stubRects(ui, rect(50, 8, 350, 500));
+    const app = ui.app as any;
+    await search(ui, "castle");
+    vi.useFakeTimers();
+    parts(ui, "search-result")[0].click();
+    // 層 A の動き（選んだ場所を枠の中央へ寄せる）が、少し遅れて来て、こちらの寄せ直しを上書きする
+    await vi.advanceTimersByTimeAsync(700);
+    app.setViewpoint({ longitude: 139.71, latitude: 35.71 });
+    await vi.advanceTimersByTimeAsync(5000);
+    const at = await app.lngLatToClientPoint(139.71, 35.71);
+    expect(at.x).toBeCloseTo(675, 0);
+    expect(at.y).toBeCloseTo(300, 0);
   });
 
   it("横長の板では、帰属表記の位置を変えない", async () => {
