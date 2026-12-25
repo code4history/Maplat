@@ -1150,7 +1150,8 @@ export class MaplatUiElement extends BaseElement {
         openMemo: id => this.#memo.openEdit(id),
         startGps: () => this.#startGpsForRoute(),
         gpsReason: code => this.#gpsReason(code),
-        fitRoute: (points, reset) => this.#fitRoute(points, reset)
+        fitRoute: (points, reset) => this.#fitRoute(points, reset),
+        movingMap: () => this.#fitRunning > 0
       }
     );
     // 板の高さは、行を開く・経路の中身が替わる・詳しい道順を開くなどで変わる。下から出る板の上へ上げた
@@ -4497,6 +4498,8 @@ export class MaplatUiElement extends BaseElement {
           latitude: center.latitude
         })
       );
+      // 動きが止まるまで、こちらの動きとして扱う（止まった後の知らせを、利用者が動かしたと取らないため）
+      await this.#untilViewSettled(app, stale, 0);
     };
     this.#fitRunning++;
     void run()

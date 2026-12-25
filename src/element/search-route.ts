@@ -64,6 +64,8 @@ export interface RouteHost {
    * 動かした記録を消して収める。偽（候補を替えた）で、利用者がその後に地図を動かしていたら、動かさない。
    */
   fitRoute(points: LocationLngLat[], reset: boolean): void;
+  /** 要素が地図を動かしている最中か（経路を収めている間。この間の動きは、利用者が動かしたことにしない）。 */
+  movingMap(): boolean;
   /** 地図の経路の線を、渡した並びに置き換える（空なら消す）。 */
   showRoute(lines: RouteLine[]): void;
   /** 点が今の地図の範囲の外か（範囲を持たない地図では、外としない）。 */
@@ -560,6 +562,8 @@ export class RouteView {
   // ---- 描画 ----
 
   #syncRecenter() {
+    // 要素が地図を動かしている間は、動いたことにしない（収め終わったら rebaseView が比べ元を直す）
+    if (this.#host.movingMap()) return;
     const now = this.#host.center();
     const at = this.#centerAtQuery;
     const moved =
