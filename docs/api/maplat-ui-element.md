@@ -688,24 +688,24 @@ reads `annotations` from the app data it exposes (unknown keys are kept).
 ```
 
 A complete sample is `public/apps/annotation-sample.json` (open the check page
-with `?app=annotation-sample`). The place names are fictional.
+with `?app=annotation-sample`). The place names are fictional. For a crowd of 3,000
+labels (the upper limit) open `?app=annotation-sample-3000`.
 
 - **Layer** (`annotations[]`): `id` (required; letters, digits, `_` and `-`, up to
-  64, unique), `name` (a string or `{ "<lang>": "…" }`; shown in the marker list;
+  43, unique), `name` (a string or `{ "<lang>": "…" }`; shown in the marker list;
   without it the list says "Labels" in the app's language), `items` (required),
   `mapID` (show only while this map is displayed; **required for items placed by
   `x` and `y`**), `hide: true` (hidden at first), `minZoom` / `maxZoom` (see
   below), `color` (`#rgb` or `#rrggbb`, default `#2a2a2a`), `size` (text size in px,
-  10 to 32, default 14). Up to 20 layers, **200 items per layer and 300 items in
-  all**; the rest are ignored (with a one-time console warning). The limits come
-  from measuring how many label images the map can draw while it starts.
+  10 to 32, default 14). Up to 20 layers, **1,000 items per layer and 3,000 items in
+  all**; the rest are ignored (with a one-time console warning).
 - **Item** (`items[]`): `text` (required; a string or a value per language; up to
   200 characters; `\n` makes a new line, up to 4 lines; a line longer than 40
   characters is wrapped, up to 8 lines in all; markup in it is shown as text), a
   position (**either** `lnglat: [longitude, latitude]` **or** both `x` and `y`,
   which are passed to `<maplat-app>` unchanged, like the `x` and `y` of a POI; they
-  need the layer's `mapID`; **`x` and `y` must be 0 or greater** — an item with
-  a negative value is dropped with a console warning),
+  need the layer's `mapID`; `0` is fine — a position outside the map image is simply
+  not drawn),
   `desc` (optional explanation, a string or per language, up to 2000 characters;
   **the same sanitized HTML as the `desc` of a POI**: allowed tags such as `<b>` and
   `<a>` stay, `<script>`, event attributes and `javascript:` do nothing, and a line
@@ -715,44 +715,45 @@ with `?app=annotation-sample`). The place names are fictional.
   (`pickLocalized`). Switching the language (the `lang` attribute) redraws the text.
 - **Zoom range**: `minZoom` / `maxZoom` are the Web Mercator zoom of the viewpoint
   (`mercZoom`, ends included); an item is shown when both its layer's and its own
-  range hold. Leave them out for no limit. Crossing a limit shows or hides the
-  text: outside the range the layer stays but is empty (so a hidden layer keeps
-  its place in the state URL), and the marker list only shows layers that have a
-  visible item. Labels do not avoid each other — if they overlap, separate them
-  with `minZoom` / `maxZoom`.
-- **How it is drawn**: each layer becomes a POI layer of `<maplat-app>` with the
-  reserved id `maplat-ui-annotation:<id>`; each item is a POI whose image is its
-  text (SVG, white outline and a light plate, so it reads on old maps and is easy to press) with a small dot at the exact
-  position, so the text sits just above the point. The SVG carries the app's
-  language (`lang`) and the font list follows it (Japanese, Simplified and
-  Traditional Chinese, Korean, others), so Chinese and Korean text is not drawn with
-  Japanese letter shapes. Images of the same language, colour, size and text are
-  shared, and the "selected" image (yellow outline) is made only for the label that
-  is pressed, just before it is selected. `<maplat-app>` converts the position for
-  the map being shown and redraws when the map changes; when a map is switched, the
-  layers that belong to another `mapID` are emptied first. No change to
-  `@maplat/core` is needed. The map text is plain text, never HTML. The setting
-  file is validated: wrong entries are dropped with a one-time console warning each
-  (`[maplat-ui] annotations[0].items[2]…`).
-- **Switching**: the layers are in the marker list (`enable-marker-list`) with a
-  "Labels" tag (`part="marker-list-layer-kind"`) and a switch of their own;
-  `showPoiLayer("maplat-ui-annotation:<id>")` / `hidePoiLayer(…)` do the same. They
-  do not touch the POI layers, and the hidden state is kept across language
-  changes and zoom changes and written to the state URL (`hl:`) like any layer,
-  also while the map is outside the layer's zoom range (the layer stays, empty).
+  range hold. Leave them out for no limit. `<maplat-app>` does the test, so
+  crossing a limit shows or hides the text without `<maplat-ui>` doing anything.
+- **How it is drawn**: each layer is handed to `<maplat-app>` as a **text layer**
+  (the `text-layer` feature: `setTextLayer`, `removeTextLayer`, `showTextLayer`,
+  `hideTextLayer`, `listTextLayers`, the `clickText` event and the
+  `state.hideTextLayer` key) under the reserved id `maplat-ui-annotation:<id>`,
+  once per layer: when the map is ready, when the language changes and when the
+  setting file is replaced — not when the view moves or the map is switched.
+  `<maplat-app>` draws the text (white outline, a light plate, a small dot at the
+  exact position so the text sits just above the point), converts the position for
+  the map being shown, shows a layer only while its `mapID` map is displayed, and
+  **drops the labels that overlap: the one written first wins** (the layer written
+  first, then the item written first). Text layers are not POIs: they are not counted
+  as markers and do not appear in `listPoiLayers()` or `state.hideLayer`. The map
+  text is plain text, never HTML. The setting file is validated: wrong entries are
+  dropped with a one-time console warning each (`[maplat-ui] annotations[0].items[2]…`).
+  **With a `<maplat-app>` that has no `text-layer` feature** (`supports("text-layer")`
+  is false), no label is drawn and the console says so once; everything else works
+  as before.
+- **Switching**: the layers are in the marker list (`enable-marker-list`), after the
+  POI layers, with a "Labels" tag (`part="marker-list-layer-kind"`) and a switch of
+  their own (`showTextLayer("maplat-ui-annotation:<id>")` / `hideTextLayer(…)` do the
+  same). They do not touch the POI layers. `<maplat-app>` keeps the hidden state
+  (also across language changes, zoom changes and map switches) and it is written
+  to the state URL as `ht:` — the `id`s of the hidden annotation layers without the
+  reserved prefix, joined by `,` (for example `#!s:old1/…/ht:translation,guide`).
   A layer with `hide: true` that the user turns on is **not** recorded in the state
-  URL (only hidden layers are, as with POI layers), so reopening the URL hides it
-  again. (The "hide markers" button hides every marker on the map, annotations
-  included.)
-- **Pressing a label**: an item with `desc` opens the usual bubble with the text as
-  its title and `desc` as its body; the bubble of a label has no share buttons
-  (copy, X, Facebook, QR). An item without `desc` opens nothing; in the marker list
-  such a row has no arrow and pressing it only selects the label and moves the map
-  to it.
+  URL (only hidden layers are), so reopening the URL hides it again. **The "hide
+  markers" button does not hide annotations** (they are not markers): use the switch
+  of the layer.
+- **Pressing a label**: only an item with `desc` can be pressed (`clickable`); it
+  opens the usual bubble with the text as its title and `desc` as its body (the
+  bubble has no share buttons: copy, X, Facebook, QR). A label without `desc` is not
+  there for a click: a click on it is a click on the map (`clickMap`). In the marker
+  list a row without `desc` has no arrow and pressing it only moves the map to the
+  label (into the label's zoom range if it is outside).
 - **Texts**: the default layer name and the tag (`annotation.layer_name`,
   `annotation.badge`) come in 11 languages.
 - **Without the element**: `@maplat/ui/headless` exports `parseAnnotations`
-  and `selectAnnotations`
   ([Annotation layers](maplat-ui-headless.md#annotation-layers)).
 
 ### POI media and templates
@@ -1037,7 +1038,7 @@ the same format as the legacy UI, so a URL made by one can be opened by the
 other and by any Core / Core-Pro × UI combination:
 
 ```
-#!s:<mapID>/b:<backgroundID>/t:<transparency>/x:<x>/y:<y>/z:<zoom>/r:<rotation>/sb:1/hm:1/hl:<hidden layers>/om:<opened POI>
+#!s:<mapID>/b:<backgroundID>/t:<transparency>/x:<x>/y:<y>/z:<zoom>/r:<rotation>/sb:1/hm:1/hl:<hidden layers>/ht:<hidden annotation layers>/om:<opened POI>
 ```
 
 - At startup the state in the URL is read and passed to the child as its

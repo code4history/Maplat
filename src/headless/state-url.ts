@@ -1,7 +1,9 @@
 // 状態 URL（state-url）。旧 UI（src/index.ts の page.js の hashbang の処理と updateUrl）と
 // 同じ書式で、URL の "#!" の後ろに地図の状態を書く・読む。`@maplat/ui/headless` から公開する。
 //
-//   #!s:<地図>/b:<背景地図>/t:<透過度>/x:<x>/y:<y>/z:<zoom>/r:<回転（度）>/sb:1/hm:1/hl:<隠した層>/om:<開いた POI>
+//   #!s:<地図>/b:<背景地図>/t:<透過度>/x:<x>/y:<y>/z:<zoom>/r:<回転（度）>/sb:1/hm:1/hl:<隠した層>/ht:<隠した表記の層>/om:<開いた POI>
+//
+// ht は、隠した表記レイヤー（層 A の文字のレイヤー。state.hideTextLayer）の設定ファイルの id の並び（予約の接頭辞を除く）。
 //
 // 値の意味は層 A の Restore（@maplat/core/common）と同じ（x・y・zoom・rotation は viewpoint の値）。
 // sb（枠線）・om（開いた POI）は層 B の拡張キー（showBorder・openedMarker）。
@@ -9,6 +11,7 @@
 //
 // import は @maplat/core/common の型だけ（headless の依存の規則。spec/headless-deps.spec.ts）。
 import type { MaplatAppElement, Restore } from "@maplat/core/common";
+import { annotationIdOfKey, annotationLayerKey } from "./annotation";
 
 /**
  * 層 B の復元キー（`showBorder`・`openedMarker`）。restore から層 A（`<maplat-app>`）に流すときは
@@ -28,6 +31,8 @@ export interface StateUrlValues {
   showBorder?: boolean;
   hideMarker?: boolean;
   hideLayer?: string;
+  /** 層 A の state.hideTextLayer（予約の接頭辞つきの id を「,」でつないだもの）。書くときに接頭辞を除く。 */
+  hideTextLayer?: string;
   openedMarker?: string;
 }
 
@@ -102,6 +107,15 @@ export function parseStateHash(hash: string): Restore | null {
       case "hl":
         if (value) restore.hideLayer = value;
         break;
+      case "ht": {
+        // 設定ファイルの id の並び → 層 A の文字のレイヤーの id（予約の接頭辞つき）の並び
+        const ids = value
+          .split(",")
+          .filter(id => /^[A-Za-z0-9_-]+$/.test(id))
+          .map(annotationLayerKey);
+        if (ids.length > 0) restore.hideTextLayer = ids.join(",");
+        break;
+      }
       case "om":
         if (value) restore.openedMarker = value;
         break;
@@ -141,6 +155,14 @@ export function buildStatePath(v: StateUrlValues): string {
   // 隠した層は「,」でつないだ層の ID の並び（層 A の hideLayer）。区切りの「,」は残し、ID だけを書き直す
   if (v.hideLayer)
     path += `/hl:${v.hideLayer.split(",").map(encodePart).join(",")}`;
+  // 隠した表記の層は、設定ファイルの id の並び。表記のものだけを書く（ページが足した文字のレイヤーは URL に書かない）
+  if (v.hideTextLayer) {
+    const ids = v.hideTextLayer
+      .split(",")
+      .map(annotationIdOfKey)
+      .filter((id): id is string => id !== undefined);
+    if (ids.length > 0) path += `/ht:${ids.map(encodePart).join(",")}`;
+  }
   if (v.openedMarker) path += `/om:${encodePart(v.openedMarker)}`;
   return path;
 }
@@ -261,6 +283,8 @@ export function buildAppStatePath(
         : fallbacks?.hideMarker,
     hideLayer:
       typeof state.hideLayer === "string" ? state.hideLayer : undefined,
+    hideTextLayer:
+      typeof state.hideTextLayer === "string" ? state.hideTextLayer : undefined,
     openedMarker
   });
 }

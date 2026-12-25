@@ -37,12 +37,12 @@ import {
 状態 URL の書式は旧 UI の `#!` の hashbang と同じです。
 
 ```
-#!s:<地図>/b:<背景地図>/t:<透過度>/x:<x>/y:<y>/z:<zoom>/r:<回転>/sb:1/hm:1/hl:<隠した層>/om:<開いた POI>
+#!s:<地図>/b:<背景地図>/t:<透過度>/x:<x>/y:<y>/z:<zoom>/r:<回転>/sb:1/hm:1/hl:<隠した層>/ht:<隠した表記の層>/om:<開いた POI>
 ```
 
 - **`type StateUrlValues`** — 状態 URL に書く（読む）値: `mapID`・`backgroundID`・
   `transparency`・`x`・`y`・`zoom`・`rotation`・`showBorder`・`hideMarker`・`hideLayer`・
-  `openedMarker`。
+  `hideTextLayer`（`ht:` に書く。隠した表記レイヤーの、予約の接頭辞を除いた id の並び）・`openedMarker`。
 - **`parseStateHash(hash: string): Restore | null`** — `location.hash` から状態を読みます。
   `#!` で始まらない・地図（`s:`）が無いときは `null`。透過度と回転は 0 から始まります。
 - **`buildStatePath(v: StateUrlValues): string`** — `#!` の後ろの文字列（`#!` を付けない形）を
@@ -483,18 +483,18 @@ store.remove(memo.id);
 ## 表記レイヤー
 
 `<maplat-ui>` の表記レイヤー（アプリの設定ファイルの `annotations`。
-[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査と見え方の規則です。DOM にも通信にも
-触れません。
+[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査の規則です。DOM にも通信にも
+触れません。文字の描き方（見た目・重なり・拡大の範囲・どの地図か）は `<maplat-app>` の文字のレイヤーの
+もので、このモジュールには持ちません。
 
 ```typescript
-import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
+import { parseAnnotations, pickLocalized } from '@maplat/ui/headless';
 
 const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤー
-const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
-for (const { layer, items } of visible) {
-  for (const item of items) {
+for (const layer of layers) {
+  for (const item of layer.items) {
     const text = pickLocalized(item.text, 'ja') ?? '';
-    // item.lnglat（または古地図の座標 item.x・item.y）に、layer.color・layer.size で text を描く
+    // text・item.lnglat（または古地図の座標 item.x・item.y）・layer.color・layer.size を渡す
   }
 }
 ```
@@ -503,10 +503,8 @@ for (const { layer, items } of visible) {
   `name`・`mapID`・`hide`・`minZoom`・`maxZoom`・`color`・`size`・`items`）。形の合わない項目は捨てて理由を
   `warnings` に返し、文字は整え（制御文字・行数・長さ。`desc` の改行は残し、タグは描くときに POI の
   `desc` と同じく洗います）、数に上限を置きます（`ANNOTATION_MAX_LAYERS` 20・
-  `ANNOTATION_MAX_ITEMS_PER_LAYER` 200・`ANNOTATION_MAX_ITEMS` 300）。`x`・`y` は 0 以上だけ受けます
-  （負の値は捨てて知らせます）。
-- **`selectAnnotations(layers, { mapId?, zoom? })`** — その地図・Web メルカトルの zoom で見えるレイヤーと
-  表記（1 つも無いレイヤーは含めません）。範囲 1 つの判定は `inZoomRange` です。
+  `ANNOTATION_MAX_ITEMS_PER_LAYER` 1,000・`ANNOTATION_MAX_ITEMS` 3,000。`id` は `ANNOTATION_ID_MAX`＝43 文字まで）。
+  `x`・`y` は有限の数ならそのまま渡します（`0` も受けます）。
 
 ## 関連
 

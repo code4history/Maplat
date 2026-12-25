@@ -144,10 +144,11 @@ in the marker list (with a "Labels" tag) with a switch of their own, so they can
 shown and hidden apart from your POI layers. (The notes above belong to the user and
 stay on the device; annotations belong to the map author and are delivered with the
 app.) The text on the map is plain text; the explanation (`desc`) is the same
-sanitized HTML as the `desc` of a POI. Up to 300 labels in all (200 per layer), and
-`x` / `y` positions must be 0 or greater.
-Labels do not avoid each other; separate overlapping ones with `minZoom`. The place
-names below are fictional:
+sanitized HTML as the `desc` of a POI. Up to 3,000 labels in all (1,000 per layer).
+`<maplat-app>`'s text layer (`text-layer`) draws them and drops overlapping labels
+(the one written first stays); "hide markers" does not hide them, and hidden ones
+are kept in the state URL (`ht:`). With a `<maplat-app>` without `text-layer`, no
+label is drawn. The place names below are fictional:
 
 ```json
 {

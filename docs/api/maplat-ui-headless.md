@@ -41,12 +41,13 @@ import {
 The state URL format is the same as the legacy `#!` hashbang:
 
 ```
-#!s:<map>/b:<background>/t:<transparency>/x:<x>/y:<y>/z:<zoom>/r:<rotation>/sb:1/hm:1/hl:<hidden layers>/om:<opened POI>
+#!s:<map>/b:<background>/t:<transparency>/x:<x>/y:<y>/z:<zoom>/r:<rotation>/sb:1/hm:1/hl:<hidden layers>/ht:<hidden annotation layers>/om:<opened POI>
 ```
 
 - **`type StateUrlValues`** — the values written to (and read from) the state
   URL: `mapID`, `backgroundID`, `transparency`, `x`, `y`, `zoom`, `rotation`,
-  `showBorder`, `hideMarker`, `hideLayer`, `openedMarker`.
+  `showBorder`, `hideMarker`, `hideLayer`, `hideTextLayer` (written as `ht:`, the
+  ids of the hidden annotation layers without the reserved prefix), `openedMarker`.
 - **`parseStateHash(hash: string): Restore | null`** — reads the state from
   `location.hash`. Returns `null` when the hash does not start with `#!` or has
   no map (`s:`). Transparency and rotation default to 0.
@@ -584,20 +585,20 @@ whatever converts it for the map being shown.
 
 ## Annotation layers
 
-The validation and visibility rules behind the annotation layers of `<maplat-ui>` (the
+The validation rules behind the annotation layers of `<maplat-ui>` (the
 `annotations` key of the app's setting file; see
 [Annotation layers](maplat-ui-element.md#annotation-layers)). It touches no DOM and
-no network.
+no network. How the text is drawn (look, overlap, zoom range, which map) belongs to
+the text layer of `<maplat-app>`, not to this module.
 
 ```typescript
-import { parseAnnotations, selectAnnotations, pickLocalized } from '@maplat/ui/headless';
+import { parseAnnotations, pickLocalized } from '@maplat/ui/headless';
 
 const { layers, warnings } = parseAnnotations(appData.annotations);   // untrusted input → checked layers
-const visible = selectAnnotations(layers, { mapId: 'old1', zoom: 16.5 });
-for (const { layer, items } of visible) {
-  for (const item of items) {
+for (const layer of layers) {
+  for (const item of layer.items) {
     const text = pickLocalized(item.text, 'en') ?? '';
-    // draw text at item.lnglat (or the old-map position item.x, item.y) with layer.color and layer.size
+    // pass text, item.lnglat (or the old-map position item.x, item.y), layer.color and layer.size on
   }
 }
 ```
@@ -608,11 +609,9 @@ for (const { layer, items } of visible) {
   texts are cleaned (control characters, line count, length; the line breaks of
   `desc` are kept, and its markup is left for the drawing step to sanitize like the
   `desc` of a POI) and the counts are limited (`ANNOTATION_MAX_LAYERS` 20,
-  `ANNOTATION_MAX_ITEMS_PER_LAYER` 200, `ANNOTATION_MAX_ITEMS` 300). `x` and `y`
-  must be 0 or greater (a negative value is dropped with a warning).
-- **`selectAnnotations(layers, { mapId?, zoom? })`** — the layers and items that
-  show for that map and Web Mercator zoom (`inZoomRange` is the single-range test).
-  A layer without a visible item is left out.
+  `ANNOTATION_MAX_ITEMS_PER_LAYER` 1,000, `ANNOTATION_MAX_ITEMS` 3,000; the `id` is
+  at most `ANNOTATION_ID_MAX` = 43 characters). `x` and `y` are passed on when they
+  are finite numbers (`0` included).
 
 ## See also
 
