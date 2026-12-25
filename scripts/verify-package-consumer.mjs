@@ -169,11 +169,12 @@ await check('S3', '外部 URL の import が無い（dist の ESM・UMD）', () 
 await check('S4', '作業場所のパスが tarball に入っていない', () => {
   const needles = [
     /\/home\/[a-z0-9_-]+\//i,
-    /\/mnt\/data\//,
     /\/Users\/[A-Za-z0-9_-]+\//,
     /[A-Za-z]:\\Users\\/,
-    /mwg-work/,
-    new RegExp(['Na', 'yutaPro', 'ducts'].join(''))
+    // build した機械の置き場所（どこに clone していても拾えるように、その場で調べる）
+    ...[path.dirname(ROOT), os.homedir()]
+      .filter(dir => dir.length > 3)
+      .map(dir => new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   ];
   const bad = [];
   for (const f of walk(installed)) {
