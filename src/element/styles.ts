@@ -365,13 +365,18 @@ export const MAPLAT_UI_CSS = `
   font-weight: bold;
   line-height: 1;
   color: #000;
-  opacity: .2;
+  /* 白い背景に対して比 3 以上（約 7:1）。薄いと、閉じる印と気づけない */
+  opacity: .65;
   cursor: pointer;
 }
-.modal .close:hover { opacity: .5; }
+.modal .close:hover { opacity: .9; }
 .modal .close:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; opacity: 1; }
-.modal .close[data-focus-origin="script"]:focus-visible { outline: none; opacity: .2; }
-.modal .close[data-focus-origin="script"]:focus-visible:hover { opacity: .5; }
+.modal .close[data-focus-origin="script"]:focus-visible { outline: none; opacity: .65; }
+.modal .close[data-focus-origin="script"]:focus-visible:hover { opacity: .9; }
+/* 指で押す端末では、押す大きさを 44px 以上にする */
+@media (pointer: coarse) {
+  .modal .close { min-width: 44px; min-height: 44px; }
+}
 .modal .body { padding: 15px; overflow-wrap: anywhere; }
 .poi-html { display: block; width: 100%; }
 .poi-html.scroll { max-height: 60vh; overflow-y: auto; }
@@ -453,10 +458,10 @@ export const MAPLAT_UI_CSS = `
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 1px solid #a3a3a3;
+  border: 1px solid #767676;
   border-radius: 3px;
   background-color: #fff;
-  color: #969696;
+  color: #595959;
   pointer-events: none;
 }
 .marker-list-modal .switch .track::before,
@@ -470,19 +475,26 @@ export const MAPLAT_UI_CSS = `
   width: 12px;
   height: 22px;
   box-sizing: border-box;
-  border: 1px solid #a3a3a3;
+  border: 1px solid #767676;
   border-radius: 3px;
   background-color: #fff;
   transition: .2s;
 }
 .marker-list-modal .switch input:checked + .track,
-.memo-modal .switch input:checked + .track { border-color: #4db4e4; background-color: #4db4e4; }
+.memo-modal .switch input:checked + .track { border-color: rgb(120, 5, 8); background-color: rgb(120, 5, 8); }
 .marker-list-modal .switch input:checked + .track::before,
 .memo-modal .switch input:checked + .track::before { content: "ON"; left: 6px; right: auto; color: #fff; }
 .marker-list-modal .switch input:checked + .track::after,
 .memo-modal .switch input:checked + .track::after { border-color: transparent; left: 44px; }
 .marker-list-modal .switch input:focus-visible + .track,
 .memo-modal .switch input:focus-visible + .track { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+/* 指で押す端末では、スイッチの押せる所を高さ 44px にそろえる（見た目の箱は同じ大きさのまま中央に置く） */
+@media (pointer: coarse) {
+  .marker-list-modal .switch,
+  .memo-modal .switch { height: 44px; }
+  .marker-list-modal .switch .track,
+  .memo-modal .switch .track { inset: 8px 0; }
+}
 
 /* ---- 地図メモ（一覧と編集の 2 枚のモーダル）。表示の切り替えのスイッチは、マーカー一覧のスイッチと同じ部品 ---- */
 .memo-modal .body { padding: 12px 15px 15px; }
@@ -491,8 +503,11 @@ export const MAPLAT_UI_CSS = `
 .memo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .memo-visible { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .memo-modal .memo-visible .switch { margin: 0 0 0 8px; }
-.memo-status { margin: 0 0 8px; min-height: 1.4em; color: #1d5c1d; overflow-wrap: anywhere; }
-.memo-status:empty { min-height: 0; margin: 0; }
+.memo-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; min-height: 1.4em; color: #1d5c1d; overflow-wrap: anywhere; }
+.memo-status-text { min-width: 0; }
+.memo-hidden-notice { margin: 0 0 8px; border: 1px solid #f0e0a8; }
+.memo-filter-field { display: block; margin: 0 0 8px; }
+.memo-filter-none { margin: 8px 0 12px; color: #555; }
 .memo-empty { margin: 8px 0 12px; color: #555; }
 .memo-items { list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid #ddd; }
 .memo-item { display: flex; align-items: stretch; gap: 6px; border-bottom: 1px solid #ddd; }
@@ -514,8 +529,8 @@ export const MAPLAT_UI_CSS = `
 }
 .memo-item-title { font-weight: 600; overflow-wrap: anywhere; }
 .memo-item-body { color: #444; font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.memo-item-date { color: #777; font-size: 12px; }
-.memo-item-show { align-self: center; flex: none; }
+.memo-item-date { color: #666; font-size: 12px; }
+.memo-item-actions { display: flex; align-items: center; align-self: center; flex: none; gap: 6px; }
 .memo-btn {
   box-sizing: border-box;
   min-height: 36px;
@@ -529,7 +544,8 @@ export const MAPLAT_UI_CSS = `
   font-size: 14px;
   cursor: pointer;
 }
-.memo-btn.primary { border-color: #b85f00; background: #e8860c; color: #fff; font-weight: 600; }
+/* 主ボタンは、検索の「検索」と同じ濃い赤 */
+.memo-btn.primary { border-color: rgba(120, 5, 8, .9); background: rgba(120, 5, 8, .9); color: #fff; font-weight: 600; }
 .memo-btn.danger { border-color: #a11; color: #a11; }
 .memo-btn.danger:not(:disabled):hover { background: #fbeaea; }
 .memo-btn:disabled { opacity: .45; cursor: default; }
@@ -540,10 +556,18 @@ export const MAPLAT_UI_CSS = `
 .memo-visible:focus-within { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
 @media (hover: hover) {
   .memo-btn:not(:disabled):not(.primary):hover { background: #eee; }
+  .memo-btn.primary:not(:disabled):hover { background: rgb(120, 5, 8); }
   .memo-item-main:hover { background: #f3f3f3; }
 }
 .memo-more { border-top: 1px solid #ddd; padding-top: 8px; }
 .memo-more-summary { cursor: pointer; color: #333; }
+/* 指で押す端末では、押す大きさを 44px にそろえる */
+@media (pointer: coarse) {
+  .memo-btn,
+  .memo-more-summary,
+  .search-show-markers { min-height: 44px; }
+  .memo-more-summary { display: list-item; box-sizing: border-box; padding: 10px 0; }
+}
 .memo-more-body { padding-top: 8px; }
 .memo-storage-note { margin: 0 0 8px; color: #555; font-size: 13px; }
 .memo-more-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -555,7 +579,17 @@ export const MAPLAT_UI_CSS = `
 .memo-input { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #a3a3a3; border-radius: 4px; font: inherit; font-size: 16px; }
 .memo-body-input { resize: vertical; min-height: 7em; }
 .memo-position { margin: 0; color: #555; font-size: 13px; }
-.memo-error { margin: 0; padding: 6px 8px; border-left: 4px solid #a11; background: #fbeaea; color: #7a1010; overflow-wrap: anywhere; }
+.memo-move-center { align-self: flex-start; }
+.memo-error,
+.memo-notice { margin: 0; padding: 6px 8px; border-left: 4px solid #a11; background: #fbeaea; color: #7a1010; overflow-wrap: anywhere; }
+.memo-notice { margin-bottom: 8px; }
+.memo-discard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-left: 4px solid #a11; background: #fbeaea; }
+.memo-discard-text { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+/* 高さの低い画面（横向きの端末など）では、本文の欄を 3 行にして、保存のボタンが見えるようにする */
+@media (max-height: 520px) {
+  .memo-body-input { min-height: 0; height: calc(3 * 1.4em + 18px); }
+  .memo-actions { position: sticky; bottom: 0; padding: 6px 0; background: #fff; }
+}
 .memo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .memo-delete-area { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .memo-delete-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -563,7 +597,7 @@ export const MAPLAT_UI_CSS = `
 .memo-clear-text { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .memo-item { flex-wrap: wrap; }
-  .memo-item-show { margin: 0 0 8px; }
+  .memo-item-actions { margin: 0 0 8px; }
   .memo-delete-area { margin-left: 0; width: 100%; }
 }
 
@@ -981,7 +1015,8 @@ export const MAPLAT_UI_CSS = `
 .poi-share { padding: 0 15px 15px; }
 /* 知らせ（旧 .custom-toast。旧は document.body に置いていた） */
 .toast {
-  position: fixed;
+  /* 地図の枠（.frame）の中に置く。埋め込んだページの画面の端ではなく、枠の下の中央に出る */
+  position: absolute;
   z-index: 30;
   visibility: hidden;
   min-width: 250px;
@@ -998,6 +1033,23 @@ export const MAPLAT_UI_CSS = `
   pointer-events: none;
 }
 .toast.show { visibility: visible; opacity: 1; }
+.toast-action {
+  margin: 8px 0 0 12px;
+  padding: 6px 12px;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.toast-action:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .toast-action { min-height: 44px; }
+}
 
 /* ---- 地図情報（旧 .modal_map・modal_cache_content。旧は Bootstrap の dl-horizontal と btn を並べていた） ---- */
 .map-info-modal .body { padding: 15px; }

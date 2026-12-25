@@ -240,7 +240,7 @@ Pro 専用の `display-mode`。プロパティのみのキー（12 個）:
 | POI のメニュー（`poi-menu`・`poi-menu-item`） | POI が複数の `clickMarkers` | 重なった POI から 1 つ選ぶ |
 | GPS のエラーの画面（`gps-modal`） | GPS のエラー（拒否・未取得・タイムアウト） | 題名と本文 |
 | スプラッシュ（`splash`）・読み込み失敗（`load-error`） | 起動時（`lifecycle:appdata-ready`）に 1 回だけ。状態復元（状態 URL・`restore`・`restore-session` の 2 回目・準備後の付け直し）や `map-id` 指定時は出さない | `appName`・読み込み中の文・`splash` 画像を半透明の白（`rgba(255, 255, 255, .92)`）で覆って出す。失敗時は同じ位置に `load-error` を出す（詳細は下の [スプラッシュ](#スプラッシュ)） |
-| 知らせ（`toast`） | `showToast()` と共有の URL を写した後 | 1.5 秒。画面の下の中央（コピーの知らせはボタンの近く） |
+| 知らせ（`toast`） | `showToast()` と共有の URL を写した後 | 短い文は 1.5 秒、長い文は文字数に合わせて伸びる（最大 8 秒）。地図の枠の下の中央（コピーの知らせはボタンの近く）。ボタン（`toast-action`。例: ［元に戻す］）付きは 8 秒 |
 | 範囲外の知らせ（`toast`） | `outOfMap`（`presentation-mode` のとき以外）、`gps_out` の結果、`always-gps-on` で範囲外のときの GPS ボタン（`presentation-mode` のとき以外） | 3 秒。`<maplat-ui>` の下端の中央。開いている画面は閉じず、フォーカスも動かさない。文は実際の動きを表す（標準位置に戻る・GPS を切る・範囲外であることだけ） |
 | 開けないリンクの知らせ（`toast`） | POI の `directgo` が `http`・`https`・相対 URL でないとき（`javascript:`・`data:`・`blob:`・`file:` など。`blank` 指定でも同じ） | 範囲外の知らせと同じトースト（3 秒・`<maplat-ui>` の下端の中央）。文は `app.cannot_open_link`（「このリンクは開けません」）。遷移も新しいタブも吹き出しも出さない。`presentation-mode` でも出る |
 
@@ -501,20 +501,27 @@ ui.inoApiKey = '<公開用の鍵>';
   変換するので、古地図と現代の地図を切り替えても、メモは実世界の同じ場所に出ます。地図の範囲の外のメモは、
   ページのマーカーと同じ規則（`hide-outside-pois`）に従います。
 - **編集・削除**: メモのマーカー（か一覧の行）を押すと編集の画面が開きます（「変更を保存」）。
-  「メモを削除」は、メモの題を書いた確認を経ます。「メモをすべて削除」（「書き出し・読み込み・削除」の中）は
-  件数を書いた確認を経ます。どちらも元に戻せません。ページのマーカーと重なる場所を押したときは、いつもの
-  選択のメニューにメモも並びます。
+  「メモを削除」は、メモの題を書いた確認を経ます。「メモをすべて削除」（「書き出し・読み込み・すべて削除」の中）は
+  件数を書いた確認を経ます。1 件の削除は［元に戻す］で戻せます（一覧の「削除しました」の隣。一覧を閉じているときは
+  知らせの中）。すべての削除は戻せません。編集の「地図の中心へ動かす」は、メモの位置を地図の中心にします（「変更を
+  保存」で確定）。題か本文を変えていると、暗い所を押しても編集の画面は閉じず、Esc・閉じる・「キャンセル」は
+  「書きかけのメモを捨てますか？」と確かめてから閉じます。保存したあとは保存した行へ、削除したあとは次の行
+  （無ければ前の行、それも無ければ追加のボタン）へフォーカスが移ります。ページのマーカーと重なる場所を押したときは、
+  いつもの選択のメニューにメモも並びます。
 - **検索結果から**: `enable-memo` のとき、検索パネルの開いた行（検索・経路の提供元の結果、または地図のマーカーの
   当たり。マーカーは経緯度が分かるものだけ）に「メモに追加」（`part="search-add-memo"`）が出ます（本文の先頭、
   「ここへの経路を調べる」の隣）。押すと、題が結果の名前（名前が空なら住所）、本文が住所・結果の種類と、末尾に
-  帰属表記ごとの「出典:」の行（提供元・応答・結果の帰属表記。HTML は落とし、同じものは 1 つに）、位置が結果の
-  経緯度のメモが入ります（本文が 2000 文字を超えるときは、出典の行を残して説明の側を削ります）。知らせが出て、
+  帰属表記ごとの「帰属表記:」の行（提供元・応答・結果の帰属表記。HTML は落とし、同じものは 1 つに）、位置が結果の
+  経緯度のメモが入ります（本文が 2000 文字を超えるときは、帰属表記の行を残して説明の側を削ります）。知らせが出て、
   ボタンは押せない「メモに追加済み」になり、地図にメモの印が出ます（メモのレイヤーが切ってあれば入れます）。
   同じ結果は 2 回足しません: 題と位置（小数 7 桁）が同じメモがあれば同じとみなし、知らせます。500 件に達して
   いれば足さず、上限を知らせます（ボタンは押せるまま）。`enable-memo` が無ければボタンは出ません。外へは何も
   送りません。
-- **一覧**: メモのボタンで開きます。1 行に題・本文の先頭・時刻と、「地図で見る」（メモの場所を地図の中心にして
-  一覧を閉じる）があります。
+- **一覧**: メモのボタンで開きます。1 行に題・本文の先頭・時刻と、「編集」、「地図で見る」（メモの場所を地図の中心に
+  して、非表示にしていたマーカーを戻し、一覧を閉じる）があります。メモが 10 件を超えると、題・本文で絞り込む欄が
+  出ます。この端末に保存できないときは、その理由が一覧の上に残ります。マーカーを非表示にしている間は、検索のパネルと
+  同じ「マーカーを非表示にしています［マーカーを表示する］」が一覧（とマーカー一覧）の上に出ます。メモを足したときも
+  非表示を解きます。
 - **書き出し・読み込み**: 「メモを書き出す（JSON）」は `maplat-memos-<app-id>-<日付>.json`
   （`{ "format": "maplat-memos", "version": 1, "memos": [...] }`）をダウンロードします。
   「メモを読み込む（JSON）」は、ファイルのメモをこのアプリのメモへ足します（同じ id は置き換え）。
@@ -523,10 +530,13 @@ ui.inoApiKey = '<公開用の鍵>';
   件数を知らせます。
 - **パーツ**: `memo`（ボタン）・`memo-modal`・`memo-title`・`memo-close`・`memo-visible`・
   `memo-visible-switch`・`memo-add-center`・`memo-status`・`memo-empty`・`memo-items`・`memo-item`・
-  `memo-item-main`・`memo-item-show`・`memo-more`・`memo-to-file`・`memo-from-file`・`memo-clear`・
-  `memo-edit-modal`・`memo-edit-title`・`memo-edit-close`・`memo-form`・`memo-title-input`・
-  `memo-body-input`・`memo-position`・`memo-error`・`memo-save`・`memo-cancel`・`memo-delete`。
-  メニューは共通の `poi-menu` です。
+  `memo-item-main`・`memo-item-edit`・`memo-item-show`・`memo-notice`・`memo-hidden-notice`・
+  `memo-show-markers`・`memo-undo`・`memo-filter`・`memo-filter-none`・`memo-more`・`memo-to-file`・
+  `memo-from-file`・`memo-clear`・`memo-edit-modal`・`memo-edit-title`・`memo-edit-close`・`memo-form`・
+  `memo-title-input`・`memo-body-input`・`memo-position`・`memo-move-center`・`memo-error`・
+  `memo-discard`・`memo-discard-yes`・`memo-discard-no`・`memo-save`・`memo-cancel`・`memo-delete`。
+  マーカー一覧には `marker-list-hidden-notice`・`marker-list-show-markers`、知らせには `toast-action`
+  （［元に戻す］のボタン）があります。メニューは共通の `poi-menu` です。
 - **要素を使わないとき**: `@maplat/ui/headless` の `createMemoStore` と、この画面の裏の関数を使えます
   （[地図メモ](maplat-ui-headless.ja.md#地図メモ)）。
 

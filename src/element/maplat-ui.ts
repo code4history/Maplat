@@ -508,8 +508,21 @@ const UI_ONLY_PROPS = [
   "inoApiKey",
   "inoApiOrigin"
 ] as const;
-/** showToast() のトーストの長さ。 */
+/** showToast() のトーストの長さ（短い文の最低の長さ）。 */
 const TOAST_MS = 1500;
+/** 長い文は、文字数に合わせて伸ばす（1 文字あたり。上限あり。ボタンのある知らせは最低でも長めに）。 */
+const TOAST_MS_PER_CHAR = 80;
+const TOAST_MS_MAX = 8000;
+const TOAST_MS_WITH_ACTION = 8000;
+
+/** 知らせを出す長さ（文字数に合わせる）。 */
+function toastDuration(message: string, withAction: boolean): number {
+  const byText = Math.min(
+    TOAST_MS_MAX,
+    Math.max(TOAST_MS, 1000 + Array.from(message).length * TOAST_MS_PER_CHAR)
+  );
+  return withAction ? Math.max(byText, TOAST_MS_WITH_ACTION) : byText;
+}
 /**
  * 範囲外の知らせの文言。Core の実際の動きと 1 対 1 に揃える。
  *   view: 表示位置が地図の範囲外（既定の位置へ戻る）
@@ -651,7 +664,10 @@ ${memoTemplate(CLOSE_BUTTON)}
         <h4 class="title" id="marker-list-title" part="marker-list-title"></h4>
         ${CLOSE_BUTTON("marker-list-close")}
       </div>
-      <div class="body"><ul class="layers" part="marker-list-layers"></ul></div>
+      <div class="body">
+        <p class="search-notice marker-list-hidden-notice" part="marker-list-hidden-notice" hidden><span class="marker-list-hidden-text"></span><button type="button" class="search-show-markers marker-list-show-markers" part="marker-list-show-markers"></button></p>
+        <ul class="layers" part="marker-list-layers"></ul>
+      </div>
     </div>
   </div>
   <div class="modal poi-modal" part="poi-modal" hidden>
@@ -1113,7 +1129,9 @@ export class MaplatUiElement extends BaseElement {
       call: (name, fn) => this.#call(name, fn),
       openModal: modal => this.#openModal(modal),
       closeModal: modal => this.#closeModal(modal),
-      toast: message => this.showToast(message),
+      toast: (message, action) => this.showToast(message, undefined, action),
+      markersHidden: () => this.#hideMarker,
+      showMarkers: () => this.setHideMarker(false),
       menuAt: (items, clientX, clientY, label, touch) => {
         const frame = this.#el.frame.getBoundingClientRect();
         // 汎用メニューと同じ口（旧 API の showMenu と同じく、重なった POI の一覧ではない）。
@@ -1443,6 +1461,7 @@ export class MaplatUiElement extends BaseElement {
     else this.#call("showAllMarkers", app => app.showAllMarkers());
     this.#renderHideMarkerButton();
     this.#search.syncMarkersHidden();
+    if (!this.#el.markerList.hidden) this.#renderMarkerListNotice();
     this.#updateUrl();
   }
 
@@ -1462,25 +1481,39 @@ export class MaplatUiElement extends BaseElement {
    * 短い知らせを出す（旧 showToast。旧は document.body に置いていた。ここでは Shadow DOM の中に置く）。
    * target を渡すとその近く（.recipient の囲みがあればその中央）に、無ければ下の中央に 1.5 秒出す。
    */
-  showToast(message: string, target?: HTMLElement): void {
+  showToast(
+    message: string,
+    target?: HTMLElement,
+    action?: { label: string; run: () => void }
+  ): void {
     const anchor =
       target && typeof target.getBoundingClientRect === "function"
         ? ((target.closest?.(".recipient") as HTMLElement | null) ?? target)
         : null;
-    this.#presentToast(message, TOAST_MS, style => {
-      if (anchor) {
-        const rect = anchor.getBoundingClientRect();
-        style.left = `${rect.left + rect.width / 2}px`;
-        style.top = `${rect.top + rect.height / 2}px`;
-        style.bottom = "auto";
-        style.transform = "translate(-50%, -50%)";
-      } else {
-        style.left = "50%";
-        style.top = "auto";
-        style.bottom = "30px";
-        style.transform = "translateX(-50%)";
+    this.#presentToast(
+      message,
+      toastDuration(message, !!action),
+      action,
+      style => {
+        if (anchor) {
+          // トーストは地図の枠の中に置くので、枠の左上からの位置にする
+          const rect = anchor.getBoundingClientRect();
+          const frame = this.#el.frame.getBoundingClientRect();
+          style.left = `${rect.left - frame.left + rect.width / 2}px`;
+          style.top = `${rect.top - frame.top + rect.height / 2}px`;
+          style.bottom = "auto";
+          style.transform = "translate(-50%, -50%)";
+        } else {
+          style.left = "50%";
+          style.top = "auto";
+          style.bottom = "30px";
+          style.transform = "translateX(-50%)";
+          // 枠が狭くても、はみ出さず、半分の幅に潰れない
+          style.width = "max-content";
+          style.maxWidth = "calc(100% - 16px)";
+        }
       }
-    });
+    );
   }
 
   /**
@@ -1490,10 +1523,24 @@ export class MaplatUiElement extends BaseElement {
   #presentToast(
     message: string,
     durationMs: number,
+    action: { label: string; run: () => void } | undefined,
     place: (style: CSSStyleDeclaration) => void
   ) {
     const toast = this.#el.toast;
     toast.textContent = String(message);
+    toast.classList.toggle("has-action", action !== undefined);
+    if (action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "toast-action";
+      button.setAttribute("part", "toast-action");
+      button.textContent = action.label;
+      button.addEventListener("click", () => {
+        toast.classList.remove("show");
+        action.run();
+      });
+      toast.append(button);
+    }
     toast.style.width = "";
     toast.style.maxWidth = "";
     place(toast.style);
@@ -3131,6 +3178,14 @@ export class MaplatUiElement extends BaseElement {
       .querySelector("button")!
       .addEventListener("click", () => this.#openMarkerList());
     el.markerListClose.addEventListener("click", () => this.#closeMarkerList());
+    this.#root
+      .querySelector(".marker-list-show-markers")!
+      .addEventListener("click", () => {
+        this.setHideMarker(false);
+        this.#renderMarkerListNotice();
+        // 押した入口は消えるので、フォーカスを一覧の閉じるへ移す
+        el.markerListClose.focus({ preventScroll: true });
+      });
     el.memoButton
       .querySelector("button")!
       .addEventListener("click", () => this.#memo.openList());
@@ -4231,9 +4286,11 @@ export class MaplatUiElement extends BaseElement {
     const left = Math.max(box.left, 0);
     const right = Math.min(box.right, window.innerWidth);
     const bottom = Math.min(box.bottom, window.innerHeight);
-    this.#presentToast(this.t(key), OUT_OF_MAP_TOAST_MS, style => {
-      style.left = `${(left + right) / 2}px`;
-      style.top = `${bottom - OUT_OF_MAP_TOAST_BOTTOM_PX}px`;
+    const frame = this.#el.frame.getBoundingClientRect();
+    this.#presentToast(this.t(key), OUT_OF_MAP_TOAST_MS, undefined, style => {
+      // トーストは地図の枠の中に置くので、枠の左上からの位置にする
+      style.left = `${(left + right) / 2 - frame.left}px`;
+      style.top = `${bottom - OUT_OF_MAP_TOAST_BOTTOM_PX - frame.top}px`;
       style.bottom = "auto";
       style.transform = "translate(-50%, -100%)";
       style.width = "max-content";
@@ -5538,7 +5595,22 @@ export class MaplatUiElement extends BaseElement {
   }
 
   /** 一覧を作り直す（開くたび・地図の切り替え・言語の変更で。層の表示状態は listPoiLayers の hide から）。 */
+  /** マーカーを非表示にしている間は、一覧の層を ON にしても地図に出ない。理由と戻す入口を一覧の上に出す。 */
+  #renderMarkerListNotice() {
+    const notice = this.#root.querySelector<HTMLElement>(
+      ".marker-list-hidden-notice"
+    )!;
+    notice.hidden = !this.#hideMarker;
+    this.#root.querySelector(".marker-list-hidden-text")!.textContent = this.t(
+      "search.markers_hidden"
+    );
+    this.#root.querySelector(".marker-list-show-markers")!.textContent = this.t(
+      "search.show_markers"
+    );
+  }
+
   #renderMarkerList() {
+    this.#renderMarkerListNotice();
     const ul = this.#el.markerLayers;
     const opened =
       ul.querySelector<HTMLElement>("li.layer.open")?.dataset.layerKey;

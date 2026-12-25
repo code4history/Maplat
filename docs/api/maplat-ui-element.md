@@ -268,7 +268,7 @@ parentheses); the main parts are in the
 | POI menu (`poi-menu`, `poi-menu-item`) | on `clickMarkers` with several POIs | Choose one of the overlapping POIs |
 | GPS error dialog (`gps-modal`) | on GPS errors (denied, unavailable, timed out) | Title and message |
 | Splash (`splash`), load error (`load-error`) | once at startup (`lifecycle:appdata-ready`); skipped when restoring (`state-url`, `restore`, 2nd `restore-session`, post-ready reattach) or when `map-id` is set | Covers `<maplat-ui>` in translucent white (`rgba(255, 255, 255, .92)`) with `appName`, loading text, and optional `splash` image; shows `load-error` in the same position if startup fails (see [Splash screen](#splash-screen)) |
-| Toast (`toast`) | `showToast()` and after copying a share URL | 1.5 s, at the bottom centre of the window (or next to the copied control) |
+| Toast (`toast`) | `showToast()` and after copying a share URL | 1.5 s for a short message, longer for a long one (up to 8 s), at the bottom centre of the map frame (or next to the copied control). With a button (`toast-action`, e.g. "Undo") it stays 8 s |
 | Out-of-map toast (`toast`) | on `outOfMap` (unless `presentation-mode`), on a `gps_out` result, and when the GPS button is pressed outside the map with `always-gps-on` (unless `presentation-mode`) | 3 s, at the bottom centre of `<maplat-ui>`. Does not close open screens or move focus. The message says what happens: back to the default position, GPS turned off, or just out of map |
 | Cannot-open-link toast (`toast`) | when a POI's `directgo` is not an `http`, `https` or relative URL (`javascript:`, `data:`, `blob:`, `file:`, etc.; also with `blank`) | The same toast as the out-of-map toast (3 s, at the bottom centre of `<maplat-ui>`). The message is `app.cannot_open_link` ("This link cannot be opened"). No navigation, no new tab and no balloon. Shown even with `presentation-mode` |
 
@@ -608,15 +608,22 @@ default.
   page's markers (`hide-outside-pois`).
 - **Editing, deleting**: pressing a note's marker (or its row in the list) opens
   the editor ("Save changes"). "Delete note" asks for confirmation with the
-  note's title; "Delete all notes" (inside "Export, import and delete") asks with
-  the number of notes. Neither can be undone. Where a note overlaps a marker of the
-  page, pressing the place opens the usual choice menu with the note in it.
+  note's title; "Delete all notes" (inside "Export, import and delete all") asks with
+  the number of notes. Deleting a single note can be undone with "Undo" (next to
+  the "Deleted" message in the list, or in the toast when the list is closed);
+  deleting all notes cannot. In the editor, "Move to the map center" sets the note's
+  position to the center of the map (saved with "Save changes"). If the title or text
+  was changed, a press on the dark area does not close the editor, and Esc, the close
+  button and "Cancel" ask "Discard this unfinished note?" first. After saving, focus
+  moves to the saved row; after deleting, to the next row (then the previous row,
+  then the add button). Where a note overlaps a marker of the page, pressing the
+  place opens the usual choice menu with the note in it.
 - **From search results**: with `enable-memo`, an opened row of the search panel
   (a result of a location provider, or a marker hit; the marker needs a known
   longitude/latitude) has "Add to notes" (`part="search-add-memo"`), above the row's
   text and next to "Get directions to here". It adds a note whose title is the
   result's name (the address when the name is empty), whose text is the address, the
-  kind of the result and, at the end, one "Source:" line per attribution (provider,
+  kind of the result and, at the end, one "Attribution:" line per attribution (provider,
   response and result attributions, HTML removed, duplicates joined; the text is cut
   before the source lines when it would pass 2000 characters), and whose position is
   the result's longitude/latitude. A toast says the note was added and the button
@@ -627,8 +634,12 @@ default.
   gives the limit; the button stays enabled. Without `enable-memo` the button is not
   shown. Nothing is sent anywhere.
 - **The list**: the memo button opens it. Each row has the title, the first
-  lines of the text, the time, and "Show on map" (centres the map on the note and
-  closes the list).
+  lines of the text, the time, "Edit" and "Show on map" (centres the map on the note,
+  turns markers back on if they were hidden, and closes the list). With more than 10
+  notes, a filter field narrows the rows by title and text. When the notes cannot be
+  saved on this device, the reason stays above the list. While markers are hidden
+  the list (and the marker list) show "Markers are hidden" with a "Show markers"
+  button, as the search panel does; adding a note also turns markers back on.
 - **Export and import**: "Export notes (JSON)" downloads
   `maplat-memos-<app-id>-<date>.json`
   (`{ "format": "maplat-memos", "version": 1, "memos": [...] }`). "Import notes
@@ -639,11 +650,16 @@ default.
   bad id) are skipped and counted in the message.
 - **Parts**: `memo` (button), `memo-modal`, `memo-title`, `memo-close`,
   `memo-visible`, `memo-visible-switch`, `memo-add-center`, `memo-status`,
-  `memo-empty`, `memo-items`, `memo-item`, `memo-item-main`, `memo-item-show`,
-  `memo-more`, `memo-to-file`, `memo-from-file`, `memo-clear`, `memo-edit-modal`,
-  `memo-edit-title`, `memo-edit-close`, `memo-form`, `memo-title-input`,
-  `memo-body-input`, `memo-position`, `memo-error`, `memo-save`, `memo-cancel`,
-  `memo-delete`. The menu is the common `poi-menu`.
+  `memo-empty`, `memo-items`, `memo-item`, `memo-item-main`, `memo-item-edit`,
+  `memo-item-show`, `memo-notice`, `memo-hidden-notice`, `memo-show-markers`,
+  `memo-undo`, `memo-filter`, `memo-filter-none`, `memo-more`, `memo-to-file`,
+  `memo-from-file`, `memo-clear`, `memo-edit-modal`, `memo-edit-title`,
+  `memo-edit-close`, `memo-form`, `memo-title-input`, `memo-body-input`,
+  `memo-position`, `memo-move-center`, `memo-error`, `memo-discard`,
+  `memo-discard-yes`, `memo-discard-no`, `memo-save`, `memo-cancel`,
+  `memo-delete`. The marker list has `marker-list-hidden-notice` and
+  `marker-list-show-markers`; the toast has `toast-action` (the "Undo" button). The
+  menu is the common `poi-menu`.
 - **Without the element**: `@maplat/ui/headless` exports `createMemoStore` and the
   helpers behind this screen ([Map notes](maplat-ui-headless.md#map-notes)).
 
