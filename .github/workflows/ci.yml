@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # 作業の枝は pull_request で 1 回だけ流す（push でも流すと、同じ検査が 2 回走る）
   push:
-    branches: ['**']
+    branches: [master, 'train/**']
   pull_request:
     branches: ['**']
 
@@ -87,8 +88,22 @@ jobs:
 
 
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright, ${{ matrix.part.name }})
     runs-on: ubuntu-latest
+    # 1 本で流すと 30 分近く掛かるので、試験を分けて同時に流す（--shard はどの試験も 1 回ずつ、どれかの組に入れる）
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          # swiper-loop.spec.ts だけで 13 分ほど掛かるので、これを 3 つに分け、ほかの全部を 1 つにする
+          # （files は spec のパスに当てる正規表現。新しい spec は main に入る）
+          - { name: main, id: main, suite: e2e, files: '^(?!.*/swiper-loop\.spec\.ts$)', shard: 1/1 }
+          - { name: swiper-loop 1/3, id: swiper-loop-1, suite: e2e, files: '/swiper-loop\.spec\.ts$', shard: 1/3 }
+          - { name: swiper-loop 2/3, id: swiper-loop-2, suite: e2e, files: '/swiper-loop\.spec\.ts$', shard: 2/3 }
+          - { name: swiper-loop 3/3, id: swiper-loop-3, suite: e2e, files: '/swiper-loop\.spec\.ts$', shard: 3/3 }
+          - { name: element 1/3, id: element-1, suite: element, shard: 1/3 }
+          - { name: element 2/3, id: element-2, suite: element, shard: 2/3 }
+          - { name: element 3/3, id: element-3, suite: element, shard: 3/3 }
 
     steps:
       - name: Checkout
@@ -128,22 +143,28 @@ jobs:
       # spec の実行前に probe を build する必要がある（サニタイズの E2E と同方式）。
       # これが無いと probe asset が 404 になり、前提テストが落ちる。
       - name: Build POI html isolation E2E probe
+        if: matrix.part.suite == 'e2e'
         run: pnpm run pretest:e2e:poi-html-isolation
 
       - name: Run E2E tests
-        run: pnpm run test:e2e:ci
+        if: matrix.part.suite == 'e2e'
+        env:
+          FILES: ${{ matrix.part.files }}
+          SHARD: ${{ matrix.part.shard }}
+        run: pnpm exec playwright test "$FILES" --config playwright-ci.config.ts --shard="$SHARD"
 
       # <maplat-ui>（src/element/）の e2e は playwright-element.config.ts で走る
       # （testDir ./e2e/element・testMatch /\.pw\.ts$/・workers: 1・swiftshader）。
       # 既定の playwright-ci.config.ts（testDir ./e2e）は .pw.ts を拾わないので、別の段で流す。
       - name: Run <maplat-ui> element E2E tests
-        run: pnpm exec playwright test --config playwright-element.config.ts --retries=2 --forbid-only
+        if: matrix.part.suite == 'element'
+        run: pnpm exec playwright test --config playwright-element.config.ts --retries=2 --forbid-only --shard=${{ matrix.part.shard }}
 
       - name: Upload test results on failure
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part.id }}
           path: |
             playwright-report/
             test-results/
