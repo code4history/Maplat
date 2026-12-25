@@ -33,7 +33,13 @@ export function createPinIcon(src: string, animation?: unknown): HTMLElement {
       sheet.naturalHeight
     )
       ? iconSpriteRect(sprite, 0)
-      : { x: 0, y: 0, width: sheet.naturalWidth, height: sheet.naturalHeight };
+      : {
+          x: 0,
+          y: 0,
+          // 大きさの書かれていない SVG は 0 になる
+          width: sheet.naturalWidth || 32,
+          height: sheet.naturalHeight || 32
+        };
     canvas.width = width;
     canvas.height = height;
     canvas

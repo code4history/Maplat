@@ -831,14 +831,17 @@ property, and the values in the app's setting file or in a POI file are passed t
   marker wins over the value on its layer.
 - **Frame-by-frame pictures**: with
   `{ "type": "sprite", "width": 40, "height": 48, "frames": 8, "fps": 10 }` the marker's `icon` is read as
-  one picture holding 8 frames of 40 × 48 px side by side, and the frames are played in turn. The marker list and
+  one picture holding 8 frames of 40 × 48 px side by side, and the frames are played in turn (write
+  `"columns"` when the frames are laid out in several rows). A picture whose size does not match the frames is
+  drawn as one ordinary picture. The marker list and
   the menu of overlapping markers show the first frame.
 - **Only while selected**: with `"when": "selected"` the marker moves only while it is
   selected, whether it was pressed on the map or its row was pressed in the marker list or
   in the search results.
 - **When it stops**: markers do not move when the user's device asks for reduced motion.
-- How the value is chosen and how malformed values are treated is described in
-  `docs/api/maplat-app.md` of `@maplat/core` (Animated pins).
+- All the keys of the values, how the value is chosen and how malformed values are treated are described under
+  "Animated pins" in
+  [`docs/api/maplat-app.md` of MaplatCore](https://github.com/code4history/MaplatCore/blob/master/docs/api/maplat-app.md#animated-pins-feature-icon-animation).
 
 The sample is `public/apps/animated-markers-sample.json` (open the check page with
 `?app=animated-markers-sample`).

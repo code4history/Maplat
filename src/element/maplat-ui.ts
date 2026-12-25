@@ -6295,7 +6295,7 @@ export class MaplatUiElement extends BaseElement {
       chevron.setAttribute("aria-hidden", "true");
       const icon = createPinIcon(
         poiIconUrl(this.#defaultPin(), layer.icon),
-        layer.iconAnimation
+        layer.icon ? layer.iconAnimation : undefined
       );
       const text = document.createElement("span");
       text.className = "name";
@@ -6345,11 +6345,14 @@ export class MaplatUiElement extends BaseElement {
           ? createPinIcon(poiIconUrl(this.#defaultPin(), layer.icon))
           : createPinIcon(
               poiIconUrl(this.#defaultPin(), poi.icon, layer.icon),
-              resolveIconAnimation(
-                poi.iconAnimation,
-                undefined,
-                layer.iconAnimation
-              )
+              // 既定のピン（画像の指定が無い）は、地図と同じくコマに切らない
+              poi.icon || layer.icon
+                ? resolveIconAnimation(
+                    poi.iconAnimation,
+                    undefined,
+                    layer.iconAnimation
+                  )
+                : undefined
             );
         const label = document.createElement("span");
         label.className = "name";
@@ -6495,7 +6498,7 @@ export class MaplatUiElement extends BaseElement {
   #poiMenuItems(): MaplatMenuItem[] {
     return this.#poiMenuList.map(datum => ({
       icon: poiIconUrl(this.#defaultPin(), datum.icon),
-      iconAnimation: datum.iconAnimation,
+      iconAnimation: datum.icon ? datum.iconAnimation : undefined,
       // 名前は信頼できない POI データ: 文字として入れる（旧は escapeHtml して HTML に組んでいた）
       text: this.translateText(datum.name) || "",
       html: false,

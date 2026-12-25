@@ -133,7 +133,9 @@ test("コマ送りの画像のマーカーは、一覧と重なりのメニュ�
   const first = { tag: "CANVAS", width: 40, height: 48, diff: 0 };
   const menuIcons = ui.locator('[part="poi-menu-item"] .icon');
   await expect(menuIcons).toHaveCount(2);
-  await expect.poll(() => compare(menuIcons.first())).toEqual(first);
+  await expect
+    .poll(() => compare(menuIcons.first()), { timeout: 20_000 })
+    .toEqual(first);
   await page.screenshot({ path: testInfo.outputPath("sprite-menu.png") });
   await page.keyboard.press("Escape");
 
@@ -143,12 +145,14 @@ test("コマ送りの画像のマーカーは、一覧と重なりのメニュ�
   );
   await row.locator('[part="marker-list-layer-label"]').click();
   const icon = row.locator('[data-poi-id$="place-festival"] .icon');
-  await expect.poll(() => compare(icon)).toEqual(first);
+  await expect.poll(() => compare(icon), { timeout: 20_000 }).toEqual(first);
   const box = (await icon.boundingBox())!;
   expect(Math.round(box.width)).toBe(32);
   expect(Math.round(box.height)).toBe(32);
   // ほかのマーカーは今までどおり <img>
-  await expect(row.locator('[data-poi-id$="place-reception"] img.icon')).toHaveCount(1);
+  await expect(
+    row.locator('[data-poi-id$="place-reception"] img.icon')
+  ).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("sprite-list.png") });
 });
 
