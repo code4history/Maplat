@@ -598,7 +598,9 @@ export const MAPLAT_UI_CSS = `
 .memo-clear-text { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .memo-item { flex-wrap: wrap; }
-  .memo-item-actions { margin: 0 0 8px; }
+  /* 題が長くても、行の本体を細い帯に潰さない（入りきらなければ、ボタンを次の行へ回す） */
+  .memo-item-main { flex: 1 1 12em; }
+  .memo-item-actions { flex-wrap: wrap; margin: 0 0 8px; }
   .memo-delete-area { margin-left: 0; width: 100%; }
 }
 
