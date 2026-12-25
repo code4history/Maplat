@@ -49,7 +49,7 @@
     "help_share_help": "<img src='${share.png}'>ボタン: SNS等へのアプリシェア画面が表示されます。",
     "help_etc_border": "<img src='${border.png}'>ボタン: 各地図の範囲を、地図ごとに色を替えた線で地図の上に表示します。<br>スライダーでは、範囲のある地図のサムネイルが同じ色の破線で囲まれ、絵地図・古地図のスライダーの中央にある地図は、範囲が色で塗られます。",
     "help_etc_hide_marker": "<img src='${hide_marker.png}'>ボタン: マーカーの表示/非表示を切り替えます。",
-    "help_etc_marker_list": "<img src='${marker_list.png}'>ボタン: マーカーのレイヤー毎に表示/非表示を切り替える画面が表示されます。",
+    "help_etc_marker_list": "<img src='${marker_list.png}'>ボタン: マーカーのレイヤ毎に表示/非表示を切り替える画面が表示されます。",
     "help_etc_slider": "<img src='${slider.png}'>スライダ: 表示中の地図の透明度を変更して、ベースマップが透けて見えるようにします。<br>絵地図、古地図の表示中にのみ動作し、ベースマップ表示時は動作しません。",
     "share_title": "共有",
     "share_app_title": "このアプリを共有",

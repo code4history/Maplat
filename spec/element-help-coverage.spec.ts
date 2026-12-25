@@ -279,6 +279,61 @@ describe("画面の操作とヘルプの対応", () => {
     );
   });
 
+  it("先頭の方に「場所を探す・行き方を調べる」「メモを残す」の節が、出ている機能のときだけ立つ", async () => {
+    const headings = (ui: Ui) =>
+      [...part(ui, "help-body").querySelectorAll("h4")].map(h => h.textContent);
+    const plain = await mountUi({ "enable-search": "false" });
+    openHelp(plain);
+    expect(headings(plain)).not.toContain("場所を探す・行き方を調べる");
+    expect(headings(plain)).not.toContain("メモを残す");
+    document.body.replaceChildren();
+    const both = await mountUi({ "enable-search": "", "enable-memo": "" });
+    openHelp(both);
+    const list = headings(both);
+    expect(list).toContain("場所を探す・行き方を調べる");
+    expect(list).toContain("メモを残す");
+    // 先頭の方（「地図の操作方法」より前）にある
+    expect(list.indexOf("場所を探す・行き方を調べる")).toBeLessThan(
+      list.indexOf("地図の操作方法")
+    );
+    expect(list.indexOf("メモを残す")).toBeLessThan(
+      list.indexOf("地図の操作方法")
+    );
+    // メモの節は、長押しの操作を書き、地図メモのボタンの印を持つ
+    const h4 = [...part(both, "help-body").querySelectorAll("h4")].find(
+      h => h.textContent === "メモを残す"
+    )!;
+    expect(h4.nextElementSibling!.textContent).toContain("長押し");
+    expect(h4.nextElementSibling!.querySelector(".help-icon")).not.toBeNull();
+  });
+
+  it("長い説明は 3 行に畳み、「続きを読む」で開く（本文は消さない）", async () => {
+    const ui = await mountUi({});
+    const { body } = openHelp(ui);
+    const folded = [...body.querySelectorAll("p.help-fold")];
+    expect(folded.length).toBeGreaterThan(0);
+    for (const p of folded) {
+      const button = p.nextElementSibling as HTMLButtonElement;
+      expect(button.className).toBe("help-more");
+      expect(button.textContent).toBe("続きを読む");
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      // 畳んでいても、本文の文字は DOM にある
+      expect((p.textContent ?? "").length).toBeGreaterThan(90);
+    }
+    const first = folded[0] as HTMLElement;
+    const toggle = first.nextElementSibling as HTMLButtonElement;
+    toggle.click();
+    expect(first.classList.contains("help-fold-open")).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("たたむ");
+    toggle.click();
+    expect(first.classList.contains("help-fold-open")).toBe(false);
+    // 冒頭の説明（Maplat の紹介）は畳まない
+    expect(
+      body.querySelector("p.help-text")!.classList.contains("help-fold")
+    ).toBe(false);
+  });
+
   it("全体の図にも、出ている地図メモのボタンが描かれる", async () => {
     const ui = await mountUi({ "enable-memo": "" });
     (part(ui, "help").querySelector("button") as HTMLButtonElement).click();
@@ -330,7 +385,15 @@ const OVERRIDE_ONLY_HELP_KEYS = [
   "html.help_etc_memo",
   "html.help_poi_annotation",
   "html.help_poi_annotation_list",
-  "html.help_etc_attr_cache"
+  "html.help_etc_attr_cache",
+  "html.help_find_title",
+  "html.help_find_places",
+  "html.help_find_route",
+  "html.help_find_markers",
+  "html.help_note_title",
+  "html.help_note_content",
+  "html.help_more",
+  "html.help_less"
 ];
 
 describe("ヘルプの文言（11 言語）", () => {
@@ -394,6 +457,18 @@ describe("ヘルプの文言（11 言語）", () => {
       }
     }
   );
+
+  it("日本語の文言は、用語集の形「レイヤ」で書く（「レイヤー」と書かない）", () => {
+    const start = source.indexOf("const STRINGS");
+    const jaBlock = source.slice(start, source.indexOf("\n  en: {", start));
+    expect(jaBlock).not.toContain("レイヤー");
+    expect(jaBlock).toContain("レイヤ");
+    const file = readFileSync(
+      resolve(__dirname, "../assets/locales/ja/translation.json"),
+      "utf-8"
+    );
+    expect(file).not.toContain("レイヤー");
+  });
 
   it("枠線の説明に、無くなった操作（境界の内側のクリック・マウスオーバーでの切り替え）が書かれていない", () => {
     const stale = [
