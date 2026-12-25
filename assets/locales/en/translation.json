@@ -47,7 +47,7 @@
     "help_etc_attr": "<img src='${attr.png}'> Button: Shows information about the currently displayed map, such as its creator, contributor, and license.",
     "help_etc_help": "<img src='${help.png}'> Button: Shows this help.",
     "help_share_help": "<img src='${share.png}'> Button: Opens a screen for sharing this app on social networks and elsewhere.",
-    "help_etc_border": "<img src='${border.png}'> Button: Shows map borders.<br>You can also switch maps by clicking inside a border.<br>On a PC, hover over a map to select it and click to switch; on a smartphone, tap once to select a map and tap again to switch.",
+    "help_etc_border": "<img src='${border.png}'> Button: Shows the extent of each map on the map as a line in a different color for each map.<br>In the sliders, the thumbnails of maps that have an extent get a dashed frame in the same color, and the extent of the map at the center of the historical or illustrated map slider is filled with color.",
     "help_etc_hide_marker": "<img src='${hide_marker.png}'> Button: Toggles marker visibility.",
     "help_etc_marker_list": "<img src='${marker_list.png}'> Button: Opens a screen for showing or hiding each marker layer.",
     "help_etc_slider": "<img src='${slider.png}'> Slider: Adjusts the transparency of the displayed map so that the base map can be seen through it.<br>This works only while historical or illustrated maps are displayed; it does not work with base maps.",

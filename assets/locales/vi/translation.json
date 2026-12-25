@@ -47,7 +47,7 @@
     "help_etc_attr": "Nút <img src='${attr.png}'>: Hiển thị các thông tin khác nhau (như người tạo, người đóng góp hoặc giấy phép) của bản đồ đang hiển thị.",
     "help_etc_help": "Nút <img src='${help.png}'>: Hiển thị trang trợ giúp này.",
     "help_share_help": "Nút <img src='${share.png}'>: Bạn có thể chia sẻ ứng dụng này lên mạng xã hội hoặc các nơi khác.",
-    "help_etc_border": "Nút <img src='${border.png}'>: Hiển thị đường viền bản đồ.<br>Bạn cũng có thể chuyển bản đồ bằng cách nhấp vào bên trong đường biên. Trên máy tính, chọn bản đồ bằng cách di chuột và nhấp để chuyển bản đồ, trên điện thoại, nhấp một lần để chọn và nhấp lần nữa để chuyển.",
+    "help_etc_border": "Nút <img src='${border.png}'>: Hiển thị phạm vi của từng bản đồ trên bản đồ bằng đường có màu khác nhau cho mỗi bản đồ.<br>Trong các thanh trượt, hình thu nhỏ của bản đồ có phạm vi được viền nét đứt cùng màu, và phạm vi của bản đồ ở giữa thanh trượt bản đồ lịch sử/bản đồ minh họa được tô màu.",
     "help_etc_hide_marker": "Nút <img src='${hide_marker.png}'>: Bật/tắt hiển thị các điểm đánh dấu.",
     "help_etc_marker_list": "Nút <img src='${marker_list.png}'>: Hiển thị màn hình bật/tắt hiển thị cho từng lớp điểm đánh dấu.",
     "help_etc_slider": "<img src='${slider.png}'> Thanh trượt: Điều chỉnh độ trong suốt của bản đồ hiển thị để thấy được bản đồ nền.<br>Chỉ hoạt động khi hiển thị bản đồ lịch sử hoặc minh họa, không hoạt động khi hiển thị bản đồ nền.",

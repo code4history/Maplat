@@ -47,7 +47,7 @@
     "help_etc_attr": "<img src='${attr.png}'>按鈕：顯示目前地圖的製作者、收藏者、授權條款等各項資訊。",
     "help_etc_help": "<img src='${help.png}'>按鈕：顯示本說明。",
     "help_share_help": "<img src='${share.png}'>按鈕：顯示將此應用程式分享到社群網站等的畫面。",
-    "help_etc_border": "<img src='${border.png}'>按鈕：顯示地圖邊界線。<br>也可以點按邊界內側來切換地圖。<br>在電腦上以滑鼠移到想看的地圖上並點擊切換；在手機上先點一下選擇地圖，再點一下即可切換。",
+    "help_etc_border": "<img src='${border.png}'>按鈕：在地圖上以依地圖區分顏色的線條顯示各地圖的範圍。<br>在滑桿中，有範圍的地圖縮圖會以同色虛線框起，手繪地圖或古地圖滑桿正中央的地圖，其範圍會塗上顏色。",
     "help_etc_hide_marker": "<img src='${hide_marker.png}'>按鈕：切換標記的顯示／隱藏。",
     "help_etc_marker_list": "<img src='${marker_list.png}'>按鈕：顯示可依標記圖層切換顯示／隱藏的畫面。",
     "help_etc_slider": "<img src='${slider.png}'>滑桿：調整顯示中地圖的透明度，讓底圖能透出顯示。<br>僅在顯示手繪地圖或古地圖時有效，顯示底圖時無法使用。",

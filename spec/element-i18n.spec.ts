@@ -282,7 +282,7 @@ describe("層 B の上書き（画面の作りが旧 UI と違う文言）", () 
     "zh-TW": ["縮圖", "選單"]
   };
 
-  /** 言語 → [除く一文, 残る一文（パソコン・スマホの切り替え）]。 */
+  /** 言語 → 枠線の説明から無くなった 2 文（境界の内側のクリック・マウスオーバーでの切り替え。今の画面に無い操作）の目印。 */
   const BORDER: Record<string, [string, string]> = {
     ja: ["境界の内側をクリック", "パソコンではマウスオーバーで地図を選び"],
     en: ["clicking inside a border", "hover over a map to select it"],
@@ -311,16 +311,16 @@ describe("層 B の上書き（画面の作りが旧 UI と違う文言）", () 
     }
   });
 
-  it("html.help_etc_border は 11 言語とも「境界の内側をクリックして切り替える」を除いた文言", async () => {
+  it("html.help_etc_border は 11 言語とも、今の画面（範囲の線とスライダーの枠）の説明で、無い操作を書かない", async () => {
     expect(Object.keys(BORDER).sort()).toEqual([...LANGS].sort());
     for (const lang of LANGS) {
       const ui = await mountUi(u => u.setAttribute("lang", lang));
       const text = ui.t("html.help_etc_border");
       expect(text, lang).toContain("<img src='${border.png}'>");
       expect(text, lang).not.toContain(BORDER[lang][0]);
-      expect(text, lang).toContain(BORDER[lang][1]);
+      expect(text, lang).not.toContain(BORDER[lang][1]);
     }
-    // 画面のヘルプにも、その一文は出ない（ja）
+    // 画面のヘルプにも、その文は出ない（ja）
     const ja = await mountUi(u => {
       u.setAttribute("lang", "ja");
       u.enableBorder = true;
@@ -328,7 +328,8 @@ describe("層 B の上書き（画面の作りが旧 UI と違う文言）", () 
     part(ja, "help").querySelector("button")!.click();
     const body = part(ja, "help-body");
     expect(body.textContent).not.toContain("境界の内側をクリック");
-    expect(body.textContent).toContain("地図の境界を表示します");
+    expect(body.textContent).not.toContain("マウスオーバー");
+    expect(body.textContent).toContain("各地図の範囲を");
   });
 });
 
@@ -356,9 +357,9 @@ describe("読み込みと描画の順序", () => {
   });
 });
 
-// 検索のパネルの文言は src/element/i18n.ts（内蔵の辞書と層 B の上書き）にだけある。言語ファイルの検査
+// 検索のパネルの文言と、機能が出ているときだけ出るヘルプの行（地図メモ・表記・キャッシュ）は src/element/i18n.ts（内蔵の辞書と層 B の上書き）にだけある。言語ファイルの検査
 // （用語集の検査・spec/locales.spec.ts）の対象の外なので、ここで 11 言語の全キーを機械で確かめる。
-describe("検索のパネルの文言（11 言語の全キー）", () => {
+describe("検索のパネルと機能別のヘルプの行の文言（11 言語の全キー）", () => {
   const source = readFileSync(
     resolve(__dirname, "../src/element/i18n.ts"),
     "utf-8"
@@ -369,7 +370,7 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
     const jaBlock = source.slice(start, source.indexOf("\n  en: {", start));
     return Array.from(jaBlock.matchAll(/^ {4}"([\w.]+)":/gm), m => m[1]).filter(
       key =>
-        /^(search\.|route\.|control\.search|html\.help_etc_search|html\.attr_location)/.test(
+        /^(search\.|route\.|control\.search|html\.help_etc_search|html\.help_etc_memo|html\.help_poi_annotation|html\.help_etc_attr_cache|html\.attr_location)/.test(
           key
         )
     );
@@ -407,7 +408,7 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       .locales[lang].acceptedForms.map(f => f.toLowerCase());
 
   it("キーを機械で取れている（検索のボタン・欄・一覧・ヘルプ）", () => {
-    expect(KEYS.length).toBeGreaterThanOrEqual(73);
+    expect(KEYS.length).toBeGreaterThanOrEqual(77);
     for (const key of [
       // 経路の表示の文言
       "route.open",
@@ -475,7 +476,11 @@ describe("検索のパネルの文言（11 言語の全キー）", () => {
       "search.submit",
       "search.count",
       "search.no_results",
-      "html.help_etc_search_markers"
+      "html.help_etc_search_markers",
+      "html.help_etc_memo",
+      "html.help_poi_annotation",
+      "html.help_poi_annotation_list",
+      "html.help_etc_attr_cache"
     ])
       expect(KEYS, key).toContain(key);
   });
