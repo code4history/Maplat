@@ -99,6 +99,13 @@ const rowOf = (page: Page, key: string) =>
 
 const hiddenOf = (page: Page) =>
   page.evaluate(() => (window as any).__maplatUi.app.state.hideTextLayer);
+/** 地図の上のカーソルの形（層 A が地図の枠に書く）。 */
+const cursorOf = (page: Page) =>
+  page.evaluate(() => {
+    const app = (window as any).__maplatUi.app;
+    const viewport = app.mapDivDocument?.querySelector(".ol-viewport");
+    return (viewport?.parentElement as HTMLElement | null)?.style.cursor ?? "";
+  });
 const pointOf = (page: Page, lng: number, lat: number) =>
   page.evaluate(
     async ([x, y]) =>
@@ -288,12 +295,39 @@ for (const [label, viewport, touch] of [
       const wells = rowOf(page, GUIDE).locator("button.poi.plain");
       await expect(wells).toHaveCount(1);
       await expect(wells.first().locator(".chevron")).toHaveCount(0);
+      // 移す視点を控える（寄せた拡大そのものを確かめる。地図が実際に動き終わるまでは待たない）
+      await page.evaluate(() => {
+        const app = (window as any).__maplatUi.app;
+        const moves: unknown[] = [];
+        (window as any).__moves = moves;
+        const original = app.setViewpoint.bind(app);
+        app.setViewpoint = (view: unknown) => {
+          moves.push(view);
+          return original(view);
+        };
+      });
       await wells.first().click();
+      const moves = await page.evaluate(() => (window as any).__moves);
+      // 「見本の井戸」は minZoom 18 の表記: 範囲の中（18）へ寄せて、表記の位置へ移す
+      expect(moves).toEqual([
+        { longitude: 139.5335, latitude: 36.248, mercZoom: 18 }
+      ]);
+      // 動き終わる（視点が 2 回続けて同じ）のを待って、表記の位置に着いたことを確かめる
+      let last = "";
       await expect
-        .poll(async () =>
-          page.evaluate(() => (window as any).__maplatUi.app.viewpoint.mercZoom)
+        .poll(
+          async () => {
+            const now = await page.evaluate(() => {
+              const v = (window as any).__maplatUi.app.viewpoint;
+              return JSON.stringify([v.mercZoom, v.longitude, v.latitude]);
+            });
+            const settled = now === last;
+            last = now;
+            return settled;
+          },
+          { timeout: 30_000, intervals: [700] }
         )
-        .toBeGreaterThanOrEqual(18 - 0.01);
+        .toBe(true);
       const vp = await page.evaluate(
         () => (window as any).__maplatUi.app.viewpoint
       );
@@ -380,6 +414,15 @@ for (const [label, viewport, touch] of [
         (window as any).__events = [] as string[];
         for (const name of ["clickText", "clickMap", "clickMarker"])
           app.addEventListener(name, () => (window as any).__events.push(name));
+        // 押し方の切り分け用（落ちたとき、どこまで届いたかを失敗の表示に出す）
+        for (const name of ["pointerdown", "pointerup", "click"])
+          app.addEventListener(
+            name,
+            (e: any) =>
+              (window as any).__pointer.push(`${name}:${e.pointerType ?? "-"}`),
+            true
+          );
+        (window as any).__pointer = [] as string[];
         return app.setViewpoint({
           longitude: 139.536,
           latitude: 36.251,
@@ -389,7 +432,20 @@ for (const [label, viewport, touch] of [
       await page.waitForTimeout(1000);
       // 文字は地点の上（下地の下端が地点の 10px 上）にある
       const shrine = (await pointOf(page, 139.536, 36.251))!;
+      // 押せる表記（説明あり）の上だけ指の形になる（マウスのとき）
+      if (!touch) {
+        await page.mouse.move(shrine.x, shrine.y - 24);
+        await expect.poll(() => cursorOf(page)).toBe("pointer");
+      }
       await press(page, shrine.x, shrine.y - 24);
+      await page.waitForTimeout(1500);
+      expect(
+        await page.evaluate(() => ({
+          events: (window as any).__events,
+          pointer: (window as any).__pointer
+        })),
+        "押した後に届いた事象（clickText が出ていること）"
+      ).toMatchObject({ events: ["clickText"] });
       await expect(poiModal).toBeVisible({ timeout: 10_000 });
       await expect(page.locator('[part="poi-title"]')).toHaveText("見本神社");
       await expect(poiModal).toContainText("架空の神社です");
@@ -410,6 +466,12 @@ for (const [label, viewport, touch] of [
       });
       await page.waitForTimeout(1000);
       const street = (await pointOf(page, 139.53, 36.2468))!;
+      // 説明の無い表記は押せる見た目にならない（指の形にならない）
+      if (!touch) {
+        await page.mouse.move(street.x, street.y - 28);
+        await page.waitForTimeout(300);
+        expect(await cursorOf(page)).not.toBe("pointer");
+      }
       await press(page, street.x, street.y - 28);
       await page.waitForTimeout(800);
       await expect(poiModal).toBeHidden();

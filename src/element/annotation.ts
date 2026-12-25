@@ -125,6 +125,12 @@ export class AnnotationController {
       : undefined;
   }
 
+  /** 表記を描ける状態か（層 A に文字のレイヤーの口があり、設定ファイルに表記がある）。操作の説明を出すかに使う。 */
+  get active(): boolean {
+    const app = this.#host.app();
+    return !!app && this.#textApp(app) !== undefined && this.layers.length > 0;
+  }
+
   /** 設定ファイルの表記を、今の言語で層 A に渡す（言語・設定ファイルが同じなら触らない）。渡したら true。 */
   sync(): boolean {
     const app = this.#host.app();
@@ -313,8 +319,7 @@ export class AnnotationController {
 
   /** 層 A の clickText の detail から、表記の POI を引く（表記でなければ undefined）。 */
   poiOfClick(detail: unknown): MaplatPoi | undefined {
-    if (!detail || typeof detail !== "object" || !this.#drawn)
-      return undefined;
+    if (!detail || typeof detail !== "object" || !this.#drawn) return undefined;
     const { layer: key, id } = detail as { layer?: unknown; id?: unknown };
     if (annotationIdOfKey(key) === undefined || typeof id !== "string")
       return undefined;

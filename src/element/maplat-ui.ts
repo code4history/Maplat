@@ -4319,8 +4319,9 @@ export class MaplatUiElement extends BaseElement {
     section("p", "html.help_gps_content");
     section("h4", "html.help_poi_title");
     section("p", "html.help_poi_content");
-    // 設定ファイルに表記レイヤーがあるときだけ（一覧の説明は、一覧のボタンも出ているときだけ）
-    if (this.#annotation.layers.length > 0) {
+    // 層 A に文字のレイヤーの口があり、設定ファイルに表記レイヤーがあるときだけ（一覧の説明は、一覧のボタンも
+    // 出ているときだけ）
+    if (this.#annotation.active) {
       section("p", "html.help_poi_annotation");
       if (!this.#el.markerListButton.hidden)
         section("p", "html.help_poi_annotation_list");
