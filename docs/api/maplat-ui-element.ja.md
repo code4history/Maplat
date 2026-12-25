@@ -674,10 +674,16 @@ ui.inoApiKey = '<公開用の鍵>';
 
 - **動きの種類**: `"pulse"`（大きさが脈打つ）・`"ripple"`（足元から輪が広がる）・`"bounce"`（跳ねる）・`false`（動かさない）。
   マーカーに書いた値が、レイヤの値より強く効きます。
+- **コマ送りの画像**: `{ "type": "sprite", "width": 40, "height": 48, "frames": 8, "fps": 10 }` と書くと、マーカーの `icon` を
+  40 × 48 px のコマを横に 8 つ並べた 1 枚の画像として読み、コマを順に出します（何行かに折り返して並べた画像では
+  `"columns"` に 1 行のコマの数を書きます）。大きさがコマの並べ方と合わない画像は、ふつうの 1 枚の画像として出ます。
+  マーカーの一覧と、重なったマーカーの
+  メニューには、1 コマ目を出します。
 - **選んだときだけ動かす**: `"when": "selected"` を書くと、そのマーカーを選んでいる間だけ動きます。地図で押したときと、
   マーカーの一覧・検索の結果の行を押したときの、どちらでも動きます。
 - **止まるとき**: 利用者の端末が「動きを減らす」設定のときは動きません。
-- 値の決まり方・形の合わない値の扱いは、`@maplat/core` の `docs/api/maplat-app.ja.md`（動くピン）にあります。
+- 値のすべての鍵・決まり方・形の合わない値の扱いは、MaplatCore の
+  [`docs/api/maplat-app.ja.md`「動くピン」](https://github.com/code4history/MaplatCore/blob/master/docs/api/maplat-app.ja.md#動くピン機能名-icon-animation)にあります。
 
 見本は `public/apps/animated-markers-sample.json` です（確認ページを `?app=animated-markers-sample` で開きます）。
 
