@@ -363,7 +363,7 @@ describe("POI のレイヤーと独立に切り替わる", () => {
   });
 
   it("POI が 1 つも無いアプリでも、表記があれば一覧のボタンが出る", async () => {
-    const ui = await mountUi({ ...BASE, pois: [] });
+    const ui = await mountUi({ ...BASE, pois: [], annotations: ANNOTATIONS });
     expect(part(ui, "marker-list").hidden).toBe(false);
     const none = await mountUi({ ...BASE, pois: [], annotations: [] });
     expect(part(none, "marker-list").hidden).toBe(true);

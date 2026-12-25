@@ -303,6 +303,9 @@ function envelopeFill(color: string): string {
  */
 const ATTRIBUTION_CHANGED_EVENT = "attributionChanged";
 
+/** 吹き出しを開いてから、背景への click で閉じるまでの猶予（ミリ秒）。 */
+const POI_OPEN_GRACE_MS = 500;
+
 /** 層 A のイベントのうち <maplat-ui> が聞くもの。 */
 const SUBSCRIBED_EVENTS = [
   "lifecycle:appdata-ready",
@@ -817,9 +820,12 @@ export class MaplatUiElement extends BaseElement {
     if (button instanceof HTMLButtonElement && button.matches(".modal .close"))
       delete button.dataset.focusOrigin;
   };
-  #onDocumentPointerDown = () => {
+  #onDocumentPointerDown = (evt: Event) => {
     this.#lastInput = "pointer";
+    this.#lastPointerType = (evt as PointerEvent).pointerType ?? "";
   };
+  // 最後の押下の種類（mouse・touch・pen）
+  #lastPointerType = "";
   // プロパティのみのキー（層 A へ流すもの・restore・appOption）の値
   #props = new Map<string, unknown>();
   #app: MaplatAppElement | null = null;
@@ -842,6 +848,8 @@ export class MaplatUiElement extends BaseElement {
   #currentMeta: MapMeta | null = null;
   #viewpoint: Viewpoint | null = null;
   #poi: MaplatPoi | null = null;
+  // 吹き出しを開いた時刻（開いた直後の背景への click で閉じないため）
+  #poiOpenedAt = 0;
   // 表示中の POI の数（poi_number。0 ならマーカー一覧のボタンを隠す＝旧 no_poi）
   #poiCount = 0;
   // 汎用メニュー（part="poi-menu"。旧 UI の contextmenu）。ボタンの data-index で引く。
@@ -3094,7 +3102,14 @@ export class MaplatUiElement extends BaseElement {
     this.#createSliders();
     el.poiClose.addEventListener("click", () => this.#closePoi());
     el.modal.addEventListener("click", evt => {
-      if (evt.target === el.modal) this.#closePoi();
+      if (evt.target !== el.modal) return;
+      // タッチで押して吹き出しを開いた直後は、その指の click が、開いた吹き出しの背景に届く。閉じない
+      if (
+        this.#lastPointerType === "touch" &&
+        performance.now() - this.#poiOpenedAt <= POI_OPEN_GRACE_MS
+      )
+        return;
+      this.#closePoi();
     });
     // ---- 地図情報・枠線・マーカーの非表示（旧 Copyright・Border・HideMarker の操作ボタン）----
     el.infoButton
@@ -5902,6 +5917,7 @@ export class MaplatUiElement extends BaseElement {
     }
     if (this.#poi) this.#unselect();
     this.#poi = data;
+    this.#poiOpenedAt = performance.now();
     this.#closeMenu();
     this.#closeMarkerList();
     this.#closeMapInfo();
