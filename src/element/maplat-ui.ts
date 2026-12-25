@@ -820,12 +820,9 @@ export class MaplatUiElement extends BaseElement {
     if (button instanceof HTMLButtonElement && button.matches(".modal .close"))
       delete button.dataset.focusOrigin;
   };
-  #onDocumentPointerDown = (evt: Event) => {
+  #onDocumentPointerDown = () => {
     this.#lastInput = "pointer";
-    this.#lastPointerType = (evt as PointerEvent).pointerType ?? "";
   };
-  // 最後の押下の種類（mouse・touch・pen）
-  #lastPointerType = "";
   // プロパティのみのキー（層 A へ流すもの・restore・appOption）の値
   #props = new Map<string, unknown>();
   #app: MaplatAppElement | null = null;
@@ -3103,9 +3100,11 @@ export class MaplatUiElement extends BaseElement {
     el.poiClose.addEventListener("click", () => this.#closePoi());
     el.modal.addEventListener("click", evt => {
       if (evt.target !== el.modal) return;
-      // タッチで押して吹き出しを開いた直後は、その指の click が、開いた吹き出しの背景に届く。閉じない
+      // 押して吹き出しを開いた直後は、その指（タッチ）の click が、開いた吹き出しの背景に届く。閉じない
+      // （人の手の操作だけ。スクリプトが送った click は isTrusted が偽なので、すぐ閉じる）
       if (
-        this.#lastPointerType === "touch" &&
+        evt.isTrusted &&
+        (evt as PointerEvent).pointerType !== "mouse" &&
         performance.now() - this.#poiOpenedAt <= POI_OPEN_GRACE_MS
       )
         return;

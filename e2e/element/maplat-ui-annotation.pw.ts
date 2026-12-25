@@ -449,6 +449,14 @@ for (const [label, viewport, touch] of [
           HTMLElement.prototype,
           "hidden"
         )!;
+        modal.addEventListener(
+          "click",
+          (e: any) =>
+            log.push(
+              `click type=${e.pointerType} trusted=${e.isTrusted} target=${e.target === modal ? "modal" : e.target?.localName}`
+            ),
+          true
+        );
         Object.defineProperty(modal, "hidden", {
           configurable: true,
           get: () => desc.get!.call(modal),
