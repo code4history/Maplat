@@ -519,11 +519,11 @@ const ROUTE_LINE_PREFIX = "maplat-ui-route-";
 /** 経路の線の下に敷く白い縁の線の id の接頭辞（ROUTE_LINE_PREFIX で始まらない）。 */
 const ROUTE_CASING_PREFIX = "maplat-ui-routecase-";
 /** 経路の全体を収めるとき、隠れていない範囲の縁に残す余白（px）。 */
-const ROUTE_FIT_PADDING_PX = 40;
+const ROUTE_FIT_PADDING_PX = 24;
 /** 経路を収める範囲から除く、上の地図の題名と、下の地図の切り替え（スライダー）の高さ（px）。 */
 const ROUTE_FIT_TOP_RESERVE_PX = 40;
 /** 避けると、収める範囲の幅・高さがこれを割るなら、その分は避けない（印が隠れないことを優先する）。 */
-const ROUTE_FIT_MIN_PX = 200;
+const ROUTE_FIT_MIN_PX = 120;
 /** 収める範囲と、避けるものの間（px）。 */
 const ROUTE_FIT_GAP_PX = 6;
 /** 印の絵の大きさ（目的地の選択中のピンは高さ 52・幅 36）。点の上と左右へ、絵の分を足して収める。 */

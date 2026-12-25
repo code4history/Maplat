@@ -252,13 +252,20 @@ describe("経路を収める", () => {
     const ui = await mountUi({ providers: [provider()] });
     const app = stub(ui);
     await routeWithFit(ui);
-    const points = [[139.7, 35.7], BAKERY] as const;
-    for (const [lng, lat] of points) {
-      const at = await app.lngLatToClientPoint(lng, lat);
-      expect(at.x, `${lng}`).toBeGreaterThanOrEqual(350 + 40 - 2);
-      expect(at.x, `${lng}`).toBeLessThanOrEqual(1000 - 40 + 2);
-      expect(at.y, `${lat}`).toBeGreaterThanOrEqual(40 + 40 - 2);
-      expect(at.y, `${lat}`).toBeLessThanOrEqual(600 - 70 - 40 + 2);
+    // 点ではなく、印の絵（目的地のピンは点の上へ高さ 52・左右 18）を含めて、余白（24）を残して入る
+    const points = [
+      { at: [139.7, 35.7], pin: { up: 31, side: 16 } },
+      { at: BAKERY, pin: { up: 52, side: 18 } }
+    ] as const;
+    for (const {
+      at: [lng, lat],
+      pin
+    } of points) {
+      const p = await app.lngLatToClientPoint(lng, lat);
+      expect(p.x - pin.side, `${lng}`).toBeGreaterThanOrEqual(350 + 24 - 2);
+      expect(p.x + pin.side, `${lng}`).toBeLessThanOrEqual(1000 - 24 + 2);
+      expect(p.y - pin.up, `${lat}`).toBeGreaterThanOrEqual(40 + 24 - 2);
+      expect(p.y, `${lat}`).toBeLessThanOrEqual(600 - 70 - 24 + 2);
     }
   });
 
