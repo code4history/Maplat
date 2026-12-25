@@ -257,6 +257,8 @@ describe("経路を収める", () => {
       { at: [139.7, 35.7], pin: { up: 31, side: 16 } },
       { at: BAKERY, pin: { up: 52, side: 18 } }
     ] as const;
+    // 収めたのはこちらが動かしたことなので、「いまの地図の中心で調べ直す」は出さない
+    expect(part(ui, "route-recenter").hidden).toBe(true);
     for (const {
       at: [lng, lat],
       pin
