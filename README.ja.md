@@ -282,6 +282,8 @@ pnpm dev
     （`/demo/element.html?app=outside-pois-sample`）
   - [`iiif-bibliography-sample`](public/apps/iiif-bibliography-sample.json) — 地図情報の IIIF の書誌の表
     （`/demo/element.html?app=iiif-bibliography-sample`）
+  - [`animated-markers-sample`](public/apps/animated-markers-sample.json) — 動くマーカー
+    （`/demo/element.html?app=animated-markers-sample`）
 - `?cache=1` — 地図情報のタイルのキャッシュの欄を有効にする（`enable-cache` を付ける）。キャッシュを扱える地図だけに出ます（IIIF の地図には出ません）
 - `?pwa` — PWA を有効にする（`pwa-manifest` を付ける）
 - `?always-gps` — `always-gps-on` を付ける

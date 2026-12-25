@@ -804,6 +804,41 @@ labels (the upper limit) open `?app=annotation-sample-3000`.
 - **Without the element**: `@maplat/ui/headless` exports `parseAnnotations`
   ([Annotation layers](maplat-ui-headless.md#annotation-layers)).
 
+### Animated markers
+
+Write the key `iconAnimation` on a marker or on a POI layer and the markers move.
+`<maplat-app>` draws them (feature `icon-animation`); `<maplat-ui>` needs no attribute or
+property, and the values in the app's setting file or in a POI file are passed through.
+
+```json
+{
+  "pois": {
+    "event": {
+      "name": "Events now on",
+      "iconAnimation": "pulse",
+      "pois": [
+        { "name": "Reception", "lnglat": [139.53, 36.24], "iconAnimation": { "type": "ripple", "color": "#c0392b" } },
+        { "name": "Main bailey", "lnglat": [139.54, 36.24], "iconAnimation": { "type": "bounce", "when": "selected" } },
+        { "name": "Closed", "lnglat": [139.55, 36.24], "iconAnimation": false }
+      ]
+    }
+  }
+}
+```
+
+- **Kinds**: `"pulse"` (the size pulsates), `"ripple"` (a ring spreads from the foot of
+  the marker), `"bounce"` (the marker hops) and `false` (does not move). The value on a
+  marker wins over the value on its layer.
+- **Only while selected**: with `"when": "selected"` the marker moves only while it is
+  selected, whether it was pressed on the map or its row was pressed in the marker list or
+  in the search results.
+- **When it stops**: markers do not move when the user's device asks for reduced motion.
+- How the value is chosen and how malformed values are treated is described in
+  `docs/api/maplat-app.md` of `@maplat/core` (Animated pins).
+
+The sample is `public/apps/animated-markers-sample.json` (open the check page with
+`?app=animated-markers-sample`).
+
 ### POI media and templates
 
 The POI media (`media` / `image`) is shown with the Quyuan slider
