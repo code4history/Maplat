@@ -154,7 +154,7 @@ describe("板の置き方と押せる大きさ（CSS）", () => {
 
   it("指の端末では、検索・経路の押せる物を 44px 以上にする", () => {
     const block =
-      /@media \(pointer: coarse\) \{[^@]*\.route-radio[^@]*\}\n/.exec(
+      /@media \(pointer: coarse\) \{\s*\.search-submit[^@]*\}\n/.exec(
         MAPLAT_UI_CSS
       );
     expect(block).not.toBeNull();
