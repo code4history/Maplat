@@ -494,9 +494,14 @@ const parts = await session.search({ text: 'sample station' });
   | `mode` | Colour | Width | Line |
   |---|---|---|---|
   | `walk` | `#1a5fd0` | 5 | Dotted (`lineDash: [1, 9]`) |
-  | `bus` | `#d96b00` | 5 | Solid |
+  | `bus` | `#b3005f` | 5 | Solid |
   | `rail` | `#1c8f4a` | 5 | Solid |
   | anything else | `#7a4fc9` | 5 | Solid |
+
+  Every default colour has a contrast ratio of at least 3 against white.
+- **`ROUTE_CASING_STROKE`** — `{ color: "#ffffff", width: 9 }`, the white edge
+  drawn under the route lines so they stay readable on old maps, light maps and
+  aerial photos. Add it with `addLine` below the lines from `routeLegStroke`.
 
 ## Map notes
 

@@ -165,6 +165,11 @@ export class PlaceSearch {
     return this.#places.length;
   }
 
+  /** 提供元のどれかが失敗している（理由の行を出している）。 */
+  get failed(): boolean {
+    return this.#runs.some(run => run.state === "error");
+  }
+
   /** 結果も失敗も無い（何も出していない）。 */
   get idle(): boolean {
     return this.#runs.length === 0;
@@ -538,9 +543,9 @@ export class PlaceSearch {
     const t = (key: string) => this.#host.t(key, { name });
     switch (error.code) {
       case "unauthorized":
-        return t("search.err_unauthorized");
       case "forbidden":
-        return t("search.err_forbidden");
+        // 鍵・サイトの失敗の詳しい理由は、見る人の画面には出さない（失敗したときに console へ出している）
+        return t("search.err_unavailable");
       case "rate-limited":
         if (error.reason === "daily-limit") return t("search.err_daily_limit");
         if (error.reason === "monthly-limit")

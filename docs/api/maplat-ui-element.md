@@ -296,7 +296,7 @@ field (`search-input`).
   matches come first, then address, then description. The rule is that of
   `searchPois` in `@maplat/ui/headless` (one implementation). At most 50
   matches are returned; when that limit is reached the status line says
-  "50 or more".
+  "50+ results".
 - **How a search is sent**: with Enter or the Search button (`search-submit`).
   Nothing is searched while you type. The Enter that confirms an IME
   composition does not search. Submitting an empty field shows a prompt.
@@ -307,8 +307,9 @@ field (`search-input`).
   the state URL (`om:` and so on) or to `restore-session` either. Result rows
   carry no marker image (fetching one would tell the image host which markers
   matched).
-- **Results**: the status line (`search-status`, `role="status"`) shows the
-  count, and the list (`search-results`) follows. Beyond 10 rows per group,
+- **Results**: the status line (`search-status`, `role="status"`) shows **one
+  total** ("15 results"; the count per group is in each group heading), and
+  the list (`search-results`) follows. Beyond 10 rows per group,
   "Show more" (`search-more`) reveals the rest. With no match, the message
   quotes the term.
 - **Opening a row**: pressing a row (`search-result`) opens its content
@@ -321,7 +322,8 @@ field (`search-input`).
   (`search-close`), Esc or the search button keeps the results (the search
   button gets `data-has-results` and a darker colour, a `search-count` badge
   with the number of results on screen, and the count in its `title`). "Clear search results"
-  (`search-clear`) sits at the right of the status line.
+  (`search-clear`) sits at the right of the status line (it reads "Clear search
+  results and route" while a route is shown).
 - **While markers are hidden**: while markers are hidden
   (`setHideMarker(true)`), the panel says why the results are not visible on
   the map and offers "Show markers" (`search-show-markers`).
@@ -332,13 +334,29 @@ field (`search-input`).
   a ring opens the popup of the marker it surrounds.
 - **After a map or language switch**: the same term is searched again on the
   current map in the current language.
-- **Narrow screens**: below 600px the panel becomes a bottom sheet (as tall as
-  its content, up to 45% of the frame). While it is open, the parts it would
+- **Narrow screens**: below 600px, and up to 900px on a portrait screen, the
+  panel becomes a bottom sheet (as tall as its content, up to 45% of the
+  frame). On a landscape screen it stays a side panel, at most `min(340px,
+  calc(50% - 90px))` wide. When you select a place, the map moves it to the
+  middle of the area the panel leaves visible (measured from the real size of
+  the panel). While the sheet is open, the map's attribution box is lifted
+  above it (`--maplat-attribution-bottom`). While it is open, the parts it would
   overlap (the map sliders, the transparency slider and the bottom-left and
   bottom-right columns) are hidden. When an on-screen keyboard narrows the
   visible area, the sheet moves up above it (`visualViewport`). The sheet's
   entrance motion stops under `prefers-reduced-motion: reduce`.
 - On wide screens the map title is hidden while the panel overlaps it.
+- **Touch devices** (`pointer: coarse`): every control in the panel is at least
+  44px. The buttons of an opened row sit side by side with an 8px gap
+  (`search-detail-actions`). On a short frame (480px or less: an embed, a
+  landscape phone) the padding in the panel is tightened so that at least two
+  result rows stay visible.
+- **Map notes**: with `enable-memo`, the same term also searches the titles and
+  texts of your map notes, on the device only (nothing is sent). They form the
+  "Map notes" group. Pressing a row moves the map to the note and selects its
+  mark; "Open note" (`search-open-memo`) opens the note editor.
+- **Many results**: with more than 20 marks on the map, the rings are smaller
+  and the pins of provider results are faint (the selected one is not).
 
 To ring the markers it found, the search adds a reserved POI layer (id
 `maplat-ui-search`) to the map (the layer goes away when the results are
@@ -388,7 +406,7 @@ ui.inoApiKey = '<publishable key>';
 - **Results**: the "Markers on this map" hits appear at once, and provider
   answers are added as they arrive, grouped by kind (addresses → landmarks →
   shops and facilities → kinds named by the provider → other). The status line
-  gives the count per kind. If a result is marked `best`, the map centre moves
+  gives the total (the count per kind is in the group headings). If a result is marked `best`, the map centre moves
   to it (the zoom stays). Rows are labelled "Best match" and, outside the range
   of the current map, "Outside this map".
 - **Details**: pressing a row opens the detail text, opening hours, phone,
@@ -436,16 +454,20 @@ ui.inoApiKey = '<publishable key>';
 
   | Failure (`code` of `LocationProviderError`) | Text | Next search |
   |---|---|---|
-  | `unauthorized` (401) | unavailable (missing or invalid key) | that provider is not called again |
-  | `forbidden` (403) | not available on this site | same |
+  | `unauthorized` (401) | "Place search is unavailable right now" (no word about the key) | that provider is not called again |
+  | `forbidden` (403) | same text | same |
   | `rate-limited` (429) | usage limit reached (worded as the daily or monthly limit when `reason` is given) | if a wait (`retryAfterSec`) was announced, the provider is not called during it and the remaining seconds are shown; otherwise "Search again" (`search-retry`) or the next Enter |
   | `unreachable` (offline etc.) | Offline. Searched the markers on this map only | "Search again" or the next Enter |
   | `timeout`, `failed` | could not complete the search | same |
 
-  The text starts with the provider's `name` (current language). A provider
-  without `name` (including the bundled reference provider) is called "The
-  search service". The provider's own `message` is not shown on screen; it goes
-  to `console.warn` only.
+  The usage-limit and failure texts start with the provider's `name` (current
+  language). A provider without `name` (including the bundled reference
+  provider) is called "The search service". The reason for a key or site
+  failure and the provider's own `message` are not shown on screen; they go to
+  `console.warn` only. When no marker matches and a provider has failed, the
+  status line says "No markers on this map match: …" (the failure is in the
+  line above the list), so a failed provider is not reported as "nothing
+  found".
 - **What is sent out**:
 
   | Sent | When | Not sent |
@@ -486,13 +508,17 @@ When a provider has `route`, you can get directions to a search result.
 - **Provider used**: the provider that returned the destination if it has
   `route`; otherwise (also when a marker is the destination) the first provider
   that has `route`.
-- **Origin** (`route-origin`): "Current location" and "Map center".
-  - The current location can be chosen **only while positioning was started
-    with the GPS button and a position is known**. Until then it is shown
-    disabled, with "To use your current location, start GPS with the GPS
-    button" right below. The route controls never start positioning (the
-    location permission prompt never comes from them). Once a position is
-    known, the origin is not switched automatically.
+- **Layout**: the result (duration and candidates) comes right under the
+  title; the origin and the mode follow. Changing either scrolls back to the
+  result.
+- **Origin** (`route-origin`): "Current location" and "Map center when
+  searched".
+  - "Current location" can always be pressed. **Pressing it starts positioning**
+    (the browser's permission prompt comes from this press), shows "Finding
+    your location…", and recalculates from the position once it is known. If
+    it is denied, times out or is unsupported, the reason is shown in the
+    route view (not in a dialog) and another origin can still be chosen. The
+    position goes only to the route provider, as the origin.
   - The default is the current location when known, otherwise the map center.
     Opening a row moves the map to the destination, so the first "Map center"
     is **the center at the time the search was submitted**. Choosing "Map
@@ -517,7 +543,13 @@ When a provider has `route`, you can get directions to a search result.
   - With no route: "No route found" (the mode switch stays).
 - **Lines on the map**: each leg of the selected route is added with layer A's
   `addLine` (ids `maplat-ui-route-<n>`, style from `routeLegStroke` in
-  `@maplat/ui/headless`). Coordinates are passed as `[longitude, latitude]`;
+  `@maplat/ui/headless`), on top of a white edge (`ROUTE_CASING_STROKE`, 9px
+  wide, ids `maplat-ui-routecase-<n>`) so the line stays readable on old maps,
+  light maps and aerial photos. When a route arrives, the whole route (origin,
+  destination and line) is fitted into the area the panel leaves visible; it
+  is fitted again when you change the candidate or the mode, unless you moved
+  the map yourself in the meantime. The origin is drawn as a round mark with a
+  small point, different in shape from the destination's pin. Coordinates are passed as `[longitude, latitude]`;
   layer A converts them to the current map and redraws them after a map
   change. Only the element's own lines are removed (`removeLine`; lines your
   page added are left alone).
@@ -525,7 +557,7 @@ When a provider has `route`, you can get directions to a search result.
   | Leg | Colour | Line |
   |---|---|---|
   | Walk | `#1a5fd0` | dotted |
-  | Bus | `#d96b00` | solid |
+  | Bus | `#b3005f` | solid |
   | Train | `#1c8f4a` | solid |
   | Other | `#7a4fc9` | solid |
 
@@ -551,7 +583,7 @@ When a provider has `route`, you can get directions to a search result.
   taking longer than usual" (the preparing text for providers with `warm`).
   A failure shows its reason inside the route view (`route-error`,
   `role="alert"`) with "Try again" (`route-retry`; key and site failures show
-  the reason only). The map and the search keep working.
+  "Routes can't be looked up right now" only, with no word about the key). The map and the search keep working.
 - **What is sent out**: the longitude/latitude of the origin (current location
   or map center) and of the destination, and the mode. **Even when a marker is
   the destination, only its coordinates go to the provider** (not its name,

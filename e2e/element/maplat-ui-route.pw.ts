@@ -110,14 +110,22 @@ async function openPage(page: Page, url = FAKE_PAGE) {
   return errors;
 }
 
-const lines = (page: Page) =>
+type DrawnLine = {
+  id: string;
+  lnglats: Array<[number, number]>;
+  stroke: { color: string; width: number; lineDash?: number[] };
+};
+const allLines = (page: Page) =>
   page.evaluate(
-    () =>
-      Array.from((window as any).__lines.values()) as Array<{
-        id: string;
-        lnglats: Array<[number, number]>;
-        stroke: { color: string; width: number; lineDash?: number[] };
-      }>
+    () => Array.from((window as any).__lines.values()) as DrawnLine[]
+  );
+/** 区間の線（白い縁は含めない）。 */
+const lines = async (page: Page) =>
+  (await allLines(page)).filter(line => line.id.startsWith("maplat-ui-route-"));
+/** 線の下に敷く白い縁。 */
+const casings = async (page: Page) =>
+  (await allLines(page)).filter(line =>
+    line.id.startsWith("maplat-ui-routecase-")
   );
 const routeCalls = (page: Page) =>
   page.evaluate(
@@ -206,6 +214,12 @@ test.describe("route (wide)", () => {
       ["maplat-ui-route-0", { color: "#1a5fd0", width: 5, lineDash: [1, 9] }]
     ]);
     expect(drawn[0].lnglats).toHaveLength(5);
+    // 線の下には、同じ形の白い縁（幅 9）を敷く
+    const edges = await casings(page);
+    expect(edges.map(line => line.stroke)).toEqual([
+      { color: "#ffffff", width: 9 }
+    ]);
+    expect(edges[0].lnglats).toEqual(drawn[0].lnglats);
     // 経路の帰属表記: パネルの下端と、地図の右下の欄
     await expect(page.locator('[part="location-attribution"]')).toContainText(
       "© 見本の経路データ"
@@ -221,25 +235,22 @@ test.describe("route (wide)", () => {
     await waitViewSettled(page);
     await shot(page, "j3-wide-3-result");
 
-    // 出発地: 位置の取得を始めていないので、「現在地」は押せない。理由がすぐ下にある
+    // 出発地: 「現在地」は最初から押せる。押すまで、位置の取得は始まらない
     expect(
       await page.evaluate(() => (window as any).__maplatUi.app.gpsEnabled)
     ).toBe(false);
     await expect(origin(page).nth(0)).toHaveText("現在地");
-    await expect(origin(page).nth(0)).toBeDisabled();
+    await expect(origin(page).nth(0)).toBeEnabled();
+    await expect(origin(page).nth(1)).toHaveText("検索したときの地図の中心");
     await expect(origin(page).nth(1)).toHaveAttribute("aria-checked", "true");
-    await expect(page.locator('[part="route-origin-note"]')).toHaveText(
-      "現在地を使うには、GPS のボタンで位置の取得を始めてください"
-    );
-    await shot(page, "j4-wide-1-origin-before");
-    // GPS のボタンで位置の取得を始めると、押せるようになる（勝手には切り替えない）
-    await page.locator('[part="gps"] button').click();
-    await expect(origin(page).nth(0)).toBeEnabled({ timeout: 20_000 });
     await expect(page.locator('[part="route-origin-note"]')).toBeHidden();
-    await expect(origin(page).nth(1)).toHaveAttribute("aria-checked", "true");
-    expect(await routeCalls(page)).toHaveLength(1);
+    await shot(page, "j4-wide-1-origin-before");
+    // 「現在地」を押すと、位置の取得を始め、取れたら現在地から調べ直す
     await origin(page).nth(0).click();
-    await expect(origin(page).nth(0)).toHaveAttribute("aria-checked", "true");
+    await expect(origin(page).nth(0)).toHaveAttribute("aria-checked", "true", {
+      timeout: 20_000
+    });
+    await expect(page.locator('[part="route-origin-note"]')).toBeHidden();
     await expect.poll(async () => (await routeCalls(page)).length).toBe(2);
     const fromGps = (await routeCalls(page))[1].from;
     expect(fromGps[0]).toBeCloseTo(139.534, 2);
@@ -290,10 +301,10 @@ test.describe("route (wide)", () => {
     await expect(legs(page).nth(1)).toContainText("バス 見本循環バス 城下町線");
     await expect(legs(page).nth(1)).toContainText("見本城前 → 見本駅前");
     await expect(legs(page).nth(1)).toContainText("12 分");
-    // 地図の線: 徒歩は点線、バスは橙、電車は緑
+    // 地図の線: 徒歩は点線、バスは赤紫、電車は緑
     expect((await lines(page)).map(line => line.stroke)).toEqual([
       { color: "#1a5fd0", width: 5, lineDash: [1, 9] },
-      { color: "#d96b00", width: 5 },
+      { color: "#b3005f", width: 5 },
       { color: "#1c8f4a", width: 5 },
       { color: "#1a5fd0", width: 5, lineDash: [1, 9] }
     ]);
@@ -306,7 +317,7 @@ test.describe("route (wide)", () => {
     await expect(options(page).nth(1)).toContainText(/^バス・電車 41 分/);
     expect((await lines(page)).map(line => line.stroke.color)).toEqual([
       "#1a5fd0",
-      "#d96b00",
+      "#b3005f",
       "#1a5fd0"
     ]);
     await shot(page, "j4-wide-5-option-2");
@@ -346,6 +357,12 @@ test.describe("route (wide)", () => {
     await routeOpen(page).click();
     await expect(summary(page)).toHaveText(/^徒歩/);
     const recenter = page.locator('[part="route-recenter"]');
+    await expect(recenter).toBeHidden();
+    // 経路を収める動き（要素が動かす）が終わってから、利用者の操作として地図を動かす
+    await expect(page.locator('[part="frame"]')).not.toHaveClass(
+      /route-fitting/,
+      { timeout: 30_000 }
+    );
     await expect(recenter).toBeHidden();
     await page.evaluate(() =>
       (window as any).__maplatUi.app.setViewpoint({
@@ -457,7 +474,20 @@ test.describe("route (wide)", () => {
     await expect(page.locator('[part="route-back"]')).toBeFocused();
     await expect(summary(page)).toHaveText(/^徒歩/);
     // 出発地の切り替え（選んでいる「地図の中心」）→ 手段の切り替え。矢印キーで「バス・電車」へ
-    await page.keyboard.press("Tab");
+    // （結果が題のすぐ下にあるので、出発地の切り替えは、道順の「details」の後ろ）
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      if (
+        await origin(page)
+          .nth(1)
+          .evaluate(
+            el =>
+              el.getRootNode() instanceof ShadowRoot &&
+              (el.getRootNode() as ShadowRoot).activeElement === el
+          )
+      )
+        break;
+    }
     await expect(origin(page).nth(1)).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(mode(page).nth(0)).toBeFocused();
@@ -465,8 +495,16 @@ test.describe("route (wide)", () => {
     await expect(mode(page).nth(1)).toHaveAttribute("aria-checked", "true");
     await expect(mode(page).nth(1)).toBeFocused();
     await expect(options(page)).toHaveCount(3);
-    // 候補の一覧へ。矢印キーで次の候補を選ぶ
-    await page.keyboard.press("Tab");
+    // 候補の一覧（結果は題のすぐ下にあるので、操作の前）へ、Shift+Tab で戻る。矢印キーで次の候補を選ぶ
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Shift+Tab");
+      if (
+        await options(page)
+          .nth(0)
+          .evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el)
+      )
+        break;
+    }
     await expect(options(page).nth(0)).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(options(page).nth(1)).toHaveAttribute("aria-checked", "true");
@@ -496,12 +534,18 @@ test.describe("route (narrow 390x844)", () => {
     await waitViewSettled(page);
     await shot(page, "j3-narrow-2-result");
     const view = page.viewportSize()!;
+    // 結果（題と所要時間）は、送らずに見えている。出発地と手段の切り替えは、その後ろ（板の中を送って届く）
     for (const locator of [
       page.locator('[part="route-back"]'),
-      origin(page).nth(1),
-      mode(page).nth(1),
       summary(page)
     ]) {
+      const box = (await locator.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+    }
+    for (const locator of [origin(page).nth(1), mode(page).nth(1)]) {
+      await locator.scrollIntoViewIfNeeded();
       const box = (await locator.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(view.height);

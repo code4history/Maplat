@@ -49,7 +49,8 @@ export {
   collectAttributions,
   resultAttributions,
   viewBounds,
-  routeLegStroke
+  routeLegStroke,
+  ROUTE_CASING_STROKE
 } from "./location";
 export type {
   LocationLngLat,

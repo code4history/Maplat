@@ -14,6 +14,7 @@ import {
   isLocationAbortError,
   isLocationProviderError,
   routeLegStroke,
+  ROUTE_CASING_STROKE,
   type LocationLegStroke,
   type LocationLngLat,
   type LocationProviderError,
@@ -37,6 +38,8 @@ export interface RouteDestination {
 export interface RouteLine {
   lnglats: LocationLngLat[];
   stroke: LocationLegStroke;
+  /** 線の下に敷く白い縁（どの背景の上でも線が埋もれないように）。 */
+  casing: LocationLegStroke;
 }
 
 /** 経路の表示が要素から受ける口。 */
@@ -47,8 +50,22 @@ export interface RouteHost {
   session(): LocationSession | null;
   /** 今の地図の中心。 */
   center(): LocationLngLat | undefined;
-  /** 現在地（GPS のボタンで位置の取得が始まっていて、位置が分かっているときだけ）。 */
+  /** 現在地（位置の取得が始まっていて、位置が分かっているときだけ）。 */
   gpsLngLat(): LocationLngLat | null;
+  /**
+   * 位置の取得を始める（「現在地」を出発地に選んだとき）。始めた・もう始まっている（答えを待つ）・この端末では
+   * 使えない、のどれか。結果は `gpsChanged`（位置が分かった）か `gpsFailed`（理由の種類つき）で届く。
+   */
+  startGps(): "started" | "waiting" | "unsupported";
+  /** 位置が取れなかった理由の文（今の言語。`gpsFailed` で渡された種類から）。 */
+  gpsReason(code: string): string;
+  /**
+   * 経路の全体を、板に隠れていない範囲へ収める。`reset` が真（新しく経路を調べた）なら、利用者が地図を
+   * 動かした記録を消して収める。偽（候補を替えた）で、利用者がその後に地図を動かしていたら、動かさない。
+   */
+  fitRoute(points: LocationLngLat[], reset: boolean): void;
+  /** 要素が地図を動かしている最中か（経路を収めている間。この間の動きは、利用者が動かしたことにしない）。 */
+  movingMap(): boolean;
   /** 地図の経路の線を、渡した並びに置き換える（空なら消す）。 */
   showRoute(lines: RouteLine[]): void;
   /** 点が今の地図の範囲の外か（範囲を持たない地図では、外としない）。 */
@@ -71,7 +88,14 @@ export const ROUTE_TEMPLATE = `
         <button type="button" class="route-back" part="route-back"></button>
         <h5 class="route-title" part="route-title"></h5>
       </div>
-      <div class="route-choice">
+      <p class="route-status" part="route-status" role="status" aria-live="polite"></p>
+      <p class="route-error" part="route-error" role="alert" hidden><span class="route-error-text"></span><button type="button" class="route-retry" part="route-retry"></button></p>
+      <p class="route-summary" part="route-summary" hidden></p>
+      <div class="route-options" part="route-options" role="radiogroup" hidden></div>
+      <ol class="route-legs" part="route-legs" hidden></ol>
+      <details class="route-steps" part="route-steps" hidden><summary></summary><ol></ol></details>
+      <p class="route-outside-note" part="route-outside-note" hidden></p>
+      <div class="route-choice route-origin-row">
         <span class="route-choice-label route-origin-label" id="route-origin-label"></span>
         <div class="route-radios route-origin" part="route-origin" role="radiogroup" aria-labelledby="route-origin-label"></div>
       </div>
@@ -81,13 +105,6 @@ export const ROUTE_TEMPLATE = `
         <span class="route-choice-label route-mode-label" id="route-mode-label"></span>
         <div class="route-radios route-mode" part="route-mode" role="radiogroup" aria-labelledby="route-mode-label"></div>
       </div>
-      <p class="route-status" part="route-status" role="status" aria-live="polite"></p>
-      <p class="route-error" part="route-error" role="alert" hidden><span class="route-error-text"></span><button type="button" class="route-retry" part="route-retry"></button></p>
-      <p class="route-summary" part="route-summary" hidden></p>
-      <div class="route-options" part="route-options" role="radiogroup" hidden></div>
-      <ol class="route-legs" part="route-legs" hidden></ol>
-      <details class="route-steps" part="route-steps" hidden><summary></summary><ol></ol></details>
-      <p class="route-outside-note" part="route-outside-note" hidden></p>
       <div class="route-foot">
         <button type="button" class="route-clear" part="route-clear"></button>
       </div>
@@ -194,6 +211,11 @@ export class RouteView {
   #gpsShown = false;
   #slow = false;
   #slowTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 現在地の取得の状態（待っている・取れなかった理由の種類）。 */
+  #gpsWait: "idle" | "waiting" | "failed" = "idle";
+  #gpsFailure = "";
+  /** 開いてから最初の答えか（地図を動かした記録を消して収める）。 */
+  #fitReset = true;
 
   constructor(
     root: HTMLElement,
@@ -265,6 +287,11 @@ export class RouteView {
     return this.#state === "pending";
   }
 
+  /** 出している経路の出発地（経路が出ている間だけ）。 */
+  get origin(): LocationLngLat | undefined {
+    return this.#state === "ok" && this.#dest ? this.#fromUsed : undefined;
+  }
+
   // ---- 提供元 ----
 
   #routeProviders(): MaplatLocationProvider[] {
@@ -298,13 +325,8 @@ export class RouteView {
     const providers = this.#routeProviders();
     if (!session || providers.length === 0 || this.#pick(providerId))
       return null;
-    const provider = providers.find(p => p.id === providerId) ?? providers[0];
-    return this.#host.t(
-      session.disabled.get(provider.id) === "forbidden"
-        ? "search.err_forbidden"
-        : "search.err_unauthorized",
-      { name: this.#providerName(provider) }
-    );
+    // 鍵・サイトの失敗の詳しい理由は、見る人の画面には出さない（失敗したときに console へ出している）
+    return this.#host.t("route.err_unavailable");
   }
 
   #providerName(provider: MaplatLocationProvider): string {
@@ -337,6 +359,9 @@ export class RouteView {
     this.#mode = modes.includes("walk") ? "walk" : (modes[0] ?? "walk");
     this.#origin = this.#host.gpsLngLat() ? "gps" : "center";
     this.#centerFrom = isLngLat(center) ? center : this.#host.center();
+    this.#gpsWait = "idle";
+    this.#gpsFailure = "";
+    this.#fitReset = true;
     this.#query();
   }
 
@@ -352,6 +377,8 @@ export class RouteView {
     this.#selected = 0;
     this.#error = null;
     this.#attributions = [];
+    this.#gpsWait = "idle";
+    this.#gpsFailure = "";
     if (had) this.#host.showRoute([]);
     this.render();
   }
@@ -371,6 +398,8 @@ export class RouteView {
     const dest = this.#dest;
     if (!dest) return;
     const seq = ++this.#seq;
+    // 結果は題のすぐ下にある。出発地や手段を替えた（下の操作を押した）ときは、先頭へ戻して結果を見せる
+    this.#el.root.scrollTop = 0;
     this.#clearSlow();
     this.#routes = [];
     this.#selected = 0;
@@ -412,7 +441,9 @@ export class RouteView {
                   response.attributions
                 ])
               : [];
-          this.#draw();
+          const reset = this.#fitReset;
+          this.#fitReset = false;
+          this.#draw(reset);
           this.render();
           this.#onChange();
         },
@@ -444,8 +475,11 @@ export class RouteView {
     this.#onChange();
   }
 
-  /** 選んでいる候補を地図に描く（区間ごとの線。点が 2 つに満たない区間は描かない）。 */
-  #draw() {
+  /**
+   * 選んでいる候補を地図に描く（区間ごとの線と、その下の白い縁。点が 2 つに満たない区間は描かない）。描いたら、
+   * 経路の全体（出発地・目的地・線）を、板に隠れていない範囲へ収める。
+   */
+  #draw(reset: boolean) {
     const route = this.#routes[this.#selected];
     const lines: RouteLine[] = [];
     for (const leg of route?.legs ?? []) {
@@ -453,9 +487,17 @@ export class RouteView {
         .filter(isLngLat)
         .map(point => [point[0], point[1]] as LocationLngLat);
       if (lnglats.length < 2) continue;
-      lines.push({ lnglats, stroke: routeLegStroke(leg) });
+      lines.push({
+        lnglats,
+        stroke: routeLegStroke(leg),
+        casing: { ...ROUTE_CASING_STROKE }
+      });
     }
     this.#host.showRoute(lines);
+    const points = lines.flatMap(line => line.lnglats);
+    if (this.#dest) points.push(this.#dest.lnglat);
+    if (this.#fromUsed) points.push(this.#fromUsed);
+    if (points.length > 0) this.#host.fitRoute(points, reset);
   }
 
   /** 経路に付ける帰属表記（経路を出している間だけ）。 */
@@ -463,12 +505,46 @@ export class RouteView {
     return this.#state === "ok" ? [...this.#attributions] : [];
   }
 
-  /** 現在地が分かった・分からなくなった（出発地の切り替えを合わせる。勝手に調べ直さない）。 */
+  /**
+   * 現在地が分かった・分からなくなった。「現在地」を選んで待っていたなら、分かった時点で、現在地を出発地にして
+   * 調べる。そうでなければ、出発地の切り替えを合わせるだけ（勝手に調べ直さない）。
+   */
   gpsChanged() {
+    if (!this.#dest) return;
+    if (this.#gpsWait === "waiting" && this.#host.gpsLngLat() !== null) {
+      this.#gpsWait = "idle";
+      this.#origin = "gps";
+      this.#query();
+      this.#focusChecked(this.#el.origin);
+      return;
+    }
     // 位置の更新は数秒ごとに届く。「現在地が分かる／分からない」が変わったときだけ描き直す
     // （切り替えのボタンを毎回作り直すと、押している途中のボタンが消えて、押したことにならない）
-    if (this.#dest && (this.#host.gpsLngLat() !== null) !== this.#gpsShown)
-      this.render();
+    if ((this.#host.gpsLngLat() !== null) !== this.#gpsShown) this.render();
+  }
+
+  /** 位置が取れなかった（断られた・時間切れ・範囲外など）。待っていたなら、理由を出す。出発地は替えない。 */
+  gpsFailed(code: string) {
+    if (!this.#dest || this.#gpsWait !== "waiting") return;
+    this.#gpsWait = "failed";
+    this.#gpsFailure = code;
+    this.render();
+  }
+
+  /** 「現在地」を押した: 位置が分かっていればそれで調べ、分からなければ位置の取得を始めて待つ。 */
+  #chooseGps() {
+    if (this.#host.gpsLngLat() !== null) {
+      this.#gpsWait = "idle";
+      this.#origin = "gps";
+      this.#query();
+      return;
+    }
+    const started = this.#host.startGps();
+    if (started === "unsupported") {
+      this.#gpsWait = "failed";
+      this.#gpsFailure = "unsupported";
+    } else this.#gpsWait = "waiting";
+    this.render();
   }
 
   /** 地図が動いた（地図の中心が出発地のとき、「いまの地図の中心で調べ直す」を出す）。 */
@@ -476,9 +552,18 @@ export class RouteView {
     if (this.#dest) this.#syncRecenter();
   }
 
+  /** 要素が地図を動かし終えた: いまの中心を、動かしたかどうかの比べ元にする（要素が動かした分は、動かしたことにしない）。 */
+  rebaseView() {
+    if (!this.#dest) return;
+    this.#centerAtQuery = this.#host.center();
+    this.#syncRecenter();
+  }
+
   // ---- 描画 ----
 
   #syncRecenter() {
+    // 要素が地図を動かしている間は、動いたことにしない（収め終わったら rebaseView が比べ元を直す）
+    if (this.#host.movingMap()) return;
     const now = this.#host.center();
     const at = this.#centerAtQuery;
     const moved =
@@ -617,9 +702,9 @@ export class RouteView {
     const t = (key: string) => this.#host.t(key, { name });
     switch (this.#error?.code) {
       case "unauthorized":
-        return t("search.err_unauthorized");
       case "forbidden":
-        return t("search.err_forbidden");
+        // 鍵・サイトの失敗の詳しい理由は、見る人の画面には出さない（失敗したときに console へ出している）
+        return t("route.err_unavailable");
       case "rate-limited":
         if (this.#error.reason === "daily-limit")
           return t("search.err_daily_limit");
@@ -647,7 +732,6 @@ export class RouteView {
     el.recenter.textContent = t("route.recenter");
     el.originLabel.textContent = t("route.origin");
     el.modeLabel.textContent = t("route.mode");
-    el.originNote.textContent = t("route.origin_gps_off");
     el.stepsSummary.textContent = t("route.steps");
     el.options.setAttribute("aria-label", t("route.options"));
     const dest = this.#dest;
@@ -675,13 +759,17 @@ export class RouteView {
         {
           value: "gps",
           label: t("route.origin_gps"),
-          disabled: !gps,
           describedBy: "route-origin-note"
         },
         { value: "center", label: t("route.origin_center") }
       ],
       this.#origin,
       value => {
+        this.#gpsWait = "idle";
+        if (value === "gps") {
+          this.#chooseGps();
+          return;
+        }
         this.#origin = value;
         // 「地図の中心」は、選んだ時点の中心を使う。ただし、行を開くと地図は目的地へ寄っているので、
         // 目的地の上にあるだけの中心は使わない（出発地と目的地が同じ点になる）。その間は、最初に決めた
@@ -699,8 +787,19 @@ export class RouteView {
         this.#query();
       }
     );
-    // 現在地が分からない間は、押せない理由と、押せるようにする方法を書く
-    el.originNote.hidden = gps;
+    // 現在地を調べている間・取れなかったときは、その旨と理由を書く（出発地は、別のものを選べる）
+    const note =
+      this.#gpsWait === "waiting"
+        ? t("route.gps_waiting")
+        : this.#gpsWait === "failed"
+          ? this.#gpsFailure === "unsupported"
+            ? t("route.gps_unsupported")
+            : t("route.gps_failed", {
+                reason: this.#host.gpsReason(this.#gpsFailure)
+              })
+          : "";
+    el.originNote.textContent = note;
+    el.originNote.hidden = note === "";
 
     // 手段: 使う提供元が受けるものだけ。1 つしか無ければ切り替えを出さない
     const modes = this.#modes();
@@ -858,7 +957,7 @@ export class RouteView {
       return;
     }
     this.#selected = index;
-    this.#draw();
+    this.#draw(false);
     this.render();
     this.#focusChecked(this.#el.options);
   }

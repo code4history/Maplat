@@ -418,7 +418,13 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
       "route.origin",
       "route.origin_gps",
       "route.origin_center",
-      "route.origin_gps_off",
+      "route.gps_waiting",
+      "route.gps_unsupported",
+      "route.gps_failed",
+      "route.gps_deny",
+      "route.gps_miss",
+      "route.gps_timeout",
+      "route.gps_out",
       "route.recenter",
       "route.mode",
       "route.mode_walk",
@@ -460,8 +466,12 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
       "search.phone",
       "search.website",
       "search.service",
-      "search.err_unauthorized",
-      "search.err_forbidden",
+      "search.err_unavailable",
+      "route.err_unavailable",
+      "search.no_marker_results",
+      "search.clear_with_route",
+      "search.group_memos",
+      "search.open_memo",
       "search.err_rate_limited",
       "search.err_daily_limit",
       "search.err_monthly_limit",
@@ -474,7 +484,8 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
       "control.search_markers",
       "search.placeholder_markers",
       "search.submit",
-      "search.count",
+      "search.total",
+      "search.total_limit",
       "search.no_results",
       "html.help_etc_search_markers",
       "html.help_etc_memo",
@@ -536,9 +547,8 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
 
   it("件数・語・残りの件数は差し込まれる", async () => {
     const ja = await mountUi(u => u.setAttribute("lang", "ja"));
-    expect(
-      ja.t("search.count", { label: ja.t("search.group_markers"), count: 2 })
-    ).toBe("この地図のマーカー 2 件");
+    expect(ja.t("search.total", { count: 2 })).toBe("2 件");
+    expect(ja.t("search.total_limit", { count: 50 })).toBe("50 件以上");
     expect(ja.t("search.no_results", { query: "寺" })).toBe(
       "見つかりませんでした: 寺"
     );
@@ -547,15 +557,16 @@ describe("検索のパネルと機能別のヘルプの行の文言（11 言語�
 
   it("提供元の名前・待ちの秒数は差し込まれる。名前の無い提供元は「検索サービス」と書く", async () => {
     const ja = await mountUi(u => u.setAttribute("lang", "ja"));
-    expect(ja.t("search.err_forbidden", { name: ja.t("search.service") })).toBe(
-      "検索サービスは、このサイトでは使えません"
+    expect(ja.t("search.err_failed", { name: ja.t("search.service") })).toBe(
+      "検索サービスで検索できませんでした"
     );
     expect(ja.t("search.retry_in", { count: 12 })).toBe(
       "あと 12 秒で、もう一度検索できます"
     );
+    // 鍵・サイトの失敗は、鍵の話を見る人の画面に出さない
     const en = await mountUi(u => u.setAttribute("lang", "en"));
-    expect(
-      en.t("search.err_unauthorized", { name: en.t("search.service") })
-    ).toBe("The search service is unavailable (missing or invalid key)");
+    expect(en.t("search.err_unavailable")).toBe(
+      "Place search is unavailable right now"
+    );
   });
 });

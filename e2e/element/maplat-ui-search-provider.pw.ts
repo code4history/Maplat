@@ -385,9 +385,7 @@ test.describe("search providers (wide)", () => {
     expect(sent[0].text).toBe("見本");
     expect(sent[0].near).toHaveLength(2);
     expect(sent[0].view).toHaveLength(4);
-    await expect(status(page)).toHaveText(
-      "住所 1 件 / 著名な場所 1 件 / 店舗・施設 12 件 / 博物館 1 件"
-    );
+    await expect(status(page)).toHaveText("15 件");
     await expect(page.locator('[part="search-more"]')).toHaveText(
       "さらに表示（残り 2 件）"
     );
@@ -446,8 +444,10 @@ test.describe("search providers (wide)", () => {
       };
     });
     expect(selected.key).toMatch(/^maplat-ui-search-\d+$/);
-    expect(selected.vp.longitude).toBeCloseTo(selected.lnglat[0], 3);
-    expect(selected.vp.latitude).toBeCloseTo(selected.lnglat[1], 3);
+    // 地図は選んだ場所へ寄る（パネルに隠れていない範囲の中央へ寄せるので、視点の中心はそこから少しずれる。
+    // 画面上の位置は maplat-ui-search-layout.pw.ts で確かめる）
+    expect(selected.vp.longitude).toBeCloseTo(selected.lnglat[0], 1);
+    expect(selected.vp.latitude).toBeCloseTo(selected.lnglat[1], 1);
     await expect(page.locator('[part="poi-modal"]')).toBeHidden();
     await shot(page, "p2-wide-2-detail");
     // 行を開いても、提供元は呼ばれない
@@ -506,12 +506,16 @@ test.describe("search providers (wide)", () => {
     await waitViewSettled(page);
     await page.locator('[part="search-close"]').click();
     await expect(panel(page)).toBeHidden();
-    // 地図の中央（印の先端）の少し上＝印の胴を押す
-    const frame = (await page.locator('[part="frame"]').boundingBox())!;
-    await page.mouse.click(
-      frame.x + frame.width / 2,
-      frame.y + frame.height / 2 - 14
-    );
+    // 選んだ印の画面上の位置（隠れていない範囲の中央へ寄せてある）の少し上＝印の胴を押す
+    const at = await page.evaluate(async () => {
+      const ui = (window as any).__maplatUi;
+      const key = ui.shadowRoot.querySelector(
+        'li.search-item:has([aria-expanded="true"])'
+      ).dataset.poiId;
+      const lnglat = ui.app.getMarker(key).lnglat;
+      return ui.app.lngLatToClientPoint(lnglat[0], lnglat[1]);
+    });
+    await page.mouse.click(at.x, at.y - 14);
     // ページのマーカーと重なっていれば選択メニューが出るので、結果の方を選ぶ
     const menuItem = page.locator('[part="poi-menu"] button', {
       hasText: "見本城跡"
@@ -550,8 +554,8 @@ test.describe("search providers (wide)", () => {
     const viewpoint = await page.evaluate(
       () => (window as any).__maplatUi.app.viewpoint
     );
-    expect(viewpoint.longitude).toBeCloseTo(139.9, 2);
-    expect(viewpoint.latitude).toBeCloseTo(36.6, 2);
+    expect(viewpoint.longitude).toBeCloseTo(139.9, 1);
+    expect(viewpoint.latitude).toBeCloseTo(36.6, 1);
     await shot(page, "p3-wide-1-outside-selected");
 
     await page.evaluate(() =>
@@ -801,14 +805,14 @@ test.describe("reference provider over HTTP (mocked origin)", () => {
       name: "401（鍵が無い・無効）",
       status: 401,
       body: { error: "invalid key", reason: "key" },
-      text: "検索サービスは使えません（鍵が無いか、無効です）",
+      text: "場所の検索は、いま使えません",
       retry: false
     },
     {
       name: "403（このサイトでは使えない）",
       status: 403,
       body: { error: "origin not allowed", reason: "referer" },
-      text: "検索サービスは、このサイトでは使えません",
+      text: "場所の検索は、いま使えません",
       retry: false
     },
     {
@@ -860,7 +864,7 @@ test.describe("reference provider over HTTP (mocked origin)", () => {
       await expect(panel(page)).not.toContainText(scenario.body.error);
       // マーカーの検索は働く
       await expect(rows(page)).toHaveCount(10);
-      await expect(status(page)).toContainText("この地図のマーカー");
+      await expect(status(page)).toHaveText(/\d+ 件/);
       await shot(
         page,
         `p8-wide-error-${scenario.status}-${scenario.body.reason ?? "none"}`
@@ -1048,7 +1052,7 @@ test.describe("search providers (narrow 390x844)", () => {
     await input(page).fill("寺");
     await page.keyboard.press("Enter");
     await expect(errors(page).locator(".search-error-text")).toHaveText(
-      "見本の検索は、このサイトでは使えません"
+      "場所の検索は、いま使えません"
     );
     await expect(rows(page)).toHaveCount(10);
     const view = page.viewportSize()!;
