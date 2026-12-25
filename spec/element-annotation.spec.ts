@@ -9,6 +9,7 @@ import { defineMockMaplatApp } from "@maplat/core/conformance";
 import { MAPLAT_APP_TAG, MAPLAT_UI_TAG } from "@maplat/core/common";
 import { defineMaplatUi, type MaplatUiElement } from "../src/element";
 import { ANNOTATION_LAYER_PREFIX } from "../src/headless/annotation";
+import { waitLang } from "./wait-lang";
 
 defineMockMaplatApp();
 defineMaplatUi();
@@ -254,6 +255,7 @@ describe("言語で文字が替わる", () => {
   it("同じ言語を 2 回当てても呼び直さない", async () => {
     const ui = await mountUi();
     ui.setAttribute("lang", "ja");
+    await waitLang(ui, "ja");
     await wait(60);
     expect(textCalls).toHaveLength(2);
   });
@@ -269,6 +271,7 @@ describe("言語で文字が替わる", () => {
       ]
     });
     ui.setAttribute("lang", "fr");
+    await waitLang(ui, "fr");
     await wait(60);
     const key = `${ANNOTATION_LAYER_PREFIX}only-ja`;
     expect(callsFor(key).at(-1)!.spec.items[0].text).toBe("日本語だけ");
@@ -310,6 +313,7 @@ describe("POI のレイヤーと独立に切り替わる", () => {
     const ui = await mountUi();
     app(ui).hideTextLayer(TR);
     ui.setAttribute("lang", "en");
+    await waitLang(ui, "en");
     await wait(60);
     expect(callsFor(TR)[1].spec.items[0].text).toBe("Sample Castle Ruins");
     expect(layerOf(ui, TR).hide).toBe(true);

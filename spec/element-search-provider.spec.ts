@@ -21,6 +21,7 @@ import {
   type LocationSearchResponse,
   type MaplatLocationProvider
 } from "../src/headless";
+import { waitLang } from "./wait-lang";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -800,6 +801,7 @@ describe("結果の一覧と地図の印", () => {
     });
     await search(ui, "sample");
     ui.setAttribute("lang", "ja");
+    await waitLang(ui, "ja");
     await settle();
     await settle();
     expect(fake.calls).toHaveLength(1);
@@ -1156,6 +1158,7 @@ describe("帰属表記", () => {
       get: () => 90
     });
     ui.lang = "ja";
+    await waitLang(ui, "ja");
     await settle();
     expect(toggle.textContent).toBe("すべて表示");
   });
@@ -1384,6 +1387,7 @@ describe("失敗（理由をパネルに出し、地図とマーカーの検索�
       "Place search is unavailable right now"
     );
     ui.setAttribute("lang", "ja");
+    await waitLang(ui, "ja");
     await settle();
     await settle();
     expect(errors(ui)[0].textContent).toBe("場所の検索は、いま使えません");

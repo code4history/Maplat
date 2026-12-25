@@ -1,0 +1,72 @@
+{
+  "appName": {
+    "ja": "動くマーカーの見本",
+    "en": "Animated markers sample"
+  },
+  "lang": "ja",
+  "homePosition": [139.5321, 36.249302],
+  "defaultZoom": 17,
+  "startFrom": "tatebayashi_ojozu",
+  "sources": [
+    {
+      "mapID": "tatebayashi_ojozu",
+      "label": { "ja": "綱吉時代", "en": "Tsunayoshi Era" }
+    },
+    "gsi"
+  ],
+  "pois": {
+    "event": {
+      "name": { "ja": "見本の催し", "en": "Sample events" },
+      "iconAnimation": "pulse",
+      "pois": [
+        {
+          "id": "event-open",
+          "name": { "ja": "開催中の催し", "en": "Event now on" },
+          "desc": {
+            "ja": "レイヤーに書いた動き（pulse）で、大きさが変わり続けます。",
+            "en": "Keeps changing its size with the animation set on the layer (pulse)."
+          },
+          "lnglat": [139.5309, 36.2497]
+        },
+        {
+          "id": "event-closed",
+          "name": { "ja": "終わった催し", "en": "Event that has ended" },
+          "desc": {
+            "ja": "false と書いたマーカーは、レイヤーに動きがあっても動きません。",
+            "en": "A marker set to false does not move even though its layer has an animation."
+          },
+          "lnglat": [139.5333, 36.2497],
+          "iconAnimation": false
+        }
+      ]
+    },
+    "place": {
+      "name": { "ja": "見本の場所", "en": "Sample places" },
+      "pois": [
+        {
+          "id": "place-reception",
+          "name": { "ja": "受付", "en": "Reception" },
+          "desc": {
+            "ja": "マーカーに書いた動き（ripple）で、輪が広がります。",
+            "en": "A ring spreads out with the animation set on the marker (ripple)."
+          },
+          "lnglat": [139.5309, 36.2487],
+          "iconAnimation": { "type": "ripple", "color": "#c0392b" }
+        },
+        {
+          "id": "place-selected",
+          "name": {
+            "ja": "選ぶと動く場所",
+            "en": "Place that moves when selected"
+          },
+          "desc": {
+            "ja": "選んでいる間だけ動きます（bounce）。",
+            "en": "Moves only while it is selected (bounce)."
+          },
+          "lnglat": [139.5333, 36.2487],
+          "iconAnimation": { "type": "bounce", "when": "selected" }
+        }
+      ]
+    }
+  }
+}

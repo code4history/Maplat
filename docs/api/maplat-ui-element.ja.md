@@ -650,6 +650,37 @@ ui.inoApiKey = '<公開用の鍵>';
 - **要素を使わないとき**: `@maplat/ui/headless` の `parseAnnotations` を使えます
   （[表記レイヤ](maplat-ui-headless.ja.md#表記レイヤ)）。
 
+### 動くマーカー
+
+マーカーと POI のレイヤに鍵 `iconAnimation` を書くと、マーカーが動きます。描くのは `<maplat-app>`
+（機能名 `icon-animation`）で、`<maplat-ui>` に属性やプロパティは要りません。アプリの設定ファイルや POI のファイルに
+書いた値が、そのまま届きます。
+
+```json
+{
+  "pois": {
+    "event": {
+      "name": "開催中の催し",
+      "iconAnimation": "pulse",
+      "pois": [
+        { "name": "受付", "lnglat": [139.53, 36.24], "iconAnimation": { "type": "ripple", "color": "#c0392b" } },
+        { "name": "本丸", "lnglat": [139.54, 36.24], "iconAnimation": { "type": "bounce", "when": "selected" } },
+        { "name": "休止中", "lnglat": [139.55, 36.24], "iconAnimation": false }
+      ]
+    }
+  }
+}
+```
+
+- **動きの種類**: `"pulse"`（大きさが脈打つ）・`"ripple"`（足元から輪が広がる）・`"bounce"`（跳ねる）・`false`（動かさない）。
+  マーカーに書いた値が、レイヤの値より強く効きます。
+- **選んだときだけ動かす**: `"when": "selected"` を書くと、そのマーカーを選んでいる間だけ動きます。地図で押したときと、
+  マーカーの一覧・検索の結果の行を押したときの、どちらでも動きます。
+- **止まるとき**: 利用者の端末が「動きを減らす」設定のときは動きません。
+- 値の決まり方・形の合わない値の扱いは、`@maplat/core` の `docs/api/maplat-app.ja.md`（動くピン）にあります。
+
+見本は `public/apps/animated-markers-sample.json` です（確認ページを `?app=animated-markers-sample` で開きます）。
+
 ### POI のメディアとテンプレート
 
 POI のメディア（`media`・`image`）は Quyuan のスライダー（`<qy-swiper>`・`<qy-swiper-slide>`。part は

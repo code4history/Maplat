@@ -306,6 +306,8 @@ default, and accepts these query parameters (they are read at startup only):
   - [`iiif-bibliography-sample`](public/apps/iiif-bibliography-sample.json) —
     the IIIF bibliography table in the map information
     (`/demo/element.html?app=iiif-bibliography-sample`)
+  - [`animated-markers-sample`](public/apps/animated-markers-sample.json) —
+    animated markers (`/demo/element.html?app=animated-markers-sample`)
 - `?cache=1` — turn on the tile cache section of the map information (sets
   `enable-cache`); shown only for maps that can be cached (not for IIIF maps)
 - `?pwa` — turn on the PWA (sets `pwa-manifest`)
