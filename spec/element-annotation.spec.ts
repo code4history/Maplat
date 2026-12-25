@@ -254,7 +254,7 @@ describe("言語で文字が替わる", () => {
     expect(textCalls).toHaveLength(2);
   });
 
-  it("文字を持たない言語だけの表記は、最初にある言語の文字で渡る。名前の無いレイヤーは、一覧にアプリの言語の「表記」の名前で並ぶ", async () => {
+  it("文字を持たない言語だけの表記は、最初にある言語の文字で渡る。名前の無いレイヤーは、一覧にアプリの言語の「地図の文字」の名前で並ぶ", async () => {
     const ui = await mountUi({
       ...BASE,
       annotations: [
@@ -272,7 +272,9 @@ describe("言語で文字が替わる", () => {
     const row = shadow(ui).querySelector<HTMLElement>(
       `[part~="marker-list-layer"][data-layer-key="${key}"]`
     )!;
-    expect(row.querySelector(".layer-row .name")!.textContent).toBe("Libellés");
+    expect(row.querySelector(".layer-row .name")!.textContent).toBe(
+      "Texte de la carte"
+    );
   });
 });
 
@@ -321,7 +323,7 @@ describe("POI のレイヤーと独立に切り替わる", () => {
     expect(layerOf(ui, `${ANNOTATION_LAYER_PREFIX}g2`).hide).toBe(false);
   });
 
-  it("マーカーの一覧に、POI のレイヤーの後ろへ「表記」の札つきで並び、独立のスイッチを持つ", async () => {
+  it("マーカーの一覧に、POI のレイヤーの後ろへ「地図の文字」の札つきで並び、独立のスイッチを持つ", async () => {
     const ui = await mountUi();
     part(ui, "marker-list").querySelector("button")!.click();
     const rows = Array.from(
@@ -333,7 +335,7 @@ describe("POI のレイヤーと独立に切り替わる", () => {
     expect(row.querySelector(".name")!.textContent).toBe("地名の翻訳");
     expect(
       row.querySelector('[part~="marker-list-layer-kind"]')!.textContent
-    ).toBe("表記");
+    ).toBe("地図の文字");
     // ページのマーカーの行には札が無い
     expect(
       rows[0].querySelector('[part~="marker-list-layer-kind"]')
@@ -534,6 +536,8 @@ describe("一覧と吹き出し", () => {
     expect(shrine.querySelector(".chevron")).toBeNull();
     expect(shrine.hasAttribute("aria-expanded")).toBe(false);
     shrine.click();
+    // 開く本文が無いので、一覧を閉じて地図を見せる
+    expect(part(ui, "marker-list-modal").hidden).toBe(true);
     expect(select).not.toHaveBeenCalled();
     expect(move).toHaveBeenCalledWith({
       longitude: 139.702,
@@ -660,5 +664,50 @@ describe("状態 URL（ht）", () => {
       )!;
     expect(sw(GUIDE).checked).toBe(false);
     expect(sw(TR).checked).toBe(true);
+  });
+});
+
+describe("一覧の名前（マーカーと文字）", () => {
+  const button = (ui: Ui) => part(ui, "marker-list").querySelector("button")!;
+
+  it("地図に表記の文字があるときは、ボタンと画面の名前が「マーカーと文字の一覧」。無いときは「マーカー一覧表示」", async () => {
+    const ui = await mountUi();
+    expect(button(ui).title).toBe("マーカーと文字の一覧");
+    button(ui).click();
+    expect(part(ui, "marker-list-title").textContent).toBe(
+      "マーカーと文字の一覧"
+    );
+    document.body.replaceChildren();
+    const plain = await mountUi({ ...BASE }, { "enable-marker-list": "" });
+    expect(button(plain).title).toBe("マーカー一覧表示");
+    button(plain).click();
+    expect(part(plain, "marker-list-title").textContent).toBe(
+      "マーカー一覧表示"
+    );
+  });
+
+  it("英語では「Markers and map text」。札は「Map text」", async () => {
+    const ui = await mountUi({
+      ...BASE,
+      lang: "en",
+      annotations: ANNOTATIONS
+    });
+    expect(button(ui).title).toBe("Markers and map text");
+    button(ui).click();
+    expect(
+      shadow(ui).querySelector('[part~="marker-list-layer-kind"]')!.textContent
+    ).toBe("Map text");
+  });
+
+  it("名前の無いマーカーの層は「マーカー」と出す（空の行にしない）", async () => {
+    const ui = await mountUi({ ...BASE }, { "enable-marker-list": "" });
+    button(ui).click();
+    const names = Array.from(
+      shadow(ui).querySelectorAll(
+        '[part~="marker-list-layer"] .layer-row .name'
+      )
+    ).map(el => el.textContent);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain("");
   });
 });

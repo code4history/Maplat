@@ -42,7 +42,7 @@ import {
 
 - **`type StateUrlValues`** — 状態 URL に書く（読む）値: `mapID`・`backgroundID`・
   `transparency`・`x`・`y`・`zoom`・`rotation`・`showBorder`・`hideMarker`・`hideLayer`・
-  `hideTextLayer`（`ht:` に書く。隠した表記レイヤーの、予約の接頭辞を除いた id の並び）・`openedMarker`。
+  `hideTextLayer`（`ht:` に書く。隠した表記レイヤの、予約の接頭辞を除いた id の並び）・`openedMarker`。
 - **`parseStateHash(hash: string): Restore | null`** — `location.hash` から状態を読みます。
   `#!` で始まらない・地図（`s:`）が無いときは `null`。透過度と回転は 0 から始まります。
 - **`buildStatePath(v: StateUrlValues): string`** — `#!` の後ろの文字列（`#!` を付けない形）を
@@ -326,11 +326,11 @@ for (const part of parts) {
 
 - **`searchPois(layers: PoiLayer[], text: string, lang: string): PoiSearchHit[]`** — 地図に載っている
   マーカー（POI）を、**端末の中だけで**検索します。通信の口を持たない純関数で、外へは何も送りません。
-  - 対象: 渡したレイヤーの全部（非表示のレイヤーも含む）の POI の、`lang` の名前・住所・説明
+  - 対象: 渡したレイヤの全部（非表示のレイヤも含む）の POI の、`lang` の名前・住所・説明
     （説明はタグを落とした文字）。言語の選び方は `pickLocalized` と同じです。
   - 照合: 入力と対象を NFKC にそろえて小文字にし、入力を空白で語に分けます。**全部の語**が、
     名前・住所・説明のどれかに含まれる POI が当たりです。
-  - 並び: 名前に当たったもの → 住所 → 説明。同じ中はレイヤーの順・POI の順。上限は
+  - 並び: 名前に当たったもの → 住所 → 説明。同じ中はレイヤの順・POI の順。上限は
     `POI_SEARCH_LIMIT`（50）件。
 - **`interface PoiSearchHit`** — `poi`・`layer`・`name`（`lang` の名前）・`detail?`（`lang` の住所）。
 
@@ -480,17 +480,17 @@ store.remove(memo.id);
 `MapMemo` は `{ id, title, body, lnglat: [経度, 緯度], createdAt, updatedAt }`（時刻は ISO 8601・UTC）です。
 位置はいつも経緯度です。今の地図の座標への変換は、描く側が行います。
 
-## 表記レイヤー
+## 表記レイヤ
 
-`<maplat-ui>` の表記レイヤー（アプリの設定ファイルの `annotations`。
-[表記レイヤー](maplat-ui-element.ja.md#表記レイヤー)）の裏にある、検査の規則です。DOM にも通信にも
-触れません。文字の描き方（見た目・重なり・拡大の範囲・どの地図か）は `<maplat-app>` の文字のレイヤーの
+`<maplat-ui>` の表記レイヤ（アプリの設定ファイルの `annotations`。
+[表記レイヤ](maplat-ui-element.ja.md#表記レイヤ)）の裏にある、検査の規則です。DOM にも通信にも
+触れません。文字の描き方（見た目・重なり・拡大の範囲・どの地図か）は `<maplat-app>` の文字のレイヤの
 もので、このモジュールには持ちません。
 
 ```typescript
 import { parseAnnotations, pickLocalized } from '@maplat/ui/headless';
 
-const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤー
+const { layers, warnings } = parseAnnotations(appData.annotations);   // 信頼できない入力 → 確かめたレイヤ
 for (const layer of layers) {
   for (const item of layer.items) {
     const text = pickLocalized(item.text, 'ja') ?? '';

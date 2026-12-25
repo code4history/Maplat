@@ -142,6 +142,25 @@ export const MAPLAT_UI_CSS = `
   bottom: auto;
   left: auto;
 }
+/* 高さの低い画面（横向きの端末など）では、右下と左下の列を 2 列に折り返す。
+   右下の列は、右上のコンパスの下まで（コンパスと重ならない高さ）、左下の列は、左上の列の下まで
+   （左上の列の高さは要素が測って --_ctl-top-left-h に入れる）を使い、入りきらないボタンは隣の列へ回る。
+   右下の列が 2 列になるときは、地図の帰属表記の置き場所も要素が左へずらす（maplat-attribution の変数）。 */
+@media (max-height: 420px) {
+  .ctl-column-bottom-right {
+    flex-wrap: wrap-reverse;
+    align-content: flex-start;
+    max-height: calc(100% - (65px + .5em) - (.5em + 2.0625em + var(--maplat-ui-control-gap, 7px)));
+  }
+  .frame.touch .ctl-column-bottom-right {
+    max-height: calc(100% - (65px + .5em) - (.5em + 3.09375em + var(--maplat-ui-control-gap, 7px)));
+  }
+  .ctl-column-bottom-left {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    max-height: calc(100% - (65px + .5em) - (.5em + var(--_ctl-top-left-h, 0px) + var(--maplat-ui-control-gap, 7px)));
+  }
+}
 /* 押されている状態（旧は class の付け替えで表していた） */
 .ctl button[aria-pressed="true"] { background-color: rgba(120, 5, 8, .9); }
 /* 検索のパネルを閉じても結果が残っている間は、検索のボタンを濃くして示す */
@@ -1011,6 +1030,7 @@ export const MAPLAT_UI_CSS = `
 .share-button:hover { background-color: #e2e6ea; border-color: #dae0e5; }
 .share-button:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
 .share-button svg { width: 14px; height: 14px; flex: none; }
+.share-note { margin: 0 0 8px; color: #555; font-size: 13px; overflow-wrap: anywhere; }
 .qr { display: block; width: 128px; min-height: 128px; margin: 0 auto; }
 .qr svg { display: block; width: 128px; height: 128px; }
 .poi-share { padding: 0 15px 15px; }
@@ -1111,6 +1131,14 @@ export const MAPLAT_UI_CSS = `
 .help-modal .help-body { max-height: 70vh; overflow-y: auto; }
 .help-modal .help-text { margin: 0 0 .6em; }
 .help-modal h4 { margin: 1em 0 .3em; font-size: 1em; font-weight: bold; color: #333; }
+/* 長い段落は 3 行に畳み、続きを読むボタンで開く（本文は消さない） */
+.help-modal .help-fold { max-height: 4.5em; overflow: hidden; margin-bottom: .2em; }
+.help-modal .help-fold.help-fold-open { max-height: none; overflow: visible; }
+.help-modal .help-more { display: block; margin: 0 0 .8em; padding: 4px 0; border: 0; background: transparent; color: #0b4fa8; font: inherit; text-decoration: underline; cursor: pointer; }
+.help-modal .help-more:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .help-modal .help-more { min-height: 44px; }
+}
 .help-modal .help-list { margin: 0 0 .6em; padding-inline-start: 1.4em; }
 .help-modal .help-list li { margin: 0 0 .4em; }
 /* 実物の操作ボタン（.ctl button）と同じ見た目: 赤茶の半透明の背景・白いアイコンか文字・角の丸み 2px。

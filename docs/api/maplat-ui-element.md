@@ -259,11 +259,11 @@ parentheses); the main parts are in the
 | Map info (`info`) + dialog (`map-info-modal`) | button after `ready` | Metadata (`map-meta`), licence, the attributions of the displayed maps (`map-meta-attributions`, see [Attributions of the displayed maps](#attributions-of-the-displayed-maps)), the IIIF bibliography table (`map-meta-iiif`, see [IIIF bibliography](#iiif-bibliography)), and the tile-cache section (`map-cache`) when all three hold: the child `supports("tile-cache")`, the child's `enable-cache` is true, and `getMapCacheEnable()` is true for the current map (it is false for a map whose image is delivered by an IIIF Image API service, so the section stays hidden there). The bulk-download button (`cache-fetch`) reads "Cancel download" while a fetch is running. The fetch counts as running until the callback passed to the child's `fetchAllMapTileCacheAsync()` receives a terminal notification (`finish`, `stop` or `canceled`) or the call rejects. When the call resolves does not matter (at the start of the fetch or at its end). If no notification arrives for 30 seconds after the call has resolved, the UI stops showing the fetch as running, and shows it as running again if a `proceed` arrives later |
 | Border (`border`) | after `ready`, with `enable-border` and `supports("envelopes")` | `setShowBorder()`; draws the extent of the maps with `setEnvelopes()` (25 colours in `listMaps()` order). Only the extent of the map at the front (centre) of the overlay-map slider is filled, whether a base map or a historical map is shown: switching maps brings the current map to the front, and moving the slider moves the fill to the map at the front |
 | Hide marker (`hide-marker`) | after `ready`, with `enable-hide-marker` | `setHideMarker()` |
-| Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
+| Marker list (`marker-list`) + dialog (`marker-list-modal`) | `enable-marker-list` and the map has POIs | Lists the POI layers (`marker-list-layer`) and POIs (`marker-list-poi`); a layer switch toggles `showPoiLayer` / `hidePoiLayer`. It is a two-level accordion: pressing a layer name opens the POIs of that layer (and closes the other layers), and pressing a POI row opens its content (`marker-list-poi-content`) below the row, inside the list. The content is drawn the same way as the POI balloon, without the share buttons. Opening it selects the marker (`selectMarker`); pressing the row again closes it and clears the selection (`unselectMarker`). The content of any other POI in the same layer closes. Closing the list closes every layer and content and clears the selection. When the map has annotation text, the button and the dialog are called "Markers and map text" (otherwise "Marker list"), the annotation layers carry a "Map text" tag, and a marker layer without a name is listed as "Markers". A row of annotation text that has no description has nothing to open: pressing it closes the list and moves the map to the text. While markers are hidden the dialog shows "Markers are hidden" with a "Show markers" button. The POI balloon (`poi-modal`) does not open, and nothing is written to `om:` in the state URL |
 | Search (`search`) + panel (`search-panel`) | after `ready`, with `enable-search` (when unset: if there is a location provider) | Searches the markers on the map by name, address and description (on the device only; see [Marker search](#marker-search)). With location providers it also searches places ([Place search](#place-search-location-providers)). The button sits below Home in the top-left column. The panel is not a modal dialog, so the map and the list can be compared |
 | Map notes (`memo`) + list (`memo-modal`) + editor (`memo-edit-modal`) | after `ready`, with `enable-memo` | Notes the user puts on the map (see [Map notes](#map-notes)). The button sits at the top of the bottom-right column |
 | Share (`share`) + dialog (`share-modal`) | after `ready`, with `enable-share` | See [Sharing](#sharing) |
-| Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker, marker-list, search and map notes appear with the matching `enable-*`. The transparency slider row appears only while the slider is shown; the annotation layer text appears when the setting file has annotations, and the tile cache sentence with `enable-cache` |
+| Help (`help`) + dialog (`help-modal`) | always (the button is there from the start, but the dialog opens only after `ready`) | The help text; the rows for share, border, hide-marker, marker-list, search and map notes appear with the matching `enable-*`. The transparency slider row appears only while the slider is shown; the annotation layer text appears when the setting file has annotations, and the tile cache sentence with `enable-cache`. Near the top, "Finding places and getting directions" (with search) and "Leaving notes" (with `enable-memo`) are short sections; long paragraphs are folded to three lines with a "Read more" button (`help-more`) |
 | POI balloon (`poi-modal`, `poi-title`, `poi-body`, `poi-media`) | on `clickMarker` / `clickMarkers` with one POI, `openMarker()` | Name, media (Quyuan slider, `qy-swiper`), address, description; or the POI's `html` / `url`. A POI with `directgo` navigates instead of opening the balloon (only for `http`, `https` and relative URLs; for any other URL it does not navigate and shows the cannot-open-link toast below). The `url` iframe (`poi-iframe`, also in the marker list content) has `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` and `referrerpolicy="strict-origin-when-cross-origin"`, so the embedded page cannot move the app page itself to another page. Inside the frame, `alert` / `confirm` / `prompt` / `print` dialogs, `<a download>` downloads, pointer lock, presentation, screen orientation lock, `requestStorageAccess` and PDF display are blocked. In Chromium-based browsers a PDF put directly in `url` is not shown in the frame; open a PDF in a new tab with `directgo` (`blank`). For a same-origin (relative URL) page, the sandbox is not a boundary. The `Referer` sent to a cross-origin embedded page is the origin only (the full URL to the same origin, nothing from https to http). Selects the marker on the map |
 | POI menu (`poi-menu`, `poi-menu-item`) | on `clickMarkers` with several POIs | Choose one of the overlapping POIs |
 | GPS error dialog (`gps-modal`) | on GPS errors (denied, unavailable, timed out) | Title and message |
@@ -709,7 +709,7 @@ labels (the upper limit) open `?app=annotation-sample-3000`.
 
 - **Layer** (`annotations[]`): `id` (required; letters, digits, `_` and `-`, up to
   43, unique), `name` (a string or `{ "<lang>": "…" }`; shown in the marker list;
-  without it the list says "Labels" in the app's language), `items` (required),
+  without it the list says "Map text" in the app's language), `items` (required),
   `mapID` (show only while this map is displayed; **required for items placed by
   `x` and `y`**), `hide: true` (hidden at first), `minZoom` / `maxZoom` (see
   below), `color` (`#rgb` or `#rrggbb`, default `#2a2a2a`), `size` (text size in px,
@@ -751,7 +751,7 @@ labels (the upper limit) open `?app=annotation-sample-3000`.
   is false), no label is drawn and the console says so once; everything else works
   as before.
 - **Switching**: the layers are in the marker list (`enable-marker-list`), after the
-  POI layers, with a "Labels" tag (`part="marker-list-layer-kind"`) and a switch of
+  POI layers, with a "Map text" tag (`part="marker-list-layer-kind"`) and a switch of
   their own (`showTextLayer("maplat-ui-annotation:<id>")` / `hideTextLayer(…)` do the
   same). They do not touch the POI layers. `<maplat-app>` keeps the hidden state
   (also across language changes, zoom changes and map switches) and it is written
@@ -998,7 +998,12 @@ an extent always carries a per-map colour set by the element, which wins, so
 a value set by the page is not visible in the current release — see the
 migration guide) and `--maplat-ui-control-gap` (the gap between the control
 buttons in the top-left, bottom-left and bottom-right columns, default `7px`;
-the same value is used on touch devices). The child map is styled as
+the same value is used on touch devices). When the element is 420px high or
+less, the bottom-right and bottom-left columns wrap into two columns so that the
+buttons never overlap each other or the compass; when the bottom-right column
+wraps, the element sets `--maplat-attribution-right` and
+`--maplat-attribution-max-width` on the child map so that its attribution moves
+to the left of the buttons. The child map is styled as
 `maplat-ui > maplat-app` (its inside is the layer-A DOM).
 
 ```css
@@ -1045,7 +1050,11 @@ With `enable-share`, the share button opens a dialog with the app URL
 (`getShareUrl("view")`, `share-qr-view`). With `enable-share` **and**
 `state-url`, the POI balloon also shows the QR code of the current view
 (`poi-share`, `poi-qr`), which includes the opened POI. The QR encoder is
-loaded on first use.
+loaded on first use. Under the heading of the view URL, a note (`share-note`) says
+that only the map type and the place being viewed are shared, and names what is
+not included: search results, routes (only when route search is available) and map
+notes. A feature that is not available in the page's settings is not named, and the
+note is hidden when none is.
 
 ### State URL
 

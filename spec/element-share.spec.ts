@@ -839,3 +839,54 @@ describe("公開面だけを使う", () => {
     expect(statePath().startsWith("s:old1/")).toBe(true);
   });
 });
+
+describe("共有の注意書き（何が含まれないか）", () => {
+  const open = (ui: Ui) =>
+    (part(ui, "share").querySelector("button") as HTMLButtonElement).click();
+  const note = (ui: Ui) => part(ui, "share-note");
+
+  it("何も使えない設定では出さない", async () => {
+    const ui = await mountUi(u => {
+      u.setAttribute("enable-share", "");
+      u.setAttribute("state-url", "");
+      u.setAttribute("enable-search", "false");
+    });
+    open(ui);
+    expect(note(ui).hidden).toBe(true);
+  });
+
+  it("使える機能の名前だけで出す（検索・地図メモ。経路の提供元が無ければ経路は出さない）", async () => {
+    const ui = await mountUi(u => {
+      u.setAttribute("enable-share", "");
+      u.setAttribute("state-url", "");
+      u.setAttribute("enable-search", "");
+      u.setAttribute("enable-memo", "");
+    });
+    open(ui);
+    expect(note(ui).hidden).toBe(false);
+    expect(note(ui).textContent).toBe(
+      "Only the map type and the place you are viewing are shared. Not included: Search results, Map notes."
+    );
+    // 注意書きは、今の表示の URL の欄にある（アプリの URL の欄ではない）
+    expect(part(ui, "share-view").contains(note(ui))).toBe(true);
+  });
+
+  it("地図メモだけのとき、メモの名前だけ。日本語は「・」でつなぐ", async () => {
+    const ja = await mountUi(u => {
+      u.setAttribute("lang", "ja");
+      u.setAttribute("enable-share", "");
+      u.setAttribute("state-url", "");
+      u.setAttribute("enable-search", "false");
+      u.setAttribute("enable-memo", "");
+    });
+    open(ja);
+    expect(note(ja).textContent).toBe(
+      "共有されるのは、地図の種類と表示している場所です。地図メモは含まれません。"
+    );
+    ja.setAttribute("enable-search", "");
+    open(ja);
+    expect(note(ja).textContent).toContain(
+      "検索の結果・地図メモは含まれません"
+    );
+  });
+});
