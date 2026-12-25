@@ -574,11 +574,13 @@ export class MemoController {
     if (snippet) {
       const body = document.createElement("span");
       body.className = "memo-item-body";
+      body.id = `memo-item-body-${memo.id}`;
       body.textContent = snippet;
       main.appendChild(body);
     }
     const when = document.createElement("span");
     when.className = "memo-item-date";
+    when.id = `memo-item-date-${memo.id}`;
     when.textContent = this.#formatTime(memo.updatedAt);
     main.appendChild(when);
     // 行の本体を押しても編集が開く（マウス・指の近道）。キーボードと読み上げには、操作の名前のある
@@ -596,6 +598,11 @@ export class MemoController {
     edit.setAttribute(
       "aria-label",
       t("memo.edit_named", { name: this.#displayName(memo) })
+    );
+    // 行の本体は読み上げに出さないので、本文と日時は「編集」の説明として読ませる
+    edit.setAttribute(
+      "aria-describedby",
+      `${snippet ? `memo-item-body-${memo.id} ` : ""}memo-item-date-${memo.id}`
     );
     edit.addEventListener("click", () => this.openEdit(memo.id));
     const show = document.createElement("button");

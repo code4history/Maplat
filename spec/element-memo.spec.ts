@@ -1162,6 +1162,13 @@ describe("画面の見直し（書きかけ・一覧・フォーカス・元に�
     await addByLongPress(ui, "井戸", "古い", 200, 200);
     memoButton(ui).click();
     const edit = q<HTMLButtonElement>(ui, ".memo-item-edit");
+    // 行の本体は読み上げに出ないので、本文と日時は「編集」の説明として結び付く
+    const described = edit
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map(id => q(ui, `#${CSS.escape(id)}`));
+    expect(described.every(node => node?.textContent)).toBe(true);
+    expect(described.at(-1)!.className).toBe("memo-item-date");
     expect(edit.textContent).toBe("Edit");
     expect(edit.getAttribute("aria-label")).toBe("Edit the note “井戸”");
     const main = q<HTMLButtonElement>(ui, ".memo-item-main");
