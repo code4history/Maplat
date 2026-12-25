@@ -200,6 +200,21 @@ import { parseStateHash, buildShareUrl, copyText } from '@maplat/ui/headless';
 
 ※ バージョン番号は適宜最新のものに置き換えてください。
 
+### 配布物の入口と互換
+
+`@maplat/ui` の npm tarball が 1.x で提供するもの（`npm pack` で実測し、build のたびに `scripts/verify-package-consumer.mjs` で確かめます）。
+
+| 使い方 | 入口 | 備考 |
+|---|---|---|
+| `import` | `@maplat/ui`・`@maplat/ui/element`・`@maplat/ui/headless` | ESM。`dist/maplat_ui.es.js` と `dist/element/index.js` はハッシュ付きの chunk（`dist/*-<hash>.js`）を再公開する形で、chunk は tarball に入っています。tarball だけで入口が解決できます。`./headless` は素の Node で読み込めます |
+| `require` | 同じ 3 つ | Node 22.12 以上（`require(esm)`）。Node 20 以前では `require` できません |
+| `<script>` タグ | `dist/maplat_ui.umd.js` と `dist/maplat_ui.css` | UMD。グローバルは `MaplatUi`。先に OpenLayers（`ol`）を読み込みます。ファイル名は MaplatEditor の書き出しが使うので変えません |
+| TypeScript | `moduleResolution`: `bundler`・`node16`・`nodenext` | 型は `dist/index.d.ts`・`dist/element/index.d.ts`・`dist/headless/index.d.ts` |
+
+`main` は今も UMD、`module` は ESM を指します。束ね器と Node が読むのは `main` ではなく `exports` です。
+
+**2.0 に回すもの（1.x では変えません）:** UMD の廃止（`<script>` 利用者は束ね器を通した `import` へ移るか、1.x に固定します）、`main` を ESM の入口にすること、自己完結の ESM 1 本（または chunk の置き場を明示した形）での公開。
+
 ### POI 仕様（`setting.pois`）
 
 Maplat UI はアプリ/地図設定の `pois` フィールドをそのまま
