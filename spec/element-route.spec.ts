@@ -22,6 +22,7 @@ import {
   type LocationRouteResponse,
   type MaplatLocationProvider
 } from "../src/headless";
+import { waitLang } from "./wait-lang";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -1052,6 +1053,7 @@ describe("一覧との行き来・片付け", () => {
     });
     await openRoute(ui);
     ui.lang = "ja";
+    await waitLang(ui, "ja");
     await settle();
     expect(text(ui, "route-title")).toBe("Sample Station Bakery への経路");
     expect(text(ui, "route-back")).toBe("検索結果に戻る");

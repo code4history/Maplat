@@ -5,6 +5,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { defineMockMaplatApp } from "@maplat/core/conformance";
 import { MAPLAT_UI_TAG } from "@maplat/core/common";
 import { defineMaplatUi, type MaplatUiElement } from "../src/element";
+import { waitLang } from "./wait-lang";
 
 // 口の無い層 A（機能の表の text-layer を偽にした模擬。5 つのメソッドも clickText も無い）
 defineMockMaplatApp(undefined, { features: { "text-layer": false } });
@@ -79,8 +80,10 @@ describe("口の無い層 A", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const ui = await mountUi();
     ui.setAttribute("lang", "en");
+    await waitLang(ui, "en");
     await wait(60);
     ui.setAttribute("lang", "ja");
+    await waitLang(ui, "ja");
     await wait(60);
     const messages = warn.mock.calls
       .map(c => String(c[0]))
