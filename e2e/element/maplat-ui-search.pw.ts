@@ -166,12 +166,18 @@ test.describe("search panel (wide)", () => {
       return { id, lnglat: ui.app.getMarker(id).lnglat, vp: ui.app.viewpoint };
     });
     expect(target.vp.longitude).not.toBeCloseTo(before.longitude, 4);
-    expect(target.vp.longitude).toBeCloseTo(target.lnglat[0], 3);
-    expect(target.vp.latitude).toBeCloseTo(target.lnglat[1], 3);
-    // 選んだマーカーは地図の中央に来る。パネルに隠れない
-    const frame = (await page.locator('[part="frame"]').boundingBox())!;
+    expect(target.vp.longitude).toBeCloseTo(target.lnglat[0], 1);
+    expect(target.vp.latitude).toBeCloseTo(target.lnglat[1], 1);
+    // 選んだマーカーは、パネルに隠れていない範囲に来る（中央の近くかは maplat-ui-search-layout.pw.ts で確かめる）
     const after = (await panel(page).boundingBox())!;
-    expect(frame.x + frame.width / 2).toBeGreaterThan(after.x + after.width);
+    const markerAt = await page.evaluate(async () => {
+      const ui = (window as any).__maplatUi;
+      const id =
+        ui.shadowRoot.querySelectorAll("li.search-item")[1].dataset.poiId;
+      const lnglat = ui.app.getMarker(id).lnglat;
+      return ui.app.lngLatToClientPoint(lnglat[0], lnglat[1]);
+    });
+    expect(markerAt.x).toBeGreaterThan(after.x + after.width);
     await shot(page, "j2-wide-3-selected");
 
     // マーカーの詳しい情報（POI の吹き出し）を開いて閉じると、行は開いたまま、フォーカスは押したボタンへ戻る
