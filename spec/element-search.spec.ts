@@ -405,7 +405,7 @@ describe("結果の一覧", () => {
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (1)"
     );
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
     const st = part(ui, "search-status");
     expect(st.getAttribute("role")).toBe("status");
     expect(st.getAttribute("aria-live")).toBe("polite");
@@ -431,7 +431,7 @@ describe("結果の一覧", () => {
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (13)"
     );
-    expect(status(ui)).toBe("Markers on this map: 13");
+    expect(status(ui)).toBe("13 results");
     expect(rows(ui)).toHaveLength(10);
     const more = part(ui, "search-more");
     expect(more.textContent).toBe("Show more (3 left)");
@@ -452,9 +452,7 @@ describe("結果の一覧", () => {
       }))
     });
     search(ui, "stone");
-    expect(status(ui)).toBe(
-      "Markers on this map: 50 or more (showing the first 50)"
-    );
+    expect(status(ui)).toBe("50+ results");
     expect(part(ui, "search-group-title").textContent).toBe(
       "Markers on this map (50+)"
     );
@@ -645,7 +643,7 @@ describe("ほかの機能との関係", () => {
     });
     await app.changeMap("old2");
     expect(rowNames(ui)).toEqual(["New Temple 12"]);
-    expect(status(ui)).toBe("Markers on this map: 1");
+    expect(status(ui)).toBe("1 result");
     // 開いていた行のマーカーはもう無いので、選択を外す
     expect(getMockLayerAController(app)!.selectedMarker).toBeUndefined();
   });
@@ -665,7 +663,7 @@ describe("ほかの機能との関係", () => {
     expect(status(ui)).toBe("見つかりませんでした: castle");
     search(ui, "城");
     expect(rowNames(ui)).toEqual(["城"]);
-    expect(status(ui)).toBe("この地図のマーカー 1 件");
+    expect(status(ui)).toBe("1 件");
     rows(ui)[0].click();
     ui.setAttribute("lang", "en");
     await vi.waitFor(() =>
@@ -763,7 +761,7 @@ describe("外へ送らない（マーカーの検索は端末の中だけ）", (
       "location"
     ])
       expect(source.includes(word), word).toBe(false);
-    // import は型と、同じく通信の口を持たない headless のマーカーの検索だけ
+    // import は型と、同じく通信の口を持たない headless のマーカーの検索・地図メモの読み取り（定数と純関数）だけ
     const imports = Array.from(
       source.matchAll(/from\s*["']([^"']+)["']/g),
       m => m[1]
@@ -771,8 +769,10 @@ describe("外へ送らない（マーカーの検索は端末の中だけ）", (
     // 検索・経路の提供元を呼ぶ所は search-places.ts（検索）と search-route.ts（経路）に分けてある
     // （そこも、headless のセッションを通してだけ呼ぶ）
     expect(imports.sort()).toEqual([
+      "../headless/memo",
       "../headless/memo-from-search",
       "../headless/poi-search",
+      "./memo",
       "./search-places",
       "./search-route",
       "@maplat/core/common"

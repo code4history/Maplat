@@ -27,6 +27,8 @@ import {
   type PlaceSearchHost
 } from "./search-places";
 import type { PlaceMemoSeed } from "../headless/memo-from-search";
+import { memoDisplayTitle, type MapMemo } from "../headless/memo";
+import { MEMO_KEY_PREFIX } from "./memo";
 import {
   ROUTE_TEMPLATE,
   RouteView,
@@ -44,6 +46,8 @@ export interface SearchMark {
   name?: string;
   detail?: string;
   target?: string;
+  /** 経路の出発地の印（目的地のピンとは形の違う印で描く）。 */
+  origin?: boolean;
 }
 
 /** パネルが要素から受ける口。 */
@@ -72,6 +76,10 @@ export interface SearchPanelHost extends PlaceSearchHost, RouteHost {
   addMemo(seed: PlaceMemoSeed): "added" | "exists" | "failed";
   /** 同じ結果（位置・題が同じ）が、もう地図メモにあるか。 */
   hasMemo(seed: PlaceMemoSeed): boolean;
+  /** 地図メモの一覧（読むだけ。使っていなければ空）。 */
+  memos(): MapMemo[];
+  /** 地図メモの編集の画面を開く。 */
+  openMemo(id: string): void;
 }
 
 /** 1 つの種類で最初に出す件数（超えた分は「さらに表示」で出す）。 */
@@ -160,6 +168,9 @@ interface Section {
 /** 「この地図のマーカー」の種類の id。 */
 const MARKERS_SECTION = "markers";
 
+/** 「地図メモ」の種類の id。 */
+const MEMOS_SECTION = "memos";
+
 /** 当たったマーカーを囲む輪の id の接頭辞。 */
 const HIT_KEY_PREFIX = `${PLACE_KEY_PREFIX}hit-`;
 
@@ -168,6 +179,35 @@ const HIT_KEY_PREFIX = `${PLACE_KEY_PREFIX}hit-`;
  * （線の先に、目的地の印を残す）。
  */
 const ROUTE_DEST_KEY = `${PLACE_KEY_PREFIX}route-destination`;
+
+/** 経路の出発地の印の id（経路を出している間だけ描く）。 */
+const ROUTE_ORIGIN_KEY = `${PLACE_KEY_PREFIX}route-origin`;
+
+/** 空でない文字を持つ値か（文字列、または言語ごとの文字列のオブジェクト）。 */
+function hasText(value: unknown): boolean {
+  if (typeof value === "string") return value.trim() !== "";
+  if (value && typeof value === "object")
+    return Object.values(value).some(
+      v => typeof v === "string" && v.trim() !== ""
+    );
+  return false;
+}
+
+/**
+ * マーカーの吹き出しに、行の本文（名前・住所）のほかに出す物があるか（説明・html・url・画像・メディア・
+ * 遷移先）。無ければ、「詳しい情報を開く」を押しても同じものしか出ない。
+ */
+function hasPopupContent(poi: MaplatPoi): boolean {
+  const p = poi as Record<string, unknown>;
+  return (
+    hasText(p.desc) ||
+    hasText(p.html) ||
+    hasText(p.url) ||
+    !!p.image ||
+    !!p.media ||
+    !!p.directgo
+  );
+}
 
 function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -190,6 +230,8 @@ export class SearchPanel {
   /** 最後に送った語（前後の空白を除いたもの）。まだ送っていない・消した後は null。 */
   #query: string | null = null;
   #hits: PoiSearchHit[] = [];
+  /** 当たった地図メモ（端末の中だけで探す）。 */
+  #memoHits: MapMemo[] = [];
   /** 検索・経路の提供元の結果。 */
   #places: PlaceSearch;
   /** 経路の表示（一覧と入れ替わって出る）。 */
@@ -275,7 +317,7 @@ export class SearchPanel {
 
   /** 出している結果の件数（マーカーの当たりと、提供元の結果）。 */
   get resultCount(): number {
-    return this.#hits.length + this.#places.count;
+    return this.#hits.length + this.#memoHits.length + this.#places.count;
   }
 
   /** 検索できる提供元があるか（文言を「場所」向けにする）。 */
@@ -411,6 +453,7 @@ export class SearchPanel {
     this.#centerAtSearch = this.#host.center();
     if (text === "") {
       this.#setResults(null, []);
+      this.#memoHits = [];
       this.#places.clear();
       this.#status = "empty";
       this.#render();
@@ -425,6 +468,7 @@ export class SearchPanel {
       this.#host.currentLang
     );
     this.#setResults(text, hits);
+    this.#memoHits = this.#searchMemos(text);
     this.#status = "searched";
     // 提供元があれば、同じ語で聞く（渡すのは語と地図の中心・表示範囲だけ）。答えは届いた順に足す
     this.#places.start(text);
@@ -463,6 +507,7 @@ export class SearchPanel {
     this.#openKey = null;
     this.#query = query;
     this.#hits = hits;
+    if (query === null) this.#memoHits = [];
     this.#shown.clear();
   }
 
@@ -486,6 +531,22 @@ export class SearchPanel {
     this.#places.providersChanged();
     this.clear();
     this.renderTexts();
+  }
+
+  /**
+   * 地図メモを、題・本文から探す（端末の中だけ。外へは何も送らない。`enable-memo` のときだけ）。
+   * 新しく直したものを先に、上限は POI_SEARCH_LIMIT。
+   */
+  #searchMemos(text: string): MapMemo[] {
+    if (!this.#host.memoEnabled()) return [];
+    const fold = (value: string) => value.normalize("NFKC").toLowerCase();
+    const needle = fold(text);
+    if (needle === "") return [];
+    return this.#host
+      .memos()
+      .filter(memo => fold(`${memo.title}\n${memo.body}`).includes(needle))
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+      .slice(0, POI_SEARCH_LIMIT);
   }
 
   /** 開いている行が、この地図のマーカーの当たりか（提供元の結果ではない）。 */
@@ -517,6 +578,15 @@ export class SearchPanel {
       marks.push(mark);
     });
     marks.push(...this.#places.marks());
+    // 経路の出発地の印（色だけに頼らず、目的地のピンとは形の違う印）
+    const origin = this.#route.origin;
+    if (origin)
+      marks.push({
+        key: ROUTE_ORIGIN_KEY,
+        lnglat: [origin[0], origin[1]],
+        name: this.#host.t("route.origin"),
+        origin: true
+      });
     // 経路の目的地が、その後の検索で一覧から消えた: 線の先に、目的地の印を残す
     const dest = this.#route.destination;
     if (dest && this.#destPlace && this.#destDetached)
@@ -579,7 +649,7 @@ export class SearchPanel {
   /** 経路の答え・失敗・線が変わった。 */
   #routeChanged() {
     this.#render();
-    this.#host.showAttributions(this.#attributions());
+    this.#syncMarks();
     this.#host.layoutChanged();
   }
 
@@ -588,9 +658,19 @@ export class SearchPanel {
     this.#route.gpsChanged();
   }
 
+  /** 位置が取れなかった（経路の出発地の「現在地」を押して待っていたとき、理由を出す）。 */
+  gpsFailed(code: string) {
+    this.#route.gpsFailed(code);
+  }
+
   /** 地図が動いた（経路の出発地が地図の中心のとき、調べ直す操作を出す）。 */
   viewMoved() {
     this.#route.viewMoved();
+  }
+
+  /** 要素が地図を動かし終えた（経路を収めた）: いまの中心を、「調べ直す」を出す比べ元にする。 */
+  rebaseView() {
+    this.#route.rebaseView();
   }
 
   /**
@@ -598,8 +678,8 @@ export class SearchPanel {
    * 一覧に無い id なら何もせず偽を返す。
    */
   openRow(key: string): boolean {
-    // 経路の目的地の印: 経路の表示を開く
-    if (key === ROUTE_DEST_KEY) {
+    // 経路の目的地・出発地の印: 経路の表示を開く
+    if (key === ROUTE_DEST_KEY || key === ROUTE_ORIGIN_KEY) {
       if (!this.#route.active) return false;
       this.open(false);
       this.#showRoute();
@@ -641,6 +721,7 @@ export class SearchPanel {
       this.#query,
       this.#host.currentLang
     );
+    this.#memoHits = this.#searchMemos(this.#query);
     if (this.#openKey !== null) {
       const key = this.#openKey;
       const section = this.#sections().find(s =>
@@ -695,7 +776,6 @@ export class SearchPanel {
     el.submit.textContent = t("search.submit");
     el.close.querySelector(".sr-only")!.textContent = t("html.close");
     el.close.title = t("html.close");
-    el.clear.textContent = t("search.clear");
     el.noticeText.textContent = t("search.markers_hidden");
     el.showMarkers.textContent = t("search.show_markers");
     el.routeShow.textContent = t("route.show");
@@ -744,6 +824,22 @@ export class SearchPanel {
           };
         })
       });
+    if (this.#memoHits.length > 0)
+      sections.push({
+        id: MEMOS_SECTION,
+        title: t("search.group_memos"),
+        capped: this.#memoHits.length >= POI_SEARCH_LIMIT,
+        rows: this.#memoHits.map(memo => ({
+          // 地図メモの印（メモの部品が描く）の id。選ぶと、その場所へ地図が移る
+          key: `${MEMO_KEY_PREFIX}${memo.id}`,
+          name: memoDisplayTitle(memo) || this.#host.t("memo.untitled"),
+          sub: this.#memoSnippet(memo),
+          badges: [],
+          fill: (detail: HTMLElement) => this.#fillMemo(detail, memo),
+          place: false
+          // 経路の目的地にはしない・地図メモには足さない（メモの位置は端末の外へ出さない）
+        }))
+      });
     for (const group of this.#places.groups())
       sections.push({
         id: `place:${group.id}`,
@@ -771,17 +867,26 @@ export class SearchPanel {
     const t = (key: string, option?: object) => this.#host.t(key, option);
     if (this.#status === "empty") return t("search.empty_query");
     if (this.#status !== "searched") return "";
-    // 種類ごとの件数（上限まで当たったときは、ほかにもありうることを書く。語を足して絞り込める）
-    const parts = sections.map(section =>
-      t(section.capped ? "search.count_limit" : "search.count", {
-        label: section.title,
-        count: section.rows.length
-      })
-    );
+    // 合計の 1 行（種類ごとの件数は、一覧の見出しにある。上限まで当たったときは、ほかにもありうることを書く。
+    // 語を足して絞り込める）
+    const parts: string[] = [];
+    if (sections.length > 0)
+      parts.push(
+        t(
+          sections.some(section => section.capped)
+            ? "search.total_limit"
+            : "search.total",
+          { count: sections.reduce((n, section) => n + section.rows.length, 0) }
+        )
+      );
     const pending = this.#places.pendingText();
     if (pending !== null) parts.push(pending);
     if (parts.length === 0)
-      return t("search.no_results", { query: this.#query ?? "" });
+      // 提供元が使えないとき（失敗）は、探せたのはこの地図のマーカーだけ。提供元の失敗は、下の理由の行に出る
+      return t(
+        this.#places.failed ? "search.no_marker_results" : "search.no_results",
+        { query: this.#query ?? "" }
+      );
     return parts.join(" / ");
   }
 
@@ -810,6 +915,10 @@ export class SearchPanel {
       : "";
     // 語は文字として入れる（HTML にしない）
     el.status.textContent = this.#statusText(sections);
+    // 経路が出ているときは、押すと経路も消える旨を名前に入れる
+    el.clear.textContent = this.#host.t(
+      this.#route.active ? "search.clear_with_route" : "search.clear"
+    );
     el.clear.hidden = !this.hasResults && this.#places.idle;
     this.syncMarkersHidden();
     this.#places.renderErrors(el.errors);
@@ -922,6 +1031,9 @@ export class SearchPanel {
    */
   #fillRow(detail: HTMLElement, row: Row) {
     row.fill(detail);
+    // 本文の先頭のボタンは 1 つの箱に横並びで入れる（8px の間隔は箱の gap）
+    const actions = document.createElement("div");
+    actions.className = "search-detail-actions";
     if (row.memo && this.#host.memoEnabled()) {
       const memo = row.memo;
       const add = document.createElement("button");
@@ -954,29 +1066,56 @@ export class SearchPanel {
         if (this.#host.addMemo(memo) === "failed") return;
         markAdded();
       });
-      detail.prepend(add);
+      actions.append(add);
     }
     // 経路を調べられる提供元があり、行の座標が分かるときだけ出す
-    if (!row.dest || !this.#route.available) return;
+    let reason: HTMLElement | null = null;
+    if (row.dest && this.#route.available) {
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "search-route-open";
+      open.setAttribute("part", "route-open");
+      open.textContent = this.#host.t("route.open");
+      actions.prepend(open);
+      // 押せないとき（経路の提供元が、鍵・サイトの失敗で止まっている）は、押せない形で出し、理由をすぐ下に書く
+      const blocked = this.#route.blockedReason(row.dest.providerId);
+      if (blocked !== null) {
+        open.disabled = true;
+        reason = document.createElement("p");
+        reason.className = "search-route-blocked";
+        reason.id = `${detail.id}-route-blocked`;
+        reason.textContent = blocked;
+        open.setAttribute("aria-describedby", reason.id);
+      } else open.addEventListener("click", () => this.#openRoute(row));
+    }
+    if (actions.childElementCount === 0) return;
+    detail.prepend(actions);
+    if (reason) actions.after(reason);
+  }
+
+  /** メモの 1 行の補足（本文の最初の行。題が無いときは、その行が題なので 2 行目）。 */
+  #memoSnippet(memo: MapMemo): string | undefined {
+    const lines = memo.body.split("\n").map(line => line.trim());
+    const text = (memo.title === "" ? lines.slice(1) : lines).join(" ").trim();
+    return text === "" ? undefined : Array.from(text).slice(0, 60).join("");
+  }
+
+  /** 開いたメモの行の本文（メモの文字と「メモを開く」）。文字として入れる。 */
+  #fillMemo(detail: HTMLElement, memo: MapMemo) {
+    detail.replaceChildren();
+    if (memo.body !== "") {
+      const body = document.createElement("p");
+      body.className = "search-memo-body";
+      body.textContent = memo.body;
+      detail.appendChild(body);
+    }
     const open = document.createElement("button");
     open.type = "button";
-    open.className = "search-route-open";
-    open.setAttribute("part", "route-open");
-    open.textContent = this.#host.t("route.open");
-    detail.prepend(open);
-    // 押せないとき（経路の提供元が、鍵・サイトの失敗で止まっている）は、押せない形で出し、理由をすぐ下に書く
-    const blocked = this.#route.blockedReason(row.dest.providerId);
-    if (blocked !== null) {
-      open.disabled = true;
-      const reason = document.createElement("p");
-      reason.className = "search-route-blocked";
-      reason.id = `${detail.id}-route-blocked`;
-      reason.textContent = blocked;
-      open.setAttribute("aria-describedby", reason.id);
-      open.after(reason);
-      return;
-    }
-    open.addEventListener("click", () => this.#openRoute(row));
+    open.className = "search-open-marker search-open-memo";
+    open.setAttribute("part", "search-open-memo");
+    open.textContent = this.#host.t("search.open_memo");
+    open.addEventListener("click", () => this.#host.openMemo(memo.id));
+    detail.appendChild(open);
   }
 
   /** 地図のマーカーの当たりを、地図メモに取り込むときの中身にする（経緯度が無ければ取り込めない）。 */
@@ -999,7 +1138,8 @@ export class SearchPanel {
       address.textContent = hit.detail;
       detail.appendChild(address);
     }
-    if (key === undefined) return;
+    // 開いても名前と住所しか出ない（説明・本文・画像・リンクの無い）マーカーには、開くボタンを出さない
+    if (key === undefined || !hasPopupContent(hit.poi)) return;
     const open = document.createElement("button");
     open.type = "button";
     open.className = "search-open-marker";
@@ -1039,6 +1179,8 @@ export class SearchPanel {
     // 開いた行が一覧の外へはみ出したら、見える所へ送る
     if (typeof li.scrollIntoView === "function")
       li.scrollIntoView({ block: "nearest" });
+    // 行を開閉すると板の高さが変わる（まわりの部品の配置を合わせる）
+    this.#host.layoutChanged();
   }
 
   // ---- 狭い画面の画面キーボード ----

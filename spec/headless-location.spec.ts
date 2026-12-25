@@ -20,6 +20,7 @@ import {
   resultAttributions,
   viewBounds,
   routeLegStroke,
+  ROUTE_CASING_STROKE,
   type LocationCallContext,
   type LocationSearchPart,
   type LocationSearchResponse,
@@ -1036,7 +1037,7 @@ describe("routeLegStroke", () => {
       lineDash: [1, 9]
     });
     expect(routeLegStroke({ mode: "bus" })).toEqual({
-      color: "#d96b00",
+      color: "#b3005f",
       width: 5
     });
     expect(routeLegStroke({ mode: "rail" })).toEqual({
@@ -1051,11 +1052,43 @@ describe("routeLegStroke", () => {
       color: "#7a4fc9",
       width: 5
     });
-    expect(routeLegStroke({ mode: "BUS" }).color).toBe("#d96b00");
+    expect(routeLegStroke({ mode: "BUS" }).color).toBe("#b3005f");
     const colors = ["walk", "bus", "rail", "other"].map(
       mode => routeLegStroke({ mode }).color
     );
     expect(new Set(colors).size).toBe(4);
+  });
+
+  it("既定の色はどれも、白い縁に対する明るさの比が 3 以上。バスは道の色（橙・黄）と紛れない", () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map(i => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const white = luminance(ROUTE_CASING_STROKE.color);
+    for (const mode of ["walk", "bus", "rail", "other"]) {
+      const color = routeLegStroke({ mode }).color;
+      expect(
+        (white + 0.05) / (luminance(color) + 0.05),
+        `${mode} ${color}`
+      ).toBeGreaterThanOrEqual(3);
+    }
+    // 橙（#d96b00）・黄（#ffff00）の色相ではない（赤紫: 赤が強く、緑が弱い）
+    const [r, g, b] = [1, 3, 5].map(i =>
+      parseInt(routeLegStroke({ mode: "bus" }).color.slice(i, i + 2), 16)
+    );
+    expect(g).toBeLessThan(r / 2);
+    expect(b).toBeGreaterThan(g);
+  });
+
+  it("白い縁は、線より太い白（変更できない）", () => {
+    expect(ROUTE_CASING_STROKE).toEqual({ color: "#ffffff", width: 9 });
+    expect(ROUTE_CASING_STROKE.width).toBeGreaterThan(
+      routeLegStroke({ mode: "walk" }).width
+    );
+    expect(Object.isFrozen(ROUTE_CASING_STROKE)).toBe(true);
   });
 
   it("区間の color は #rrggbb のときだけ使う（徒歩は色によらず点線）", () => {
@@ -1068,6 +1101,6 @@ describe("routeLegStroke", () => {
       lineDash: [1, 9]
     });
     for (const color of ["red", "#fff", "#12345g", "url(x)", "#1234567"])
-      expect(routeLegStroke({ mode: "bus", color }).color).toBe("#d96b00");
+      expect(routeLegStroke({ mode: "bus", color }).color).toBe("#b3005f");
   });
 });

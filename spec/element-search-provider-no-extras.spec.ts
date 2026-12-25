@@ -110,9 +110,7 @@ describe("帰属表記の欄に足せない層 A", () => {
     part(ui, "search").querySelector("button")!.click();
     expect(rowNames(ui)).toEqual(["Sample Castle"]);
     expect(part(ui, "location-attribution").hidden).toBe(true);
-    expect(part(ui, "search-status").textContent).toBe(
-      "Markers on this map: 1"
-    );
+    expect(part(ui, "search-status").textContent).toBe("1 result");
     part(ui, "info").querySelector("button")!.click();
     expect(ui.shadowRoot!.querySelector(".attribution-location")).toBeNull();
   });
@@ -172,7 +170,7 @@ describe("帰属表記の欄に足せない層 A", () => {
       ui.shadowRoot!.querySelector('[part~="route-open"]') as HTMLElement
     ).click();
     await settle();
-    expect(added).toEqual(["maplat-ui-route-0"]);
+    expect(added).toEqual(["maplat-ui-routecase-0", "maplat-ui-route-0"]);
     expect(removed).toEqual([]);
     // 帰属表記は、パネルの下端に出す（地図の欄には足せない）
     expect(part(ui, "location-attribution").textContent).toContain(
@@ -181,7 +179,7 @@ describe("帰属表記の欄に足せない層 A", () => {
     expect(getMockExtraAttributions(ui.app as HTMLElement)).toEqual({});
 
     part(ui, "search-close").click();
-    expect(removed).toEqual(["maplat-ui-route-0"]);
+    expect(removed).toEqual(["maplat-ui-routecase-0", "maplat-ui-route-0"]);
     // 開き直すと、経路の表示ではなく一覧（マーカーの当たりは残る）
     part(ui, "search").querySelector("button")!.click();
     expect(part(ui, "route").hidden).toBe(true);

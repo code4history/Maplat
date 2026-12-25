@@ -24,6 +24,15 @@ export const POI_SWIPER_DECLARATIONS =
   "--cc-slider-theme-color: var(--maplat-poi-media-theme-color, #007aff); " +
   "--cc-slider-navigation-color: var(--maplat-poi-media-navigation-color, #007aff);";
 
+/**
+ * 検索のパネルが「下から出る板」になる画面（幅 600px 未満、または縦長で幅 900px まで）。
+ * 縦長の画面は横が狭く、横長の置き方（左上の板）だと、選んだ場所が板の下に入る。
+ */
+const SEARCH_SHEET_QUERY =
+  "screen and (max-width: 599px), screen and (max-width: 900px) and (orientation: portrait)";
+const SEARCH_SHEET_MOTION_QUERY =
+  "screen and (max-width: 599px) and (prefers-reduced-motion: no-preference), screen and (max-width: 900px) and (orientation: portrait) and (prefers-reduced-motion: no-preference)";
+
 export const MAPLAT_UI_CSS = `
 :host {
   display: block;
@@ -626,7 +635,7 @@ export const MAPLAT_UI_CSS = `
 
 /* ---- 検索のパネル（モーダルではない。地図と一覧を見比べる） ----
    広い画面: 左上の操作ボタンの列の右隣に重ねる板（高さは中身に合わせ、下の地図スライダーの上まで）。
-   狭い画面（600px 未満）: 下から出る板。開いている間は、下の地図スライダー・透過度・左下と右下の列を隠す。
+   狭い画面（幅 600px 未満、縦長なら幅 900px まで）: 下から出る板。開いている間は、下の地図スライダー・透過度・左下と右下の列を隠す。
    --_search-covered は、画面キーボードなどで枠の下側が見えなくなっている分（search.ts が実寸で入れる）。 */
 .search-panel {
   position: absolute;
@@ -635,7 +644,8 @@ export const MAPLAT_UI_CSS = `
   /* 左端は、検索のボタンの右端の実寸から要素が入れる（タッチ端末のボタンの大きさ・safe-area・列の間隔の
      指定に追随する）。入る前の値は、既定の大きさのボタンの右隣 */
   left: var(--_search-left, calc(.5em + 2.0625em + 6px));
-  width: min(340px, calc(100% - 7em));
+  /* 横長の画面: 板は枠の半分までにして、選んだ場所が見える範囲を残す（狭い枠でも 240px は確保する） */
+  width: min(340px, calc(100% - 7em), max(240px, calc(50% - 90px)));
   max-height: calc(100% - 65px - 2em - var(--_search-covered, 0px));
   box-sizing: border-box;
   display: flex;
@@ -784,8 +794,8 @@ export const MAPLAT_UI_CSS = `
 .search-route-bar[hidden] { display: none; }
 .search-route-bar-text { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
 /* 開いた行の「ここへの経路を調べる」 */
-.search-route-open,
-.search-add-memo { display: block; margin-bottom: 8px; }
+/* 開いた行のボタンは横に並べ、8px 空ける（下の「margin: 0」が間隔を消すので、間隔は箱の gap で付ける） */
+.search-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .search-route-blocked { margin: -4px 0 8px; color: #7a1010; font-size: 12px; }
 .search-route-open,
 .search-add-memo,
@@ -846,6 +856,8 @@ export const MAPLAT_UI_CSS = `
 .route-title { flex: 1 1 8em; min-width: 0; margin: 0; font-size: 14px; font-weight: bold; overflow-wrap: anywhere; }
 .route-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
 .route-choice[hidden] { display: none; }
+/* 結果（題のすぐ下）の後ろに、出発地と手段の操作を置く。結果との境に線を引く */
+.route-origin-row { padding-top: 8px; border-top: 1px solid #ddd; }
 .route-choice-label { flex: none; min-width: 3.5em; color: #555; }
 .route-radios { display: flex; flex-wrap: wrap; }
 .route-radio { border-radius: 0; margin-left: -1px; }
@@ -941,7 +953,7 @@ export const MAPLAT_UI_CSS = `
 .search-result-detail { padding: 6px 10px 10px 30px; background-color: #f2f2f2; overflow-wrap: anywhere; }
 .search-detail-address { margin: 0 0 8px; color: #333; }
 .search-more { display: block; width: calc(100% - 20px); margin: 8px 10px; }
-@media screen and (max-width: 599px) {
+@media ${SEARCH_SHEET_QUERY} {
   .search-panel {
     top: auto;
     left: 0;
@@ -963,10 +975,39 @@ export const MAPLAT_UI_CSS = `
   .frame.search-open .ctl-column-bottom-left,
   .frame.search-open .ctl-column-bottom-right { display: none; }
 }
+/* 指で押す端末では、押せる物を 44px 以上にする（同じ役の物の大きさは上の規則の後ろでそろえる） */
+@media (pointer: coarse) {
+  .search-submit,
+  .search-input { height: 44px; }
+  .search-panel .close { width: 44px; height: 44px; }
+  .search-clear,
+  .search-show-markers,
+  .search-open-marker,
+  .search-more,
+  .search-retry,
+  .search-attribution-toggle,
+  .search-route-show,
+  .route-back,
+  .route-recenter,
+  .route-retry,
+  .route-clear,
+  .route-radio,
+  .route-option { min-height: 44px; }
+  .search-attribution-toggle,
+  .route-radio { min-width: 44px; }
+  .route-steps summary { display: flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
+}
+/* 枠が低い（高さ 480px 以下の埋め込み・横向き。maplat-ui.ts が .short を付ける）: 一覧の行を少なくとも 2 行
+   見せるため、板の中の余白を詰める */
+.frame.short .search-form { padding-top: 4px; padding-bottom: 4px; }
+.frame.short .search-status { padding-bottom: 4px; }
+.frame.short .search-clear { margin-bottom: 4px; }
+.frame.short .search-group-title { padding-top: 2px; padding-bottom: 2px; }
+.frame.short .search-attribution { padding-top: 2px; padding-bottom: 2px; }
 /* 下からの出方（動きを減らす設定では出さない）。板を枠の外から動かすと、その間だけ要素の中に送れる余りが
    でき、欄に打った字を見せようとブラウザが要素の中身を上へ送ってしまう（画面全体がずれる）。
    板は動かさず、下から上へ見せていく */
-@media screen and (max-width: 599px) and (prefers-reduced-motion: no-preference) {
+@media ${SEARCH_SHEET_MOTION_QUERY} {
   .search-panel { animation: search-sheet-in .18s ease-out; }
 }
 @keyframes search-sheet-in {
