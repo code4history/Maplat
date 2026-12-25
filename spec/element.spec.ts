@@ -1019,6 +1019,32 @@ describe("POI のメディア（Quyuan のスライダー・旧 ui_marker.ts の
     ]);
   });
 
+  it("glTF（.glb・.gltf）は 3D モデルとして出す。拡張子は、クエリとフラグメントを除いて見る", async () => {
+    const ui = await mountUi();
+    getMockLayerAController(ui.app!)!.fire("clickMarkers", [
+      {
+        namespaceID: "gltf",
+        name: "glTF",
+        media: [
+          "kiln.glb",
+          { src: "https://example.com/kiln.GLTF" },
+          { src: "https://example.com/kiln.glb?token=a.b#view" },
+          { src: "https://example.com/movie.mp4?token=a.b" },
+          { src: "https://example.com/get.php?file=movie.mp4" },
+          { src: "https://example.com/photo.jpg?from=kiln.glb&v=2" }
+        ]
+      }
+    ]);
+    expect(slidesOf(ui).map(slide => slide["image-type"])).toEqual([
+      "3dmodel",
+      "3dmodel",
+      "3dmodel",
+      "video",
+      "video",
+      "image"
+    ]);
+  });
+
   it("危ない URL・許可リストの外の属性を落とし、caption は文字にする（buildSlideAttrs・safeWebUrl）", async () => {
     const ui = await mountUi();
     getMockLayerAController(ui.app!)!.fire("clickMarkers", [

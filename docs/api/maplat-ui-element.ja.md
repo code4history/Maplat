@@ -689,6 +689,16 @@ POI のメディア（`media`・`image`）は Quyuan のスライダー（`<qy-s
 `cc-viewer` など）を、まだ登録されていないときだけ登録します。∴ `cc-swiper` を使っていたページでも引き続き
 使えます。ページが先に別の版の Chuci を登録していた場合、`qy-viewer` の中の `cc-viewer` はページの版になります。
 
+メディアの種類（`type`）を書かないときは、`src` の拡張子から決めます（URL の `?…` と `#…` を除いた部分で見て、分からなければ `src` の末尾で見ます）。
+
+| 拡張子など | 種類 |
+|---|---|
+| YouTube の URL | `youtube` |
+| `mp4`・`webm` | `video` |
+| `glb`・`gltf`・`obj` | `3dmodel`（`obj` の材質は `material-url` に書く。glTF は Draco・KTX2 の圧縮を読めない） |
+| `splat`・`ply` | `gaussian` |
+| それ以外 | `image`（パノラマは `type: "panorama"` を書く） |
+
 POI のテンプレート（`poiTemplate`。Nunjucks の記法）でも同じスライダーを書けます。POI の `html`（part は
 `poi-html`）の中に、メディアのスライダーと同じ高さと色の変数で描きます。`has-thumb` などの真偽値の属性は値なしで
 書きます。サニタイズの後に残る属性は `@maplat/core` の文書（`docs/api/maplat-app.ja.md` の POI のテンプレート）を
