@@ -296,7 +296,7 @@ field (`search-input`).
   matches come first, then address, then description. The rule is that of
   `searchPois` in `@maplat/ui/headless` (one implementation). At most 50
   matches are returned; when that limit is reached the status line says
-  "50 or more".
+  "50+ results".
 - **How a search is sent**: with Enter or the Search button (`search-submit`).
   Nothing is searched while you type. The Enter that confirms an IME
   composition does not search. Submitting an empty field shows a prompt.
@@ -307,8 +307,9 @@ field (`search-input`).
   the state URL (`om:` and so on) or to `restore-session` either. Result rows
   carry no marker image (fetching one would tell the image host which markers
   matched).
-- **Results**: the status line (`search-status`, `role="status"`) shows the
-  count, and the list (`search-results`) follows. Beyond 10 rows per group,
+- **Results**: the status line (`search-status`, `role="status"`) shows **one
+  total** ("15 results"; the count per group is in each group heading), and
+  the list (`search-results`) follows. Beyond 10 rows per group,
   "Show more" (`search-more`) reveals the rest. With no match, the message
   quotes the term.
 - **Opening a row**: pressing a row (`search-result`) opens its content
@@ -332,13 +333,25 @@ field (`search-input`).
   a ring opens the popup of the marker it surrounds.
 - **After a map or language switch**: the same term is searched again on the
   current map in the current language.
-- **Narrow screens**: below 600px the panel becomes a bottom sheet (as tall as
-  its content, up to 45% of the frame). While it is open, the parts it would
+- **Narrow screens**: below 600px, and up to 900px on a portrait screen, the
+  panel becomes a bottom sheet (as tall as its content, up to 45% of the
+  frame). On a landscape screen it stays a side panel, at most `min(340px,
+  calc(50% - 90px))` wide. When you select a place, the map moves it to the
+  middle of the area the panel leaves visible (measured from the real size of
+  the panel). While the sheet is open, the map's attribution box is lifted
+  above it (`--maplat-attribution-bottom`). While it is open, the parts it would
   overlap (the map sliders, the transparency slider and the bottom-left and
   bottom-right columns) are hidden. When an on-screen keyboard narrows the
   visible area, the sheet moves up above it (`visualViewport`). The sheet's
   entrance motion stops under `prefers-reduced-motion: reduce`.
 - On wide screens the map title is hidden while the panel overlaps it.
+- **Touch devices** (`pointer: coarse`): every control in the panel is at least
+  44px. The buttons of an opened row sit side by side with an 8px gap
+  (`search-detail-actions`). On a short frame (480px or less: an embed, a
+  landscape phone) the padding in the panel is tightened so that at least two
+  result rows stay visible.
+- **Many results**: with more than 20 marks on the map, the rings are smaller
+  and the pins of provider results are faint (the selected one is not).
 
 To ring the markers it found, the search adds a reserved POI layer (id
 `maplat-ui-search`) to the map (the layer goes away when the results are
@@ -388,7 +401,7 @@ ui.inoApiKey = '<publishable key>';
 - **Results**: the "Markers on this map" hits appear at once, and provider
   answers are added as they arrive, grouped by kind (addresses → landmarks →
   shops and facilities → kinds named by the provider → other). The status line
-  gives the count per kind. If a result is marked `best`, the map centre moves
+  gives the total (the count per kind is in the group headings). If a result is marked `best`, the map centre moves
   to it (the zoom stays). Rows are labelled "Best match" and, outside the range
   of the current map, "Outside this map".
 - **Details**: pressing a row opens the detail text, opening hours, phone,
@@ -486,6 +499,9 @@ When a provider has `route`, you can get directions to a search result.
 - **Provider used**: the provider that returned the destination if it has
   `route`; otherwise (also when a marker is the destination) the first provider
   that has `route`.
+- **Layout**: the result (duration and candidates) comes right under the
+  title; the origin and the mode follow. Changing either scrolls back to the
+  result.
 - **Origin** (`route-origin`): "Current location" and "Map center".
   - The current location can be chosen **only while positioning was started
     with the GPS button and a position is known**. Until then it is shown
