@@ -230,7 +230,6 @@ describe("選んだ場所の寄せ方と帰属表記", () => {
   }
 
   async function select(ui: Ui) {
-    vi.useFakeTimers();
     const app = ui.app as any;
     app.clientPointToLngLat = vi.fn(async () => ({
       longitude: 139.5,
@@ -238,6 +237,8 @@ describe("選んだ場所の寄せ方と帰属表記", () => {
     }));
     const set = vi.spyOn(app, "setViewpoint");
     await search(ui, "castle");
+    // 選んだ後の寄せ直しは、視点が静まるのを時間で待つ（時計を進めて確かめる）
+    vi.useFakeTimers();
     parts(ui, "search-result")[0].click();
     await vi.advanceTimersByTimeAsync(3000);
     return { app, set };
