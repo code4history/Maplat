@@ -220,6 +220,21 @@ separately.
 
 *Note: Make sure to use the latest compatible versions.*
 
+### Package entry points and compatibility
+
+What the npm tarball of `@maplat/ui` provides in 1.x (measured with `npm pack`, and checked on every build by `scripts/verify-package-consumer.mjs`):
+
+| Use | Entry | Notes |
+|---|---|---|
+| `import` | `@maplat/ui`, `@maplat/ui/element`, `@maplat/ui/headless` | ESM. `dist/maplat_ui.es.js` and `dist/element/index.js` re-export hashed chunks (`dist/*-<hash>.js`), and the chunks are in the tarball, so the entry resolves from the tarball alone. `./headless` loads in plain Node |
+| `require` | the same three | Node 22.12 or later (`require(esm)`). Node 20 and earlier cannot `require` them |
+| `<script>` tag | `dist/maplat_ui.umd.js` + `dist/maplat_ui.css` | UMD with the global `MaplatUi`. Load OpenLayers (`ol`) first. The file names are used by MaplatEditor's export and are not changed |
+| TypeScript | `moduleResolution`: `bundler`, `node16`, `nodenext` | types are `dist/index.d.ts`, `dist/element/index.d.ts`, `dist/headless/index.d.ts` |
+
+`main` still points to the UMD file and `module` to the ESM file. Bundlers and Node read `exports`, not `main`.
+
+**Planned for 2.0 (not in 1.x):** drop the UMD build (a `<script>` user moves to `import` through a bundler, or pins 1.x), make `main` the ESM entry, and publish a single self-contained ESM file or an explicit chunk directory. Nothing in this list changes in 1.x.
+
 ### POI specification (`setting.pois`)
 
 Maplat UI passes the `pois` field of an app/map setting straight through to

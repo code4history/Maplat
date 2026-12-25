@@ -47,7 +47,7 @@
     "help_etc_attr": "Bouton <img src='${attr.png}'> : affiche diverses informations sur la carte actuellement affichée (créateur, contributeur, licence, etc.).",
     "help_etc_help": "Bouton <img src='${help.png}'> : affiche cette aide.",
     "help_share_help": "Bouton <img src='${share.png}'> : permet de partager cette application sur les réseaux sociaux, etc.",
-    "help_etc_border": "Bouton <img src='${border.png}'> : affiche les limites des cartes.<br>Vous pouvez aussi changer de carte en cliquant à l'intérieur d'une limite.<br>Sur PC, sélectionnez une carte en la survolant avec la souris puis changez de carte d'un clic ; sur smartphone, sélectionnez une carte d'un premier clic et changez de carte d'un second clic.",
+    "help_etc_border": "Bouton <img src='${border.png}'> : affiche sur la carte l'étendue de chaque carte par une ligne de couleur différente pour chacune.<br>Dans les curseurs, les vignettes des cartes qui ont une étendue sont entourées d'un cadre en pointillés de la même couleur, et l'étendue de la carte située au centre du curseur des cartes historiques ou illustrées est remplie de cette couleur.",
     "help_etc_hide_marker": "Bouton <img src='${hide_marker.png}'> : affiche ou masque les marqueurs.",
     "help_etc_marker_list": "Bouton <img src='${marker_list.png}'> : affiche un écran permettant d'afficher ou de masquer chaque couche de marqueurs.",
     "help_etc_slider": "Curseur <img src='${slider.png}'> : règle la transparence de la carte affichée afin de laisser apparaître le fond de carte.<br>Il ne fonctionne que lors de l'affichage des cartes historiques ou illustrées, pas lors de l'affichage des fonds de carte.",
