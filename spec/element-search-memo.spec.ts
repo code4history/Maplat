@@ -132,9 +132,9 @@ describe("検索結果 → 地図メモ", () => {
     expect(memo.title).toBe("Sample Bakery");
     expect(memo.lnglat).toEqual([139.705, 35.705]);
     expect(memo.body).toContain("2 Sample Street");
-    expect(memo.body).toContain("Source: © Sample Provider");
-    expect(memo.body).toContain("Source: © Sample Map Data contributors");
-    expect(memo.body).toContain("Source: © Sample Places");
+    expect(memo.body).toContain("Attribution: © Sample Provider");
+    expect(memo.body).toContain("Attribution: © Sample Map Data contributors");
+    expect(memo.body).toContain("Attribution: © Sample Places");
     expect(toast(ui)).toBe("Added the note “Sample Bakery”");
     expect(memoLayer(ui).pois).toHaveLength(1);
   });

@@ -241,6 +241,9 @@ describe("長押しで追加する", () => {
     await openNewByLongPress(ui);
     fill(ui, "途中");
     q(ui, ".memo-cancel").click();
+    // 書きかけがあるので、捨てるかを確かめる
+    expect(editor(ui).hidden).toBe(false);
+    q(ui, ".memo-discard-yes").click();
     expect(editor(ui).hidden).toBe(true);
     expect(stored()).toBeNull();
     expect(memoLayer(ui)).toBeUndefined();
@@ -1091,5 +1094,330 @@ describe("地図メモの文言（11 言語の全キー）", () => {
     expect(ja.t("memo.delete_confirm", { name: "井戸" })).toBe(
       "メモ「井戸」を削除します。元に戻せません。"
     );
+  });
+});
+
+describe("画面の見直し（書きかけ・一覧・フォーカス・元に戻す）", () => {
+  const key = (_ui: Ui, target: Element, k: string) =>
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key: k, bubbles: true, composed: true })
+    );
+  const rows = (ui: Ui) =>
+    Array.from(shadow(ui).querySelectorAll<HTMLElement>(".memo-item"));
+  const active = (ui: Ui) => shadow(ui).activeElement as HTMLElement | null;
+
+  it("書きかけが変わっていれば、背景を押しても閉じない。Esc・×・キャンセルは確かめてから閉じる", async () => {
+    const ui = await mountUi();
+    await openNewByLongPress(ui);
+    fill(ui, "書きかけ");
+    // 背景を押しても閉じない
+    editor(ui).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(editor(ui).hidden).toBe(false);
+    // Esc: 確認が出る（まだ閉じない）。確認の主な答えは「書き続ける」
+    key(ui, q(ui, ".memo-title-input"), "Escape");
+    expect(editor(ui).hidden).toBe(false);
+    expect(q(ui, ".memo-discard").hidden).toBe(false);
+    expect(q(ui, ".memo-discard-text").textContent).toBe(
+      "Discard this unfinished note?"
+    );
+    expect(active(ui)).toBe(q(ui, ".memo-discard-no"));
+    // 確認の間の Esc は、確認をやめて書き続ける
+    key(ui, q(ui, ".memo-discard-no"), "Escape");
+    expect(q(ui, ".memo-discard").hidden).toBe(true);
+    expect(editor(ui).hidden).toBe(false);
+    expect(q<HTMLInputElement>(ui, ".memo-title-input").value).toBe("書きかけ");
+    // ×・キャンセルでも同じ
+    q<HTMLButtonElement>(ui, ".memo-edit-modal .close").click();
+    expect(q(ui, ".memo-discard").hidden).toBe(false);
+    q(ui, ".memo-discard-no").click();
+    q(ui, ".memo-cancel").click();
+    expect(q(ui, ".memo-discard").hidden).toBe(false);
+    // 捨てる: 閉じて、何も保存しない
+    q(ui, ".memo-discard-yes").click();
+    expect(editor(ui).hidden).toBe(true);
+    expect(stored()).toBeNull();
+  });
+
+  it("変わっていなければ、今までどおりそのまま閉じる（背景・Esc・キャンセル）", async () => {
+    const ui = await mountUi();
+    await openNewByLongPress(ui);
+    editor(ui).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(editor(ui).hidden).toBe(true);
+
+    await addByLongPress(ui, "既存", "本文", 200, 200);
+    memoButton(ui).click();
+    q(ui, ".memo-item-edit").click();
+    key(ui, q(ui, ".memo-title-input"), "Escape");
+    expect(editor(ui).hidden).toBe(true);
+    // 入れて元に戻したときも、変わっていない
+    q(ui, ".memo-item-edit").click();
+    fill(ui, "別の題", "本文");
+    fill(ui, "既存", "本文");
+    q(ui, ".memo-cancel").click();
+    expect(editor(ui).hidden).toBe(true);
+  });
+
+  it("一覧の行に「編集」のボタンがある。行の本体は読み上げと Tab の順に入れない", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "井戸", "古い", 200, 200);
+    memoButton(ui).click();
+    const edit = q<HTMLButtonElement>(ui, ".memo-item-edit");
+    // 行の本体は読み上げに出ないので、本文と日時は「編集」の説明として結び付く
+    const described = edit
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map(id => q(ui, `#${CSS.escape(id)}`));
+    expect(described.every(node => node?.textContent)).toBe(true);
+    expect(described.at(-1)!.className).toBe("memo-item-date");
+    expect(edit.textContent).toBe("Edit");
+    expect(edit.getAttribute("aria-label")).toBe("Edit the note “井戸”");
+    const main = q<HTMLButtonElement>(ui, ".memo-item-main");
+    expect(main.tabIndex).toBe(-1);
+    expect(main.getAttribute("aria-hidden")).toBe("true");
+    edit.click();
+    expect(editor(ui).hidden).toBe(false);
+    expect(q<HTMLInputElement>(ui, ".memo-title-input").value).toBe("井戸");
+  });
+
+  it("折りたたみの題は「書き出し・読み込み・すべて削除」", async () => {
+    const ja = await mountUi(u => u.setAttribute("lang", "ja"));
+    memoButton(ja).click();
+    expect(q(ja, ".memo-more-summary").textContent).toBe(
+      "書き出し・読み込み・すべて削除"
+    );
+  });
+
+  it("保存したら同じ行へ、削除したら次の行（無ければ前の行、それも無ければ追加のボタン）へフォーカスが移る", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "古い", "", 100, 100);
+    await wait(5);
+    await addByLongPress(ui, "中間", "", 200, 200);
+    await wait(5);
+    await addByLongPress(ui, "新しい", "", 300, 300);
+    memoButton(ui).click();
+    // 新しい順: 新しい・中間・古い。中間を編集して保存 → 保存した行（更新で先頭へ）の「編集」
+    rows(ui)[1].querySelector<HTMLButtonElement>(".memo-item-edit")!.click();
+    fill(ui, "中間（直した）", "");
+    save(ui);
+    expect(listModal(ui).hidden).toBe(false);
+    expect(
+      active(ui)?.closest(".memo-item")?.querySelector(".memo-item-title")
+        ?.textContent
+    ).toBe("中間（直した）");
+    expect(active(ui)?.classList.contains("memo-item-edit")).toBe(true);
+    // 先頭の行を削除 → 次の行
+    const titles = () =>
+      rows(ui).map(r => r.querySelector(".memo-item-title")!.textContent);
+    expect(titles()[0]).toBe("中間（直した）");
+    rows(ui)[0].querySelector<HTMLButtonElement>(".memo-item-edit")!.click();
+    q(ui, ".memo-delete").click();
+    q(ui, ".memo-delete-yes").click();
+    expect(titles()).toEqual(["新しい", "古い"]);
+    expect(
+      active(ui)?.closest(".memo-item")?.querySelector(".memo-item-title")
+        ?.textContent
+    ).toBe("新しい");
+    // 最後の行を削除 → 前の行
+    rows(ui)[1].querySelector<HTMLButtonElement>(".memo-item-edit")!.click();
+    q(ui, ".memo-delete").click();
+    q(ui, ".memo-delete-yes").click();
+    expect(
+      active(ui)?.closest(".memo-item")?.querySelector(".memo-item-title")
+        ?.textContent
+    ).toBe("新しい");
+    // 残り 1 件を削除 → 追加のボタン
+    rows(ui)[0].querySelector<HTMLButtonElement>(".memo-item-edit")!.click();
+    q(ui, ".memo-delete").click();
+    q(ui, ".memo-delete-yes").click();
+    expect(active(ui)).toBe(q(ui, ".memo-add-center"));
+    // 一覧は Esc で閉じる
+    key(ui, active(ui)!, "Escape");
+    expect(listModal(ui).hidden).toBe(true);
+  });
+
+  it("削除の直後は、状態の行の［元に戻す］で戻せる（同じ id・時刻のまま）", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "消すメモ", "本文");
+    const before = stored().memos[0];
+    memoButton(ui).click();
+    q(ui, ".memo-item-edit").click();
+    q(ui, ".memo-delete").click();
+    q(ui, ".memo-delete-yes").click();
+    expect(stored().memos).toHaveLength(0);
+    expect(q(ui, ".memo-status-text").textContent).toContain("Deleted");
+    const undo = q<HTMLButtonElement>(ui, ".memo-undo");
+    expect(undo.hidden).toBe(false);
+    expect(undo.textContent).toBe("Undo");
+    undo.click();
+    expect(stored().memos).toEqual([before]);
+    expect(memoLayer(ui).pois).toHaveLength(1);
+    expect(q<HTMLButtonElement>(ui, ".memo-undo").hidden).toBe(true);
+    expect(active(ui)?.classList.contains("memo-item-edit")).toBe(true);
+  });
+
+  it("一覧を閉じたまま（地図の印から開いて）削除したときは、知らせの中の［元に戻す］で戻せる", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "印から消す");
+    tapElsewhere(ui);
+    app(ui).dispatchEvent(
+      new CustomEvent("clickMarkers", { detail: [memoLayer(ui).pois[0]] })
+    );
+    q(ui, ".memo-delete").click();
+    q(ui, ".memo-delete-yes").click();
+    const action = q<HTMLButtonElement>(ui, ".toast .toast-action");
+    expect(action.textContent).toBe("Undo");
+    action.click();
+    expect(stored().memos).toHaveLength(1);
+  });
+
+  it("11 件を超えたら絞り込みの欄が出る。題・本文で絞り、合うものが無ければ知らせる", async () => {
+    const ui = await mountUi();
+    memoButton(ui).click();
+    localStorage.setItem(
+      memoStorageKey("memo-app"),
+      JSON.stringify({
+        version: 1,
+        visible: true,
+        memos: Array.from({ length: 11 }, (_, i) => ({
+          id: `m${i}`,
+          title: i === 3 ? "古い井戸" : `メモ ${i}`,
+          body: i === 5 ? "石垣の角" : "",
+          lnglat: [139.7 + i / 1000, 35.7],
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: `2026-01-01T00:00:${String(10 + i).padStart(2, "0")}.000Z`
+        }))
+      })
+    );
+    window.dispatchEvent(new StorageEvent("storage"));
+    expect(q(ui, ".memo-filter-field").hidden).toBe(false);
+    const filter = q<HTMLInputElement>(ui, ".memo-filter");
+    filter.value = "井戸";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(rows(ui)).toHaveLength(1);
+    filter.value = "石垣";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(rows(ui)).toHaveLength(1);
+    filter.value = "ありません";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(rows(ui)).toHaveLength(0);
+    expect(q(ui, ".memo-filter-none").hidden).toBe(false);
+  });
+
+  it("10 件までは絞り込みの欄を出さない", async () => {
+    const ui = await mountUi();
+    await addByLongPress(ui, "ひとつ");
+    memoButton(ui).click();
+    expect(q(ui, ".memo-filter-field").hidden).toBe(true);
+  });
+
+  it("編集の「地図の中心へ動かす」で位置を地図の中心にし、保存すると反映される（追加のときは出さない）", async () => {
+    const ui = await mountUi();
+    await openNewByLongPress(ui);
+    expect(q(ui, ".memo-move-center").hidden).toBe(true);
+    fill(ui, "動かすメモ");
+    save(ui);
+    const before = stored().memos[0].lnglat;
+    memoButton(ui).click();
+    q(ui, ".memo-item-edit").click();
+    const move = q<HTMLButtonElement>(ui, ".memo-move-center");
+    expect(move.hidden).toBe(false);
+    expect(move.textContent).toBe("Move to the map center");
+    // 地図を動かして、中心を変える
+    app(ui).setViewpoint({ longitude: 139.75, latitude: 35.75 });
+    move.click();
+    // 動かしただけでは保存しない。閉じるときは確かめる
+    expect(stored().memos[0].lnglat).toEqual(before);
+    q(ui, ".memo-cancel").click();
+    expect(q(ui, ".memo-discard").hidden).toBe(false);
+    q(ui, ".memo-discard-no").click();
+    save(ui);
+    expect(stored().memos[0].lnglat).not.toEqual(before);
+  });
+
+  it("保存できないときは、知らせとは別に、一覧の上に理由が残る", async () => {
+    const ui = await mountUi();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    await addByLongPress(ui, "容量いっぱい");
+    memoButton(ui).click();
+    const notice = q(ui, ".memo-notice");
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain("cannot be saved");
+    // 一覧の本体より上に出ている
+    expect(
+      notice.compareDocumentPosition(q(ui, ".memo-items")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+});
+
+describe("マーカーを非表示にしている間のメモ", () => {
+  const hideButton = (ui: Ui) =>
+    part(ui, "hide-marker").querySelector("button") as HTMLButtonElement;
+  const mount = () =>
+    mountUi(u => {
+      u.setAttribute("enable-hide-marker", "");
+      u.setAttribute("enable-marker-list", "");
+    });
+
+  it("メモの一覧とマーカーの一覧に、検索と同じ「マーカーを非表示にしています［マーカーを表示する］」が出る", async () => {
+    const ui = await mount();
+    await addByLongPress(ui, "メモ");
+    memoButton(ui).click();
+    expect(q(ui, ".memo-hidden-notice").hidden).toBe(true);
+    q<HTMLButtonElement>(ui, ".memo-modal .close").click();
+    hideButton(ui).click();
+    memoButton(ui).click();
+    const notice = q(ui, ".memo-hidden-notice");
+    expect(notice.hidden).toBe(false);
+    expect(q(ui, ".memo-hidden-text").textContent).toBe("Markers are hidden");
+    q<HTMLButtonElement>(ui, ".memo-show-markers").click();
+    expect(hideButton(ui).getAttribute("aria-pressed")).toBe("false");
+    expect(q(ui, ".memo-hidden-notice").hidden).toBe(true);
+  });
+
+  it("非表示の間にメモを足したとき・「地図で見る」を押したときは、非表示を解く", async () => {
+    const ui = await mount();
+    hideButton(ui).click();
+    expect(hideButton(ui).getAttribute("aria-pressed")).toBe("true");
+    await addByLongPress(ui, "足したメモ");
+    expect(hideButton(ui).getAttribute("aria-pressed")).toBe("false");
+    hideButton(ui).click();
+    memoButton(ui).click();
+    q<HTMLButtonElement>(ui, ".memo-item-show").click();
+    expect(hideButton(ui).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("マーカーの一覧にも、非表示の理由と戻す入口が出る", async () => {
+    const ui = await mount();
+    hideButton(ui).click();
+    part(ui, "marker-list").querySelector("button")!.click();
+    const notice = q(ui, ".marker-list-hidden-notice");
+    expect(notice.hidden).toBe(false);
+    q<HTMLButtonElement>(ui, ".marker-list-show-markers").click();
+    expect(hideButton(ui).getAttribute("aria-pressed")).toBe("false");
+    expect(notice.hidden).toBe(true);
+  });
+});
+
+describe("知らせ（トースト）", () => {
+  it("地図の枠の中に置く。長い文は短い文より長く出す", async () => {
+    const ui = await mountUi();
+    const toast = q(ui, ".toast");
+    expect(toast.closest(".frame")).not.toBeNull();
+    vi.useFakeTimers();
+    try {
+      ui.showToast("OK");
+      vi.advanceTimersByTime(1600);
+      expect(toast.classList.contains("show")).toBe(false);
+      ui.showToast("あ".repeat(60));
+      vi.advanceTimersByTime(1600);
+      expect(toast.classList.contains("show")).toBe(true);
+      vi.advanceTimersByTime(8000);
+      expect(toast.classList.contains("show")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

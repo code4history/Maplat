@@ -76,7 +76,12 @@ export interface MemoHost {
   call(name: string, fn: (app: MaplatAppElement) => unknown): void;
   openModal(modal: HTMLElement): void;
   closeModal(modal: HTMLElement): void;
-  toast(message: string): void;
+  /** 短い知らせを地図の枠の中に出す。action があれば、知らせの中にボタンも出す（出す長さは文字数に合わせて伸びる）。 */
+  toast(message: string, action?: { label: string; run: () => void }): void;
+  /** マーカーを非表示にしているか。 */
+  markersHidden(): boolean;
+  /** マーカーの非表示を解く。 */
+  showMarkers(): void;
   /** 地図の位置（client 座標）にメニューを出す。 */
   menuAt(
     items: MemoMenuItem[],
@@ -111,8 +116,14 @@ export function memoTemplate(closeButton: (part: string) => string): string {
           </label>
           <button type="button" class="memo-btn primary memo-add-center" part="memo-add-center"></button>
         </div>
-        <p class="memo-status" part="memo-status" role="status" aria-live="polite"></p>
+        <p class="memo-notice" part="memo-notice" role="status" hidden></p>
+        <p class="search-notice memo-hidden-notice" part="memo-hidden-notice" hidden><span class="memo-hidden-text"></span><button type="button" class="search-show-markers memo-show-markers" part="memo-show-markers"></button></p>
+        <p class="memo-status" part="memo-status" role="status" aria-live="polite" hidden><span class="memo-status-text"></span><button type="button" class="memo-btn memo-undo" part="memo-undo" hidden></button></p>
+        <label class="memo-filter-field" hidden><span class="sr-only memo-filter-label"></span>
+          <input type="search" class="memo-input memo-filter" part="memo-filter" autocomplete="off" enterkeyhint="search">
+        </label>
         <p class="memo-empty" part="memo-empty"></p>
+        <p class="memo-filter-none" part="memo-filter-none" role="status" hidden></p>
         <ul class="memo-items" part="memo-items"></ul>
         <details class="memo-more" part="memo-more">
           <summary class="memo-more-summary"></summary>
@@ -149,8 +160,15 @@ export function memoTemplate(closeButton: (part: string) => string): string {
         <label class="memo-field"><span class="memo-label memo-label-body"></span>
           <textarea class="memo-input memo-body-input" part="memo-body-input" rows="6" maxlength="${MEMO_BODY_MAX}"></textarea>
         </label>
-        <p class="memo-position" part="memo-position"></p>
+        <p class="memo-position" part="memo-position" aria-live="polite"></p>
+        <button type="button" class="memo-btn memo-move-center" part="memo-move-center" hidden></button>
         <p class="memo-error" part="memo-error" role="alert" hidden></p>
+        <div class="memo-bottom">
+        <div class="memo-discard" part="memo-discard" role="group" aria-labelledby="memo-discard-text" hidden>
+          <span class="memo-discard-text" id="memo-discard-text"></span>
+          <button type="button" class="memo-btn danger memo-discard-yes" part="memo-discard-yes"></button>
+          <button type="button" class="memo-btn memo-discard-no" part="memo-discard-no"></button>
+        </div>
         <div class="memo-actions">
           <button type="submit" class="memo-btn primary memo-save" part="memo-save"></button>
           <button type="button" class="memo-btn memo-cancel" part="memo-cancel"></button>
@@ -162,6 +180,7 @@ export function memoTemplate(closeButton: (part: string) => string): string {
               <button type="button" class="memo-btn memo-delete-no"></button>
             </span>
           </span>
+        </div>
         </div>
       </form>
     </div>
@@ -176,6 +195,9 @@ const ERROR_KEYS: Partial<Record<MemoErrorCode, string>> = {
   format: "memo.err_format",
   "too-large": "memo.err_too_large"
 };
+
+/** 一覧にこの件数を超えたら、絞り込みの欄を出す。 */
+export const MEMO_FILTER_FROM = 10;
 
 /** 地図メモの操作の口。 */
 export class MemoController {
@@ -200,6 +222,13 @@ export class MemoController {
   #pending: [number, number] | null = null;
   // 一覧の状態の行に出しているメッセージ（言語の切り替えで出し直さない短い文）
   #statusText = "";
+  // 編集を開いたときの中身（閉じるときに、書きかけが変わっているかを見る）と、今の編集の位置
+  #baseline = { title: "", body: "", lnglat: [0, 0] as [number, number] };
+  #position: [number, number] = [0, 0];
+  // 直前に削除したメモ（［元に戻す］で戻す。次の知らせ・次の削除で入れ替わる）
+  #undo: MapMemo | null = null;
+  // 一覧の絞り込みの文字
+  #filter = "";
 
   constructor(root: ParentNode, host: MemoHost) {
     this.#root = root;
@@ -401,6 +430,9 @@ export class MemoController {
     if (!this.#enabled || !this.#ensureStore()) return;
     this.#host.closeMenu();
     this.#statusText = "";
+    this.#undo = null;
+    this.#filter = "";
+    this.#q<HTMLInputElement>(".memo-filter").value = "";
     this.#renderList();
     this.#host.openModal(this.#list);
     this.#q<HTMLElement>(".memo-modal .memo-add-center").focus({
@@ -417,7 +449,9 @@ export class MemoController {
   /** 開いているモーダルを手前から 1 枚閉じる（Esc 用）。閉じたら true。 */
   closeTop(): boolean {
     if (!this.#edit.hidden) {
-      this.closeEditor();
+      // 捨てるかの確認が出ている間の Esc は、確認をやめて書き続ける
+      if (!this.#q(".memo-discard").hidden) this.#keepWriting();
+      else this.requestCloseEditor();
       return true;
     }
     if (!this.#list.hidden) {
@@ -430,6 +464,18 @@ export class MemoController {
   closeAll() {
     this.closeEditor();
     this.closeList();
+  }
+
+  /** 一覧の並び（新しく直した順）。 */
+  #sorted(memos: MapMemo[]): MapMemo[] {
+    return memos.slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  }
+
+  /** 絞り込みに合うメモか（題・本文のどちらかに、大文字小文字を問わず含む）。 */
+  #matchesFilter(memo: MapMemo): boolean {
+    const word = this.#filter.trim().toLowerCase();
+    if (word === "") return true;
+    return `${memo.title}\n${memo.body}`.toLowerCase().includes(word);
   }
 
   #renderList() {
@@ -459,59 +505,133 @@ export class MemoController {
       memos.length === 0;
     (this.#q(".memo-clear-start") as HTMLButtonElement).disabled =
       memos.length === 0;
-    this.#q(".memo-status").textContent = this.#statusText;
+    // 保存できないときの知らせは、すぐ消える知らせではなく、一覧の上に残す
+    const notice = this.#q(".memo-notice");
+    notice.hidden = store.persistent;
+    notice.textContent = store.persistent ? "" : t("memo.storage_unavailable");
+    // マーカーを非表示にしている間は、メモも見えない。理由と戻す入口を出す
+    const hiddenNotice = this.#q(".memo-hidden-notice");
+    hiddenNotice.hidden = !this.#host.markersHidden();
+    this.#q(".memo-hidden-text").textContent = t("search.markers_hidden");
+    this.#q(".memo-show-markers").textContent = t("search.show_markers");
+    this.#renderStatus();
     const empty = this.#q(".memo-empty");
     empty.hidden = memos.length > 0;
     empty.textContent = t("memo.empty");
 
+    // 一覧が長くなったら絞り込みの欄を出す（少ないうちは出さない）
+    const filterField = this.#q(".memo-filter-field");
+    const filterInput = this.#q<HTMLInputElement>(".memo-filter");
+    const filterable = memos.length > MEMO_FILTER_FROM;
+    filterField.hidden = !filterable;
+    if (!filterable && this.#filter !== "") {
+      this.#filter = "";
+      filterInput.value = "";
+    }
+    this.#q(".memo-filter-label").textContent = t("memo.filter");
+    filterInput.placeholder = t("memo.filter");
+
     const ul = this.#q<HTMLUListElement>(".memo-items");
     ul.replaceChildren();
     // 新しく直した順に並べる
-    const sorted = memos
-      .slice()
-      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-    for (const memo of sorted) {
-      const li = document.createElement("li");
-      li.className = "memo-item";
-      li.setAttribute("part", "memo-item");
-      li.dataset.memoId = memo.id;
-      const main = document.createElement("button");
-      main.type = "button";
-      main.className = "memo-item-main";
-      main.setAttribute("part", "memo-item-main");
-      const name = document.createElement("span");
-      name.className = "memo-item-title";
-      name.textContent = this.#displayName(memo);
-      main.appendChild(name);
-      const snippet = this.#snippet(memo);
-      if (snippet) {
-        const body = document.createElement("span");
-        body.className = "memo-item-body";
-        body.textContent = snippet;
-        main.appendChild(body);
-      }
-      const when = document.createElement("span");
-      when.className = "memo-item-date";
-      when.textContent = this.#formatTime(memo.updatedAt);
-      main.appendChild(when);
-      main.setAttribute(
-        "aria-label",
-        t("memo.edit_named", { name: this.#displayName(memo) })
-      );
-      main.addEventListener("click", () => this.openEdit(memo.id));
-      const show = document.createElement("button");
-      show.type = "button";
-      show.className = "memo-btn memo-item-show";
-      show.setAttribute("part", "memo-item-show");
-      show.textContent = t("memo.show_place");
-      show.setAttribute(
-        "aria-label",
-        t("memo.show_place_named", { name: this.#displayName(memo) })
-      );
-      show.addEventListener("click", () => this.#showOnMap(memo));
-      li.append(main, show);
-      ul.appendChild(li);
+    let shown = 0;
+    for (const memo of this.#sorted(memos)) {
+      if (!this.#matchesFilter(memo)) continue;
+      shown++;
+      ul.appendChild(this.#renderRow(memo));
     }
+    const none = this.#q(".memo-filter-none");
+    none.hidden = !(memos.length > 0 && shown === 0);
+    none.textContent = t("memo.filter_none");
+  }
+
+  /** 一覧の状態の行（直前の操作の結果。削除の直後だけ［元に戻す］が付く）。 */
+  #renderStatus() {
+    const status = this.#q(".memo-status");
+    const undo = this.#q<HTMLButtonElement>(".memo-undo");
+    status.hidden = this.#statusText === "";
+    this.#q(".memo-status-text").textContent = this.#statusText;
+    undo.hidden = this.#undo === null;
+    // 隠している間は文字も持たない（状態の行の文を読むとき、ボタンの名前が混ざらないように）
+    undo.textContent = this.#undo === null ? "" : this.#host.t("memo.undo");
+  }
+
+  #renderRow(memo: MapMemo): HTMLLIElement {
+    const t = (key: string, option?: object) => this.#host.t(key, option);
+    const li = document.createElement("li");
+    li.className = "memo-item";
+    li.setAttribute("part", "memo-item");
+    li.dataset.memoId = memo.id;
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "memo-item-main";
+    main.setAttribute("part", "memo-item-main");
+    const name = document.createElement("span");
+    name.className = "memo-item-title";
+    name.textContent = this.#displayName(memo);
+    main.appendChild(name);
+    const snippet = this.#snippet(memo);
+    if (snippet) {
+      const body = document.createElement("span");
+      body.className = "memo-item-body";
+      body.id = `memo-item-body-${memo.id}`;
+      body.textContent = snippet;
+      main.appendChild(body);
+    }
+    const when = document.createElement("span");
+    when.className = "memo-item-date";
+    when.id = `memo-item-date-${memo.id}`;
+    when.textContent = this.#formatTime(memo.updatedAt);
+    main.appendChild(when);
+    // 行の本体を押しても編集が開く（マウス・指の近道）。キーボードと読み上げには、操作の名前のある
+    // 「編集」のボタンを使ってもらうので、ここは Tab の順に入れず、読み上げにも出さない
+    main.tabIndex = -1;
+    main.setAttribute("aria-hidden", "true");
+    main.addEventListener("click", () => this.openEdit(memo.id));
+    const actions = document.createElement("span");
+    actions.className = "memo-item-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "memo-btn memo-item-edit";
+    edit.setAttribute("part", "memo-item-edit");
+    edit.textContent = t("memo.edit");
+    edit.setAttribute(
+      "aria-label",
+      t("memo.edit_named", { name: this.#displayName(memo) })
+    );
+    // 行の本体は読み上げに出さないので、本文と日時は「編集」の説明として読ませる
+    edit.setAttribute(
+      "aria-describedby",
+      `${snippet ? `memo-item-body-${memo.id} ` : ""}memo-item-date-${memo.id}`
+    );
+    edit.addEventListener("click", () => this.openEdit(memo.id));
+    const show = document.createElement("button");
+    show.type = "button";
+    show.className = "memo-btn memo-item-show";
+    show.setAttribute("part", "memo-item-show");
+    show.textContent = t("memo.show_place");
+    show.setAttribute(
+      "aria-label",
+      t("memo.show_place_named", { name: this.#displayName(memo) })
+    );
+    show.addEventListener("click", () => this.#showOnMap(memo));
+    actions.append(edit, show);
+    li.append(main, actions);
+    return li;
+  }
+
+  /** 一覧の行の「編集」へフォーカスを移す（その行が無ければ false）。 */
+  #focusRow(id: string): boolean {
+    for (const li of this.#root.querySelectorAll<HTMLElement>(
+      ".memo-items .memo-item"
+    )) {
+      if (li.dataset.memoId !== id) continue;
+      const button = li.querySelector<HTMLElement>(".memo-item-edit");
+      if (!button) return false;
+      button.focus({ preventScroll: false });
+      return true;
+    }
+    return false;
   }
 
   #snippet(memo: MapMemo): string {
@@ -539,14 +659,36 @@ export class MemoController {
     const store = this.#store;
     if (!store) return;
     if (!store.visible) store.visible = true;
+    // マーカーを非表示にしていると、メモの印も見えない。見せに行くので解く
+    if (this.#host.markersHidden()) this.#host.showMarkers();
     this.closeList();
     this.#host.centerOn([memo.lnglat[0], memo.lnglat[1]]);
     this.#host.selectMarker(`${MEMO_KEY_PREFIX}${memo.id}`);
   }
 
-  #setStatus(text: string) {
+  #setStatus(text: string, undo: MapMemo | null = null) {
     this.#statusText = text;
-    this.#q(".memo-status").textContent = text;
+    this.#undo = undo;
+    this.#renderStatus();
+  }
+
+  /** 直前に削除したメモを戻す。 */
+  #undoDelete() {
+    const store = this.#ensureStore();
+    const memo = this.#undo;
+    if (!store || !memo) return;
+    try {
+      store.importMemos({ memos: [memo], skipped: 0 }, "merge");
+    } catch (error) {
+      this.#setStatus(this.#errorText(error));
+      return;
+    }
+    if (!store.visible) store.visible = true;
+    if (this.#host.markersHidden()) this.#host.showMarkers();
+    this.#setStatus(
+      this.#host.t("memo.restored", { name: this.#displayName(memo) })
+    );
+    if (!this.#list.hidden) this.#focusRow(memo.id);
   }
 
   // ---- 追加・編集・削除 ----
@@ -557,6 +699,7 @@ export class MemoController {
     this.#host.closeMenu();
     this.#editingId = null;
     this.#pending = [lnglat[0], lnglat[1]];
+    this.#position = [lnglat[0], lnglat[1]];
     this.#openEditor("", "", lnglat);
   }
 
@@ -577,6 +720,7 @@ export class MemoController {
     this.#host.closeMenu();
     this.#editingId = id;
     this.#pending = null;
+    this.#position = [memo.lnglat[0], memo.lnglat[1]];
     this.#openEditor(memo.title, memo.body, memo.lnglat);
   }
 
@@ -595,14 +739,26 @@ export class MemoController {
     const bodyInput = this.#q<HTMLTextAreaElement>(".memo-body-input");
     titleInput.value = title;
     bodyInput.value = body;
+    this.#baseline = {
+      title,
+      body,
+      lnglat: [lnglat[0], lnglat[1]]
+    };
     this.#q(".memo-position").textContent = t("memo.position", {
       lat: lnglat[1].toFixed(5),
       lng: lnglat[0].toFixed(5)
     });
+    const move = this.#q<HTMLButtonElement>(".memo-move-center");
+    move.hidden = !editing;
+    move.textContent = t("memo.move_to_center");
     this.#q(".memo-save").textContent = t(
       editing ? "memo.save_edit" : "memo.save_add"
     );
     this.#q(".memo-cancel").textContent = t("memo.cancel");
+    this.#q(".memo-discard-text").textContent = t("memo.discard_confirm");
+    this.#q(".memo-discard-yes").textContent = t("memo.discard_yes");
+    this.#q(".memo-discard-no").textContent = t("memo.keep_writing");
+    this.#q(".memo-discard").hidden = true;
     const del = this.#q<HTMLButtonElement>(".memo-delete");
     del.hidden = !editing;
     del.textContent = t("memo.delete");
@@ -616,10 +772,59 @@ export class MemoController {
     titleInput.focus({ preventScroll: true });
   }
 
+  /** 書きかけが、開いたときから変わっているか。 */
+  #isDirty(): boolean {
+    if (this.#edit.hidden) return false;
+    const base = this.#baseline;
+    return (
+      this.#q<HTMLInputElement>(".memo-title-input").value !== base.title ||
+      this.#q<HTMLTextAreaElement>(".memo-body-input").value !== base.body ||
+      this.#position[0] !== base.lnglat[0] ||
+      this.#position[1] !== base.lnglat[1]
+    );
+  }
+
+  /**
+   * 編集の画面を閉じる求め（×・キャンセル・Esc）。書きかけが変わっていれば、捨てるかを確かめてから閉じる。
+   * 変わっていなければ、そのまま閉じる。
+   */
+  requestCloseEditor() {
+    if (this.#edit.hidden) return;
+    if (!this.#isDirty()) {
+      this.#closeEditorAndFocus();
+      return;
+    }
+    const box = this.#q(".memo-discard");
+    box.hidden = false;
+    this.#q<HTMLButtonElement>(".memo-discard-no").focus({
+      preventScroll: true
+    });
+    box.scrollIntoView?.({ block: "nearest" });
+  }
+
+  /** 捨てる確認をやめて、書き続ける。 */
+  #keepWriting() {
+    this.#q(".memo-discard").hidden = true;
+    this.#q<HTMLTextAreaElement>(".memo-body-input").focus({
+      preventScroll: true
+    });
+  }
+
+  /** 画面を閉じて、一覧が開いていれば、その行（編集していたメモ）か追加のボタンへフォーカスを戻す。 */
+  #closeEditorAndFocus(focusId?: string | null) {
+    const id = focusId === undefined ? this.#editingId : focusId;
+    const listOpen = !this.#list.hidden;
+    this.closeEditor();
+    if (!listOpen) return;
+    if (id && this.#focusRow(id)) return;
+    this.#q<HTMLElement>(".memo-add-center").focus({ preventScroll: true });
+  }
+
   closeEditor() {
     if (this.#edit.hidden) return;
     this.#editingId = null;
     this.#pending = null;
+    this.#q(".memo-discard").hidden = true;
     this.#list.classList.remove("behind");
     this.#host.closeModal(this.#edit);
   }
@@ -648,7 +853,11 @@ export class MemoController {
     try {
       saved = adding
         ? store.add({ title, body, lnglat: this.#pending ?? undefined })
-        : store.update(this.#editingId!, { title, body });
+        : store.update(this.#editingId!, {
+            title,
+            body,
+            lnglat: this.#position
+          });
     } catch (error) {
       // 入れた値は消さずに、入力欄のそばへ理由を出す
       this.#showError(this.#errorText(error));
@@ -659,18 +868,33 @@ export class MemoController {
       field?.focus({ preventScroll: true });
       return;
     }
-    // 追加したメモが見えるよう、表示が切ってあれば入れる
-    if (adding && !store.visible) store.visible = true;
-    this.closeEditor();
+    // 追加したメモが見えるよう、表示が切ってあれば入れる（マーカーの非表示も解く）
+    if (adding) this.#revealMemos(store);
+    // 追加したメモが絞り込みで隠れないようにする
+    this.#clearFilter();
     const name = this.#displayName(saved);
     this.#setStatus(
       this.#host.t(adding ? "memo.added" : "memo.updated", { name })
     );
+    this.#closeEditorAndFocus(saved.id);
     this.#host.toast(
       store.persistent
         ? this.#host.t(adding ? "memo.added" : "memo.updated", { name })
         : this.#host.t("memo.not_saved", { name })
     );
+  }
+
+  /** メモが地図に見えるようにする（メモの表示の切り替えと、マーカーの非表示の両方を解く）。 */
+  #revealMemos(store: MemoStore) {
+    if (!store.visible) store.visible = true;
+    if (this.#host.markersHidden()) this.#host.showMarkers();
+  }
+
+  #clearFilter() {
+    if (this.#filter === "") return;
+    this.#filter = "";
+    this.#q<HTMLInputElement>(".memo-filter").value = "";
+    this.#renderList();
   }
 
   /**
@@ -692,8 +916,8 @@ export class MemoController {
         this.#host.toast(t("memo.from_search_exists", { name }));
         return "exists";
       }
-      // 足したメモが見えるよう、表示が切ってあれば入れる
-      if (!store.visible) store.visible = true;
+      // 足したメモが見えるよう、表示が切ってあれば入れる（マーカーの非表示も解く）
+      this.#revealMemos(store);
       this.#setStatus(t("memo.added", { name }));
       this.#host.toast(
         store.persistent
@@ -735,6 +959,13 @@ export class MemoController {
     const id = this.#editingId;
     if (!store || id === null) return;
     const memo = store.get(id);
+    // 消したあとにフォーカスを移す行（次の行、無ければ前の行）を、消す前の並びで決める
+    const order = this.#sorted(store.list()).filter(m =>
+      this.#matchesFilter(m)
+    );
+    const at = order.findIndex(m => m.id === id);
+    const neighbor = order[at + 1] ?? order[at - 1];
+    const listOpen = !this.#list.hidden;
     try {
       store.remove(id);
     } catch (error) {
@@ -744,8 +975,19 @@ export class MemoController {
     this.closeEditor();
     this.#host.unselectMarker();
     const name = memo ? this.#displayName(memo) : "";
-    this.#setStatus(this.#host.t("memo.deleted", { name }));
-    this.#host.toast(this.#host.t("memo.deleted", { name }));
+    const message = this.#host.t("memo.deleted", { name });
+    this.#setStatus(message, memo ?? null);
+    if (listOpen) {
+      if (!(neighbor && this.#focusRow(neighbor.id)))
+        this.#q<HTMLElement>(".memo-add-center").focus({ preventScroll: true });
+    }
+    // 一覧が閉じているとき（地図のメモの印から開いたとき）は、知らせの中から戻せる
+    this.#host.toast(
+      message,
+      memo && !listOpen
+        ? { label: this.#host.t("memo.undo"), run: () => this.#undoDelete() }
+        : undefined
+    );
   }
 
   #resetDeleteConfirm() {
@@ -835,17 +1077,43 @@ export class MemoController {
     );
     q<HTMLButtonElement>(".memo-edit-modal .close").addEventListener(
       "click",
-      () => this.closeEditor()
+      () => this.requestCloseEditor()
     );
-    // 背景（暗い所）を押して閉じる。ダイアログの中の押下は閉じない
-    for (const [modal, close] of [
-      [this.#list, () => this.closeList()],
-      [this.#edit, () => this.closeEditor()]
-    ] as const) {
-      modal.addEventListener("click", evt => {
-        if (evt.target === modal) close();
+    // 背景（暗い所）を押して閉じる。ダイアログの中の押下は閉じない。
+    // 編集の画面は、書きかけが変わっていれば、背景を押しても閉じない（×・キャンセル・Esc で確かめてから閉じる）
+    this.#list.addEventListener("click", evt => {
+      if (evt.target === this.#list) this.closeList();
+    });
+    this.#edit.addEventListener("click", evt => {
+      if (evt.target !== this.#edit) return;
+      if (!this.#isDirty()) this.#closeEditorAndFocus();
+    });
+    q(".memo-undo").addEventListener("click", () => this.#undoDelete());
+    q(".memo-show-markers").addEventListener("click", () => {
+      this.#host.showMarkers();
+      this.#renderList();
+      q<HTMLElement>(".memo-visible input").focus({ preventScroll: true });
+    });
+    q<HTMLInputElement>(".memo-filter").addEventListener("input", evt => {
+      this.#filter = (evt.target as HTMLInputElement).value;
+      this.#renderList();
+    });
+    q(".memo-move-center").addEventListener("click", () => {
+      const center = this.#host.center();
+      if (!center) {
+        this.#host.toast(this.#host.t("memo.out_of_range"));
+        return;
+      }
+      this.#position = [center[0], center[1]];
+      this.#q(".memo-position").textContent = this.#host.t("memo.position", {
+        lat: center[1].toFixed(5),
+        lng: center[0].toFixed(5)
       });
-    }
+    });
+    q(".memo-discard-yes").addEventListener("click", () =>
+      this.#closeEditorAndFocus()
+    );
+    q(".memo-discard-no").addEventListener("click", () => this.#keepWriting());
     q<HTMLInputElement>(".memo-visible input").addEventListener(
       "change",
       evt => {
@@ -876,7 +1144,9 @@ export class MemoController {
       });
       q<HTMLButtonElement>(".memo-clear-start").hidden = true;
       q(".memo-clear-confirm").hidden = false;
-      q<HTMLButtonElement>(".memo-clear-no").focus({ preventScroll: true });
+      const no = q<HTMLButtonElement>(".memo-clear-no");
+      no.focus({ preventScroll: true });
+      no.scrollIntoView?.({ block: "nearest" });
     });
     q(".memo-clear-no").addEventListener("click", () => {
       this.#resetClearConfirm();
@@ -921,7 +1191,9 @@ export class MemoController {
       q<HTMLTextAreaElement>(".memo-body-input")
     ])
       input.addEventListener("input", () => this.#showError(""));
-    q(".memo-cancel").addEventListener("click", () => this.closeEditor());
+    q(".memo-cancel").addEventListener("click", () =>
+      this.requestCloseEditor()
+    );
     q(".memo-delete").addEventListener("click", () => {
       const store = this.#store;
       const memo = this.#editingId ? store?.get(this.#editingId) : undefined;
@@ -930,7 +1202,10 @@ export class MemoController {
       });
       q<HTMLButtonElement>(".memo-delete").hidden = true;
       q(".memo-delete-confirm").hidden = false;
-      q<HTMLButtonElement>(".memo-delete-no").focus({ preventScroll: true });
+      const no = q<HTMLButtonElement>(".memo-delete-no");
+      no.focus({ preventScroll: true });
+      // 低い画面でも、確認が見える所へ送る
+      no.scrollIntoView?.({ block: "nearest" });
     });
     q(".memo-delete-no").addEventListener("click", () => {
       this.#resetDeleteConfirm();
@@ -949,10 +1224,8 @@ export class MemoController {
     if (!this.#edit.hidden) {
       const title = this.#q<HTMLInputElement>(".memo-title-input").value;
       const body = this.#q<HTMLTextAreaElement>(".memo-body-input").value;
-      const lnglat = this.#editingId
-        ? this.#store.get(this.#editingId)?.lnglat
-        : this.#pending;
-      if (lnglat) this.#openEditorTexts(title, body, lnglat);
+      if (this.#editingId ? this.#store.get(this.#editingId) : this.#pending)
+        this.#openEditorTexts(title, body, this.#position);
     }
   }
 
@@ -975,6 +1248,10 @@ export class MemoController {
       editing ? "memo.save_edit" : "memo.save_add"
     );
     this.#q(".memo-cancel").textContent = t("memo.cancel");
+    this.#q(".memo-move-center").textContent = t("memo.move_to_center");
+    this.#q(".memo-discard-text").textContent = t("memo.discard_confirm");
+    this.#q(".memo-discard-yes").textContent = t("memo.discard_yes");
+    this.#q(".memo-discard-no").textContent = t("memo.keep_writing");
     this.#q(".memo-delete").textContent = t("memo.delete");
     this.#q(".memo-delete-yes").textContent = t("memo.delete_yes");
     this.#q(".memo-delete-no").textContent = t("memo.delete_cancel");

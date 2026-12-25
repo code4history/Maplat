@@ -27,14 +27,14 @@ const STRINGS: Record<string, Dict> = {
     "memo.control": "地図メモ",
     "memo.title": "地図メモ",
     "memo.layer_name": "地図メモ",
-    "annotation.layer_name": "表記",
-    "annotation.badge": "表記",
+    "annotation.layer_name": "地図の文字",
+    "annotation.badge": "地図の文字",
     "memo.untitled": "（題なし）",
     "memo.show_on_map": "地図に表示",
     "memo.add_center": "地図の中心にメモを追加",
     "memo.empty":
       "メモはまだありません。地図を長押し（マウスは右クリック）して「ここにメモを追加」を選ぶか、上のボタンで地図の中心に追加します。",
-    "memo.more": "書き出し・読み込み・削除",
+    "memo.more": "書き出し・読み込み・すべて削除",
     "memo.save_file": "メモを書き出す（JSON）",
     "memo.load_file": "メモを読み込む（JSON）",
     "memo.clear": "メモをすべて削除",
@@ -80,7 +80,7 @@ const STRINGS: Record<string, Dict> = {
     "memo.sources_more": "ほか {{count}} 件",
     "memo.from_search_exists":
       "メモ「{{name}}」は、同じ場所にもうあります（追加しませんでした）",
-    "memo.source": "出典:",
+    "memo.source": "帰属表記:",
     "memo.show_place_named": "メモ「{{name}}」の場所を地図で見る",
     "memo.edit_named": "メモ「{{name}}」を編集",
     "memo.not_saved":
@@ -96,6 +96,15 @@ const STRINGS: Record<string, Dict> = {
     "memo.err_too_large": "ファイルが大きすぎます。何も読み込んでいません",
     "memo.err_unknown": "保存できませんでした",
     "memo.err_export": "書き出せませんでした",
+    "memo.edit": "編集",
+    "memo.discard_confirm": "書きかけのメモを捨てますか？",
+    "memo.discard_yes": "捨てる",
+    "memo.keep_writing": "書き続ける",
+    "memo.move_to_center": "地図の中心へ動かす",
+    "memo.filter": "メモを絞り込む",
+    "memo.filter_none": "該当するメモはありません",
+    "memo.undo": "元に戻す",
+    "memo.restored": "メモ「{{name}}」を元に戻しました",
     // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
     "control.search_markers": "マーカーを検索",
     "search.placeholder_markers": "この地図のマーカーを検索",
@@ -195,10 +204,31 @@ const STRINGS: Record<string, Dict> = {
       "${search.png}ボタン: この地図のマーカーを、名前・住所・説明から検索します。",
     "html.help_etc_memo":
       "${memo.png}ボタン: 地図メモの一覧を開きます。地図を長押し（マウスは右クリック）して「ここにメモを追加」を選ぶと、その場所に地図メモを残せます。メモはこの端末のブラウザにだけ保存されます。",
+    "html.help_find_title": "場所を探す・行き方を調べる",
+    "html.help_find_places":
+      "${search.png}ボタンを押して、場所の名前や住所を入れます。結果の行を開くと、地図でその場所を見られます。",
+    "html.help_find_route":
+      "${search.png}ボタンを押して、場所の名前や住所を入れます。結果の行を開くと、地図でその場所を見たり、そこまでの行き方を調べたりできます。",
+    "html.help_find_markers":
+      "${search.png}ボタンを押して、地図のマーカーの名前を入れます。結果の行を開くと、地図でその場所を見られます。",
+    "html.help_note_title": "メモを残す",
+    "html.help_note_content":
+      "地図を長押し（マウスは右クリック）して「ここにメモを追加」を選ぶと、その場所に地図メモを残せます。${memo.png}ボタンの一覧で、見返したり直したりできます。メモはこの端末のブラウザにだけ保存されます。",
+    "html.help_more": "続きを読む",
+    "html.help_less": "たたむ",
+    "html.share_note":
+      "共有されるのは、地図の種類と表示している場所です。{{items}}は含まれません。",
+    "html.share_note_search": "検索の結果",
+    "html.share_note_route": "経路",
+    "html.share_note_memo": "地図メモ",
+    "html.share_note_sep": "・",
+    "control.marker_list_text": "マーカーと文字の一覧",
+    "html.marker_list_title_text": "マーカーと文字の一覧",
+    "marker_list.layer_unnamed": "マーカー",
     "html.help_poi_annotation":
-      "地図の上に、地名の訳や短い説明の文字（表記）が置かれている場合があります。説明のある表記を押すと、吹き出しが開きます。",
+      "地図の上に、地名の訳や短い説明の文字（地図の文字）が置かれている場合があります。説明のある文字を押すと、吹き出しが開きます。",
     "html.help_poi_annotation_list":
-      "表記は、${marker_list.png}ボタンの一覧に「表記」として並び、レイヤーごとに表示/非表示を切り替えられます。",
+      "地図の文字は、${marker_list.png}ボタンの一覧に「地図の文字」として並び、レイヤごとに表示/非表示を切り替えられます。",
     "html.help_etc_attr_cache":
       "地図情報の画面では、表示中の地図のタイルを端末に一括ダウンロードでき、キャッシュの削除もできます。",
     "control.zoom_in": "拡大",
@@ -290,7 +320,7 @@ const STRINGS: Record<string, Dict> = {
     "html.help_etc_hide_marker":
       "${hide_marker.png}ボタン: マーカーの表示/非表示を切り替えます。",
     "html.help_etc_marker_list":
-      "${marker_list.png}ボタン: マーカーのレイヤー毎に表示/非表示を切り替える画面が表示されます。",
+      "${marker_list.png}ボタン: マーカーのレイヤ毎に表示/非表示を切り替える画面が表示されます。",
     "html.help_etc_slider":
       "${slider.png}スライダ: 表示中の地図の透明度を変更して、ベースマップが透けて見えるようにします。<br>絵地図、古地図の表示中にのみ動作し、ベースマップ表示時は動作しません。"
   },
@@ -299,14 +329,14 @@ const STRINGS: Record<string, Dict> = {
     "memo.control": "Map notes",
     "memo.title": "Map notes",
     "memo.layer_name": "Map notes",
-    "annotation.layer_name": "Labels",
-    "annotation.badge": "Labels",
+    "annotation.layer_name": "Map text",
+    "annotation.badge": "Map text",
     "memo.untitled": "(Untitled)",
     "memo.show_on_map": "Show on map",
     "memo.add_center": "Add a note at the map center",
     "memo.empty":
       "No notes yet. Long-press the map (right-click with a mouse) and choose “Add a note here”, or use the button above to add one at the map center.",
-    "memo.more": "Export, import and delete",
+    "memo.more": "Export, import and delete all",
     "memo.save_file": "Export notes (JSON)",
     "memo.load_file": "Import notes (JSON)",
     "memo.clear": "Delete all notes",
@@ -360,7 +390,7 @@ const STRINGS: Record<string, Dict> = {
     "memo.sources_more": "+{{count}} more",
     "memo.from_search_exists":
       "The note “{{name}}” already exists at this place (not added again)",
-    "memo.source": "Source:",
+    "memo.source": "Attribution:",
     "memo.show_place_named": "Show the place of the note “{{name}}” on the map",
     "memo.edit_named": "Edit the note “{{name}}”",
     "memo.not_saved":
@@ -376,6 +406,15 @@ const STRINGS: Record<string, Dict> = {
     "memo.err_too_large": "The file is too large. Nothing was imported",
     "memo.err_unknown": "Could not save",
     "memo.err_export": "Could not export",
+    "memo.edit": "Edit",
+    "memo.discard_confirm": "Discard this unfinished note?",
+    "memo.discard_yes": "Discard",
+    "memo.keep_writing": "Keep writing",
+    "memo.move_to_center": "Move to the map center",
+    "memo.filter": "Filter notes",
+    "memo.filter_none": "No notes match",
+    "memo.undo": "Undo",
+    "memo.restored": "Restored the note “{{name}}”",
     // 検索のパネル（地図に載っているマーカーを端末の中で探す）。言語ファイルには無い、<maplat-ui> で足した文言
     "control.search_markers": "Search markers",
     "search.placeholder_markers": "Search markers on this map",
@@ -473,10 +512,31 @@ const STRINGS: Record<string, Dict> = {
       "${search.png} button: searches the markers on this map by name, address and description.",
     "html.help_etc_memo":
       "${memo.png} Button: Opens the list of map notes. Press and hold the map (right-click with a mouse) and choose “Add a note here” to leave a map note at that place. Notes are saved only in this browser on this device.",
+    "html.help_find_title": "Finding places and getting directions",
+    "html.help_find_places":
+      "Press the ${search.png} button and enter a place name or address. Open a result row to see the place on the map.",
+    "html.help_find_route":
+      "Press the ${search.png} button and enter a place name or address. Open a result row to see the place on the map or get directions to it.",
+    "html.help_find_markers":
+      "Press the ${search.png} button and enter the name of a marker on the map. Open a result row to see it on the map.",
+    "html.help_note_title": "Leaving notes",
+    "html.help_note_content":
+      "Press and hold the map (right-click with a mouse) and choose “Add a note here” to leave a map note at that place. Use the ${memo.png} button to see and edit your notes. Notes are saved only in this browser on this device.",
+    "html.help_more": "Read more",
+    "html.help_less": "Show less",
+    "html.share_note":
+      "Only the map type and the place you are viewing are shared. Not included: {{items}}.",
+    "html.share_note_search": "Search results",
+    "html.share_note_route": "Routes",
+    "html.share_note_memo": "Map notes",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Markers and map text",
+    "html.marker_list_title_text": "Markers and map text",
+    "marker_list.layer_unnamed": "Markers",
     "html.help_poi_annotation":
-      "Text such as translated place names or short notes (labels) may be placed on the map. Press a label that has a description to open its popup.",
+      "Text such as translated place names or short notes (map text) may be placed on the map. Press a piece of text that has a description to open its popup.",
     "html.help_poi_annotation_list":
-      "Labels are listed as “Labels” in the list of the ${marker_list.png} button, and each layer can be shown or hidden.",
+      "Map text is listed as “Map text” in the list of the ${marker_list.png} button, and each layer can be shown or hidden.",
     "html.help_etc_attr_cache":
       "On the map information screen you can also download the tiles of the displayed map to this device in bulk, and delete the cache.",
     "control.zoom_in": "Zoom in",
@@ -591,14 +651,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "Kartennotizen",
     "memo.title": "Kartennotizen",
     "memo.layer_name": "Kartennotizen",
-    "annotation.layer_name": "Beschriftungen",
-    "annotation.badge": "Beschriftungen",
+    "annotation.layer_name": "Kartentext",
+    "annotation.badge": "Kartentext",
     "memo.untitled": "(Ohne Titel)",
     "memo.show_on_map": "Auf der Karte anzeigen",
     "memo.add_center": "Notiz in der Kartenmitte hinzufügen",
     "memo.empty":
       "Noch keine Notizen. Drücken Sie lange auf die Karte (mit der Maus: Rechtsklick) und wählen Sie „Hier Notiz hinzufügen“, oder fügen Sie mit der Schaltfläche oben eine Notiz in der Kartenmitte hinzu.",
-    "memo.more": "Exportieren, importieren und löschen",
+    "memo.more": "Exportieren, importieren und alle löschen",
     "memo.save_file": "Notizen exportieren (JSON)",
     "memo.load_file": "Notizen importieren (JSON)",
     "memo.clear": "Alle Notizen löschen",
@@ -653,7 +713,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "+{{count}} weitere",
     "memo.from_search_exists":
       "Die Notiz „{{name}}“ gibt es an diesem Ort schon (nicht erneut hinzugefügt)",
-    "memo.source": "Quelle:",
+    "memo.source": "Quellenangabe:",
     "memo.show_place_named": "Ort der Notiz „{{name}}“ auf der Karte zeigen",
     "memo.edit_named": "Notiz „{{name}}“ bearbeiten",
     "memo.not_saved":
@@ -669,6 +729,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "Die Datei ist zu groß. Es wurde nichts importiert",
     "memo.err_unknown": "Speichern nicht möglich",
     "memo.err_export": "Export nicht möglich",
+    "memo.edit": "Bearbeiten",
+    "memo.discard_confirm": "Nicht gespeicherte Notiz verwerfen?",
+    "memo.discard_yes": "Verwerfen",
+    "memo.keep_writing": "Weiterschreiben",
+    "memo.move_to_center": "In die Kartenmitte verschieben",
+    "memo.filter": "Notizen filtern",
+    "memo.filter_none": "Keine passenden Notizen",
+    "memo.undo": "Rückgängig",
+    "memo.restored": "Notiz „{{name}}“ wiederhergestellt",
     "control.search_markers": "Marker suchen",
     "search.placeholder_markers": "Marker auf dieser Karte suchen",
     "search.submit": "Suchen",
@@ -768,10 +837,31 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}-Taste: Durchsucht die Marker auf dieser Karte nach Name, Adresse und Beschreibung.",
     "html.help_etc_memo":
       "${memo.png}-Taste: Öffnet die Liste der Kartennotizen. Halten Sie die Karte gedrückt (mit der Maus: Rechtsklick) und wählen Sie „Hier Notiz hinzufügen“, um an dieser Stelle eine Kartennotiz zu hinterlassen. Notizen werden nur in diesem Browser auf diesem Gerät gespeichert.",
+    "html.help_find_title": "Orte suchen und Wegbeschreibung abrufen",
+    "html.help_find_places":
+      "Tippen Sie auf die ${search.png}-Taste und geben Sie einen Ortsnamen oder eine Adresse ein. Öffnen Sie eine Ergebniszeile, um den Ort auf der Karte zu sehen.",
+    "html.help_find_route":
+      "Tippen Sie auf die ${search.png}-Taste und geben Sie einen Ortsnamen oder eine Adresse ein. Öffnen Sie eine Ergebniszeile, um den Ort auf der Karte zu sehen oder eine Wegbeschreibung dorthin abzurufen.",
+    "html.help_find_markers":
+      "Tippen Sie auf die ${search.png}-Taste und geben Sie den Namen eines Markers auf der Karte ein. Öffnen Sie eine Ergebniszeile, um ihn auf der Karte zu sehen.",
+    "html.help_note_title": "Notizen hinterlassen",
+    "html.help_note_content":
+      "Halten Sie die Karte gedrückt (mit der Maus: Rechtsklick) und wählen Sie „Hier Notiz hinzufügen“, um dort eine Kartennotiz zu hinterlassen. Über die ${memo.png}-Taste sehen und bearbeiten Sie Ihre Notizen. Notizen werden nur in diesem Browser auf diesem Gerät gespeichert.",
+    "html.help_more": "Weiterlesen",
+    "html.help_less": "Weniger anzeigen",
+    "html.share_note":
+      "Geteilt werden nur die Kartenart und der angezeigte Ort. Nicht enthalten: {{items}}.",
+    "html.share_note_search": "Suchergebnisse",
+    "html.share_note_route": "Routen",
+    "html.share_note_memo": "Kartennotizen",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Marker und Kartentext",
+    "html.marker_list_title_text": "Marker und Kartentext",
+    "marker_list.layer_unnamed": "Marker",
     "html.help_poi_annotation":
-      "Auf der Karte können Texte wie übersetzte Ortsnamen oder kurze Erläuterungen (Beschriftungen) stehen. Tippen Sie auf eine Beschriftung mit Beschreibung, um ihre Sprechblase zu öffnen.",
+      "Auf der Karte können Texte wie übersetzte Ortsnamen oder kurze Erläuterungen (Kartentext) stehen. Tippen Sie auf einen Text mit Beschreibung, um seine Sprechblase zu öffnen.",
     "html.help_poi_annotation_list":
-      "Beschriftungen stehen in der Liste der ${marker_list.png}-Taste unter „Beschriftungen“; jede Ebene lässt sich ein- oder ausblenden.",
+      "Der Kartentext steht in der Liste der ${marker_list.png}-Taste unter „Kartentext“; jede Ebene lässt sich ein- oder ausblenden.",
     "html.help_etc_attr_cache":
       "Auf dem Bildschirm mit den Karteninformationen können Sie außerdem die Kacheln der angezeigten Karte gesammelt auf dieses Gerät laden und den Cache löschen.",
     "control.zoom_in": "Vergrößern",
@@ -789,14 +879,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "Notas del mapa",
     "memo.title": "Notas del mapa",
     "memo.layer_name": "Notas del mapa",
-    "annotation.layer_name": "Rótulos",
-    "annotation.badge": "Rótulos",
+    "annotation.layer_name": "Texto del mapa",
+    "annotation.badge": "Texto del mapa",
     "memo.untitled": "(Sin título)",
     "memo.show_on_map": "Mostrar en el mapa",
     "memo.add_center": "Añadir una nota en el centro del mapa",
     "memo.empty":
       "Aún no hay notas. Mantenga pulsado el mapa (con el ratón, clic derecho) y elija «Añadir una nota aquí», o use el botón de arriba para añadir una en el centro del mapa.",
-    "memo.more": "Exportar, importar y eliminar",
+    "memo.more": "Exportar, importar y eliminar todas",
     "memo.save_file": "Exportar notas (JSON)",
     "memo.load_file": "Importar notas (JSON)",
     "memo.clear": "Eliminar todas las notas",
@@ -850,7 +940,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "y {{count}} más",
     "memo.from_search_exists":
       "La nota «{{name}}» ya existe en este lugar (no se añadió de nuevo)",
-    "memo.source": "Fuente:",
+    "memo.source": "Atribución:",
     "memo.show_place_named": "Ver en el mapa el lugar de la nota «{{name}}»",
     "memo.edit_named": "Editar la nota «{{name}}»",
     "memo.not_saved":
@@ -866,6 +956,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "El archivo es demasiado grande. No se importó nada",
     "memo.err_unknown": "No se pudo guardar",
     "memo.err_export": "No se pudo exportar",
+    "memo.edit": "Editar",
+    "memo.discard_confirm": "¿Descartar la nota sin terminar?",
+    "memo.discard_yes": "Descartar",
+    "memo.keep_writing": "Seguir escribiendo",
+    "memo.move_to_center": "Mover al centro del mapa",
+    "memo.filter": "Filtrar notas",
+    "memo.filter_none": "Ninguna nota coincide",
+    "memo.undo": "Deshacer",
+    "memo.restored": "Se restauró la nota «{{name}}»",
     "control.search_markers": "Buscar marcadores",
     "search.placeholder_markers": "Buscar marcadores en este mapa",
     "search.submit": "Buscar",
@@ -965,10 +1064,31 @@ const OVERRIDES: Record<string, Dict> = {
       "Botón ${search.png}: busca los marcadores de este mapa por nombre, dirección y descripción.",
     "html.help_etc_memo":
       "Botón ${memo.png}: abre la lista de notas del mapa. Mantenga pulsado el mapa (con el ratón, clic derecho) y elija «Añadir una nota aquí» para dejar una nota del mapa en ese lugar. Las notas se guardan solo en este navegador de este dispositivo.",
+    "html.help_find_title": "Buscar lugares y obtener indicaciones",
+    "html.help_find_places":
+      "Pulse el botón ${search.png} e introduzca el nombre de un lugar o una dirección. Abra una fila de resultado para ver el lugar en el mapa.",
+    "html.help_find_route":
+      "Pulse el botón ${search.png} e introduzca el nombre de un lugar o una dirección. Abra una fila de resultado para ver el lugar en el mapa u obtener indicaciones para llegar.",
+    "html.help_find_markers":
+      "Pulse el botón ${search.png} e introduzca el nombre de un marcador del mapa. Abra una fila de resultado para verlo en el mapa.",
+    "html.help_note_title": "Dejar notas",
+    "html.help_note_content":
+      "Mantenga pulsado el mapa (con el ratón, clic derecho) y elija «Añadir una nota aquí» para dejar una nota del mapa en ese lugar. El botón ${memo.png} permite ver y editar sus notas. Las notas se guardan solo en este navegador de este dispositivo.",
+    "html.help_more": "Leer más",
+    "html.help_less": "Mostrar menos",
+    "html.share_note":
+      "Solo se comparten el tipo de mapa y el lugar que está viendo. No se incluyen: {{items}}.",
+    "html.share_note_search": "Resultados de búsqueda",
+    "html.share_note_route": "Rutas",
+    "html.share_note_memo": "Notas del mapa",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Marcadores y texto del mapa",
+    "html.marker_list_title_text": "Marcadores y texto del mapa",
+    "marker_list.layer_unnamed": "Marcadores",
     "html.help_poi_annotation":
-      "En el mapa puede haber textos como traducciones de topónimos o breves explicaciones (rótulos). Pulse un rótulo que tenga descripción para abrir su globo.",
+      "En el mapa puede haber textos como traducciones de topónimos o breves explicaciones (texto del mapa). Pulse un texto que tenga descripción para abrir su globo.",
     "html.help_poi_annotation_list":
-      "Los rótulos aparecen en la lista del botón ${marker_list.png} como «Rótulos», y cada capa se puede mostrar u ocultar.",
+      "El texto del mapa aparece en la lista del botón ${marker_list.png} como «Texto del mapa», y cada capa se puede mostrar u ocultar.",
     "html.help_etc_attr_cache":
       "En la pantalla de información del mapa también puede descargar de una vez las teselas del mapa mostrado en este dispositivo y borrar la caché.",
     "control.zoom_in": "Acercar",
@@ -986,14 +1106,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "Notes de la carte",
     "memo.title": "Notes de la carte",
     "memo.layer_name": "Notes de la carte",
-    "annotation.layer_name": "Libellés",
-    "annotation.badge": "Libellés",
+    "annotation.layer_name": "Texte de la carte",
+    "annotation.badge": "Texte de la carte",
     "memo.untitled": "(Sans titre)",
     "memo.show_on_map": "Afficher sur la carte",
     "memo.add_center": "Ajouter une note au centre de la carte",
     "memo.empty":
       "Aucune note pour le moment. Appuyez longuement sur la carte (clic droit à la souris) et choisissez « Ajouter une note ici », ou utilisez le bouton ci-dessus pour en ajouter une au centre de la carte.",
-    "memo.more": "Exporter, importer et supprimer",
+    "memo.more": "Exporter, importer et tout supprimer",
     "memo.save_file": "Exporter les notes (JSON)",
     "memo.load_file": "Importer des notes (JSON)",
     "memo.clear": "Supprimer toutes les notes",
@@ -1049,7 +1169,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "+{{count}} autres",
     "memo.from_search_exists":
       "La note « {{name}} » existe déjà à cet endroit (non ajoutée de nouveau)",
-    "memo.source": "Source :",
+    "memo.source": "Attribution :",
     "memo.show_place_named":
       "Voir sur la carte le lieu de la note « {{name}} »",
     "memo.edit_named": "Modifier la note « {{name}} »",
@@ -1067,6 +1187,15 @@ const OVERRIDES: Record<string, Dict> = {
       "Le fichier est trop volumineux. Rien n'a été importé",
     "memo.err_unknown": "Enregistrement impossible",
     "memo.err_export": "Export impossible",
+    "memo.edit": "Modifier",
+    "memo.discard_confirm": "Abandonner la note en cours ?",
+    "memo.discard_yes": "Abandonner",
+    "memo.keep_writing": "Continuer à écrire",
+    "memo.move_to_center": "Déplacer au centre de la carte",
+    "memo.filter": "Filtrer les notes",
+    "memo.filter_none": "Aucune note ne correspond",
+    "memo.undo": "Annuler",
+    "memo.restored": "Note « {{name}} » restaurée",
     "control.search_markers": "Rechercher des marqueurs",
     "search.placeholder_markers": "Rechercher des marqueurs sur cette carte",
     "search.submit": "Rechercher",
@@ -1170,10 +1299,31 @@ const OVERRIDES: Record<string, Dict> = {
       "Bouton ${search.png} : recherche les marqueurs de cette carte par nom, adresse et description.",
     "html.help_etc_memo":
       "Bouton ${memo.png} : ouvre la liste des notes de la carte. Appuyez longuement sur la carte (clic droit avec la souris) et choisissez « Ajouter une note ici » pour laisser une note de la carte à cet endroit. Les notes sont enregistrées uniquement dans ce navigateur, sur cet appareil.",
+    "html.help_find_title": "Chercher un lieu et obtenir un itinéraire",
+    "html.help_find_places":
+      "Touchez le bouton ${search.png} et saisissez un nom de lieu ou une adresse. Ouvrez une ligne de résultat pour voir le lieu sur la carte.",
+    "html.help_find_route":
+      "Touchez le bouton ${search.png} et saisissez un nom de lieu ou une adresse. Ouvrez une ligne de résultat pour voir le lieu sur la carte ou obtenir un itinéraire jusque-là.",
+    "html.help_find_markers":
+      "Touchez le bouton ${search.png} et saisissez le nom d’un marqueur de la carte. Ouvrez une ligne de résultat pour le voir sur la carte.",
+    "html.help_note_title": "Laisser des notes",
+    "html.help_note_content":
+      "Appuyez longuement sur la carte (clic droit à la souris) et choisissez « Ajouter une note ici » pour laisser une note de carte à cet endroit. Le bouton ${memo.png} permet de relire et de modifier vos notes. Les notes sont enregistrées uniquement dans ce navigateur, sur cet appareil.",
+    "html.help_more": "Lire la suite",
+    "html.help_less": "Réduire",
+    "html.share_note":
+      "Seuls le type de carte et le lieu affiché sont partagés. Non inclus : {{items}}.",
+    "html.share_note_search": "Résultats de recherche",
+    "html.share_note_route": "Itinéraires",
+    "html.share_note_memo": "Notes de la carte",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Marqueurs et texte de la carte",
+    "html.marker_list_title_text": "Marqueurs et texte de la carte",
+    "marker_list.layer_unnamed": "Marqueurs",
     "html.help_poi_annotation":
-      "La carte peut porter des textes tels que des traductions de noms de lieux ou de courtes explications (libellés). Touchez un libellé qui a une description pour ouvrir sa bulle.",
+      "La carte peut porter des textes tels que des traductions de noms de lieux ou de courtes explications (texte de la carte). Touchez un texte qui a une description pour ouvrir sa bulle.",
     "html.help_poi_annotation_list":
-      "Les libellés figurent dans la liste du bouton ${marker_list.png} sous « Libellés » ; chaque couche peut être affichée ou masquée.",
+      "Le texte de la carte figure dans la liste du bouton ${marker_list.png} sous « Texte de la carte » ; chaque calque peut être affiché ou masqué.",
     "html.help_etc_attr_cache":
       "L'écran d'informations de la carte permet aussi de télécharger en une fois les tuiles de la carte affichée sur cet appareil, et de vider le cache.",
     "control.zoom_in": "Zoom avant",
@@ -1191,14 +1341,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "Catatan peta",
     "memo.title": "Catatan peta",
     "memo.layer_name": "Catatan peta",
-    "annotation.layer_name": "Label",
-    "annotation.badge": "Label",
+    "annotation.layer_name": "Teks peta",
+    "annotation.badge": "Teks peta",
     "memo.untitled": "(Tanpa judul)",
     "memo.show_on_map": "Tampilkan di peta",
     "memo.add_center": "Tambah catatan di tengah peta",
     "memo.empty":
       "Belum ada catatan. Tekan lama pada peta (klik kanan dengan mouse) lalu pilih “Tambah catatan di sini”, atau gunakan tombol di atas untuk menambah catatan di tengah peta.",
-    "memo.more": "Ekspor, impor, dan hapus",
+    "memo.more": "Ekspor, impor, dan hapus semua",
     "memo.save_file": "Ekspor catatan (JSON)",
     "memo.load_file": "Impor catatan (JSON)",
     "memo.clear": "Hapus semua catatan",
@@ -1246,7 +1396,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "+{{count}} lainnya",
     "memo.from_search_exists":
       "Catatan “{{name}}” sudah ada di tempat ini (tidak ditambahkan lagi)",
-    "memo.source": "Sumber:",
+    "memo.source": "Atribusi:",
     "memo.show_place_named": "Lihat tempat catatan “{{name}}” di peta",
     "memo.edit_named": "Ubah catatan “{{name}}”",
     "memo.not_saved":
@@ -1262,6 +1412,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "File terlalu besar. Tidak ada yang diimpor",
     "memo.err_unknown": "Tidak dapat menyimpan",
     "memo.err_export": "Tidak dapat mengekspor",
+    "memo.edit": "Ubah",
+    "memo.discard_confirm": "Buang catatan yang belum selesai?",
+    "memo.discard_yes": "Buang",
+    "memo.keep_writing": "Lanjut menulis",
+    "memo.move_to_center": "Pindahkan ke tengah peta",
+    "memo.filter": "Saring catatan",
+    "memo.filter_none": "Tidak ada catatan yang cocok",
+    "memo.undo": "Urungkan",
+    "memo.restored": "Catatan “{{name}}” dipulihkan",
     "control.search_markers": "Cari penanda",
     "search.placeholder_markers": "Cari penanda di peta ini",
     "search.submit": "Cari",
@@ -1359,10 +1518,31 @@ const OVERRIDES: Record<string, Dict> = {
       "Tombol ${search.png}: mencari penanda di peta ini berdasarkan nama, alamat, dan deskripsi.",
     "html.help_etc_memo":
       "Tombol ${memo.png}: membuka daftar catatan peta. Tekan lama pada peta (klik kanan dengan mouse) lalu pilih “Tambah catatan di sini” untuk meninggalkan catatan peta di tempat itu. Catatan hanya disimpan di browser ini pada perangkat ini.",
+    "html.help_find_title": "Mencari tempat dan rute",
+    "html.help_find_places":
+      "Tekan tombol ${search.png} lalu masukkan nama tempat atau alamat. Buka baris hasil untuk melihat tempat itu di peta.",
+    "html.help_find_route":
+      "Tekan tombol ${search.png} lalu masukkan nama tempat atau alamat. Buka baris hasil untuk melihat tempat itu di peta atau mencari rute ke sana.",
+    "html.help_find_markers":
+      "Tekan tombol ${search.png} lalu masukkan nama penanda di peta. Buka baris hasil untuk melihatnya di peta.",
+    "html.help_note_title": "Meninggalkan catatan",
+    "html.help_note_content":
+      "Tekan lama peta (klik kanan dengan mouse) lalu pilih “Tambah catatan di sini” untuk meninggalkan catatan peta di tempat itu. Tombol ${memo.png} menampilkan dan mengubah catatan Anda. Catatan hanya disimpan di browser ini pada perangkat ini.",
+    "html.help_more": "Baca selengkapnya",
+    "html.help_less": "Tampilkan lebih sedikit",
+    "html.share_note":
+      "Yang dibagikan hanya jenis peta dan tempat yang sedang dilihat. Tidak termasuk: {{items}}.",
+    "html.share_note_search": "Hasil pencarian",
+    "html.share_note_route": "Rute",
+    "html.share_note_memo": "Catatan peta",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Penanda dan teks peta",
+    "html.marker_list_title_text": "Penanda dan teks peta",
+    "marker_list.layer_unnamed": "Penanda",
     "html.help_poi_annotation":
-      "Di peta mungkin ada teks seperti terjemahan nama tempat atau penjelasan singkat (label). Tekan label yang memiliki deskripsi untuk membuka gelembung infonya.",
+      "Di peta mungkin ada teks seperti terjemahan nama tempat atau penjelasan singkat (teks peta). Tekan teks yang memiliki deskripsi untuk membuka gelembung infonya.",
     "html.help_poi_annotation_list":
-      "Label tercantum sebagai “Label” dalam daftar tombol ${marker_list.png}, dan setiap lapisan dapat ditampilkan atau disembunyikan.",
+      "Teks peta tercantum sebagai “Teks peta” dalam daftar tombol ${marker_list.png}, dan setiap lapisan dapat ditampilkan atau disembunyikan.",
     "html.help_etc_attr_cache":
       "Di layar informasi peta, Anda juga dapat mengunduh sekaligus ubin peta yang ditampilkan ke perangkat ini dan menghapus cache.",
     "control.zoom_in": "Perbesar",
@@ -1380,14 +1560,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "지도 메모",
     "memo.title": "지도 메모",
     "memo.layer_name": "지도 메모",
-    "annotation.layer_name": "표기",
-    "annotation.badge": "표기",
+    "annotation.layer_name": "지도 글자",
+    "annotation.badge": "지도 글자",
     "memo.untitled": "(제목 없음)",
     "memo.show_on_map": "지도에 표시",
     "memo.add_center": "지도 중심에 메모 추가",
     "memo.empty":
       "아직 메모가 없습니다. 지도를 길게 누르고(마우스는 오른쪽 클릭) “여기에 메모 추가”를 선택하거나, 위의 버튼으로 지도 중심에 추가하세요.",
-    "memo.more": "내보내기·가져오기·삭제",
+    "memo.more": "내보내기·가져오기·모두 삭제",
     "memo.save_file": "메모 내보내기(JSON)",
     "memo.load_file": "메모 가져오기(JSON)",
     "memo.clear": "메모 모두 삭제",
@@ -1434,7 +1614,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "외 {{count}}건",
     "memo.from_search_exists":
       "메모 “{{name}}”은(는) 이 장소에 이미 있습니다(다시 추가하지 않았습니다)",
-    "memo.source": "출처:",
+    "memo.source": "저작자 표시:",
     "memo.show_place_named": "메모 “{{name}}”의 장소를 지도에서 보기",
     "memo.edit_named": "메모 “{{name}}” 편집",
     "memo.not_saved":
@@ -1450,6 +1630,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "파일이 너무 큽니다. 아무것도 가져오지 않았습니다",
     "memo.err_unknown": "저장할 수 없습니다",
     "memo.err_export": "내보낼 수 없습니다",
+    "memo.edit": "편집",
+    "memo.discard_confirm": "작성 중인 메모를 버릴까요?",
+    "memo.discard_yes": "버리기",
+    "memo.keep_writing": "계속 작성",
+    "memo.move_to_center": "지도 중심으로 이동",
+    "memo.filter": "메모 필터",
+    "memo.filter_none": "일치하는 메모가 없습니다",
+    "memo.undo": "실행 취소",
+    "memo.restored": "메모 “{{name}}”을(를) 복원했습니다",
     "control.search_markers": "마커 검색",
     "search.placeholder_markers": "이 지도의 마커 검색",
     "search.submit": "검색",
@@ -1545,10 +1734,31 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}버튼: 이 지도의 마커를 이름, 주소, 설명으로 검색합니다.",
     "html.help_etc_memo":
       "${memo.png}버튼: 지도 메모 목록을 엽니다. 지도를 길게 누르고(마우스는 오른쪽 클릭) ‘여기에 메모 추가’를 선택하면 그 위치에 지도 메모를 남길 수 있습니다. 메모는 이 기기의 이 브라우저에만 저장됩니다.",
+    "html.help_find_title": "장소 찾기·길 찾기",
+    "html.help_find_places":
+      "${search.png}버튼을 누르고 장소 이름이나 주소를 입력합니다. 결과 줄을 열면 지도에서 그 장소를 볼 수 있습니다.",
+    "html.help_find_route":
+      "${search.png}버튼을 누르고 장소 이름이나 주소를 입력합니다. 결과 줄을 열면 지도에서 그 장소를 보거나 그곳까지 가는 길을 찾을 수 있습니다.",
+    "html.help_find_markers":
+      "${search.png}버튼을 누르고 지도에 있는 마커의 이름을 입력합니다. 결과 줄을 열면 지도에서 그 마커를 볼 수 있습니다.",
+    "html.help_note_title": "메모 남기기",
+    "html.help_note_content":
+      "지도를 길게 누르고(마우스는 오른쪽 클릭) “여기에 메모 추가”를 선택하면 그 장소에 지도 메모를 남길 수 있습니다. ${memo.png}버튼으로 메모를 다시 보고 고칠 수 있습니다. 메모는 이 기기의 이 브라우저에만 저장됩니다.",
+    "html.help_more": "더 보기",
+    "html.help_less": "접기",
+    "html.share_note":
+      "공유되는 것은 지도의 종류와 보고 있는 장소입니다. 포함되지 않는 것: {{items}}.",
+    "html.share_note_search": "검색 결과",
+    "html.share_note_route": "경로",
+    "html.share_note_memo": "지도 메모",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "마커와 지도 글자 목록",
+    "html.marker_list_title_text": "마커와 지도 글자 목록",
+    "marker_list.layer_unnamed": "마커",
     "html.help_poi_annotation":
-      "지도 위에 지명의 번역이나 짧은 설명 같은 글자(표기)가 놓여 있는 경우가 있습니다. 설명이 있는 표기를 누르면 말풍선이 열립니다.",
+      "지도 위에 지명의 번역이나 짧은 설명 같은 글자(지도 글자)가 놓여 있는 경우가 있습니다. 설명이 있는 글자를 누르면 말풍선이 열립니다.",
     "html.help_poi_annotation_list":
-      "표기는 ${marker_list.png}버튼의 목록에 ‘표기’로 나열되며, 레이어별로 표시/숨기기를 전환할 수 있습니다.",
+      "지도 글자는 ${marker_list.png}버튼의 목록에 ‘지도 글자’로 나열되며, 레이어별로 표시/숨기기를 전환할 수 있습니다.",
     "html.help_etc_attr_cache":
       "지도 정보 화면에서는 표시 중인 지도의 타일을 이 기기에 일괄 다운로드하거나 캐시를 삭제할 수도 있습니다.",
     "control.zoom_in": "확대",
@@ -1566,14 +1776,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "บันทึกบนแผนที่",
     "memo.title": "บันทึกบนแผนที่",
     "memo.layer_name": "บันทึกบนแผนที่",
-    "annotation.layer_name": "ป้ายกำกับ",
-    "annotation.badge": "ป้ายกำกับ",
+    "annotation.layer_name": "ข้อความบนแผนที่",
+    "annotation.badge": "ข้อความบนแผนที่",
     "memo.untitled": "(ไม่มีชื่อเรื่อง)",
     "memo.show_on_map": "แสดงบนแผนที่",
     "memo.add_center": "เพิ่มบันทึกที่กึ่งกลางแผนที่",
     "memo.empty":
       "ยังไม่มีบันทึก กดค้างที่แผนที่ (ใช้เมาส์คลิกขวา) แล้วเลือก “เพิ่มบันทึกที่นี่” หรือใช้ปุ่มด้านบนเพื่อเพิ่มบันทึกที่กึ่งกลางแผนที่",
-    "memo.more": "ส่งออก นำเข้า และลบ",
+    "memo.more": "ส่งออก นำเข้า และลบทั้งหมด",
     "memo.save_file": "ส่งออกบันทึก (JSON)",
     "memo.load_file": "นำเข้าบันทึก (JSON)",
     "memo.clear": "ลบบันทึกทั้งหมด",
@@ -1619,7 +1829,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "และอีก {{count}} รายการ",
     "memo.from_search_exists":
       "มีบันทึก “{{name}}” ที่สถานที่นี้อยู่แล้ว (ไม่ได้เพิ่มซ้ำ)",
-    "memo.source": "แหล่งที่มา:",
+    "memo.source": "การระบุที่มา:",
     "memo.show_place_named": "ดูสถานที่ของบันทึก “{{name}}” บนแผนที่",
     "memo.edit_named": "แก้ไขบันทึก “{{name}}”",
     "memo.not_saved":
@@ -1635,6 +1845,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "ไฟล์ใหญ่เกินไป ไม่ได้นำเข้าอะไรเลย",
     "memo.err_unknown": "ไม่สามารถบันทึกได้",
     "memo.err_export": "ไม่สามารถส่งออกได้",
+    "memo.edit": "แก้ไข",
+    "memo.discard_confirm": "ทิ้งบันทึกที่เขียนค้างไว้หรือไม่",
+    "memo.discard_yes": "ทิ้ง",
+    "memo.keep_writing": "เขียนต่อ",
+    "memo.move_to_center": "ย้ายไปกลางแผนที่",
+    "memo.filter": "กรองบันทึก",
+    "memo.filter_none": "ไม่มีบันทึกที่ตรงกัน",
+    "memo.undo": "เลิกทำ",
+    "memo.restored": "กู้คืนบันทึก “{{name}}” แล้ว",
     "control.search_markers": "ค้นหาหมุด",
     "search.placeholder_markers": "ค้นหาหมุดบนแผนที่นี้",
     "search.submit": "ค้นหา",
@@ -1728,10 +1947,31 @@ const OVERRIDES: Record<string, Dict> = {
       "ปุ่ม ${search.png}: ค้นหาหมุดบนแผนที่นี้จากชื่อ ที่อยู่ และคำอธิบาย",
     "html.help_etc_memo":
       "ปุ่ม ${memo.png}: เปิดรายการบันทึกบนแผนที่ กดแผนที่ค้างไว้ (ถ้าใช้เมาส์ให้คลิกขวา) แล้วเลือก “เพิ่มบันทึกที่นี่” เพื่อทิ้งบันทึกบนแผนที่ไว้ที่ตำแหน่งนั้น บันทึกจะเก็บไว้ในเบราว์เซอร์นี้บนอุปกรณ์นี้เท่านั้น",
+    "html.help_find_title": "ค้นหาสถานที่และเส้นทาง",
+    "html.help_find_places":
+      "กดปุ่ม ${search.png} แล้วใส่ชื่อสถานที่หรือที่อยู่ เปิดแถวผลลัพธ์เพื่อดูสถานที่นั้นบนแผนที่",
+    "html.help_find_route":
+      "กดปุ่ม ${search.png} แล้วใส่ชื่อสถานที่หรือที่อยู่ เปิดแถวผลลัพธ์เพื่อดูสถานที่นั้นบนแผนที่ หรือค้นหาเส้นทางไปที่นั่น",
+    "html.help_find_markers":
+      "กดปุ่ม ${search.png} แล้วใส่ชื่อหมุดบนแผนที่ เปิดแถวผลลัพธ์เพื่อดูหมุดนั้นบนแผนที่",
+    "html.help_note_title": "การจดบันทึก",
+    "html.help_note_content":
+      "กดค้างที่แผนที่ (ใช้เมาส์คลิกขวา) แล้วเลือก “เพิ่มบันทึกที่นี่” เพื่อฝากบันทึกบนแผนที่ไว้ที่ตำแหน่งนั้น ปุ่ม ${memo.png} ใช้ดูและแก้ไขบันทึก บันทึกจะถูกเก็บไว้ในเบราว์เซอร์นี้บนอุปกรณ์นี้เท่านั้น",
+    "html.help_more": "อ่านต่อ",
+    "html.help_less": "ย่อ",
+    "html.share_note":
+      "สิ่งที่แชร์คือชนิดของแผนที่และตำแหน่งที่กำลังดูเท่านั้น ไม่รวม: {{items}}",
+    "html.share_note_search": "ผลการค้นหา",
+    "html.share_note_route": "เส้นทาง",
+    "html.share_note_memo": "บันทึกบนแผนที่",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "หมุดและข้อความบนแผนที่",
+    "html.marker_list_title_text": "หมุดและข้อความบนแผนที่",
+    "marker_list.layer_unnamed": "หมุด",
     "html.help_poi_annotation":
-      "บนแผนที่อาจมีข้อความ เช่น คำแปลชื่อสถานที่หรือคำอธิบายสั้น ๆ (ป้ายกำกับ) วางอยู่ แตะป้ายกำกับที่มีคำอธิบายเพื่อเปิดกล่องข้อความ",
+      "บนแผนที่อาจมีข้อความ เช่น คำแปลชื่อสถานที่หรือคำอธิบายสั้น ๆ (ข้อความบนแผนที่) วางอยู่ แตะข้อความที่มีคำอธิบายเพื่อเปิดกล่องข้อความ",
     "html.help_poi_annotation_list":
-      "ป้ายกำกับจะอยู่ในรายการของปุ่ม ${marker_list.png} ในชื่อ “ป้ายกำกับ” และสลับแสดง/ซ่อนได้ทีละเลเยอร์",
+      "ข้อความบนแผนที่จะอยู่ในรายการของปุ่ม ${marker_list.png} ในชื่อ “ข้อความบนแผนที่” และสลับแสดง/ซ่อนได้ทีละเลเยอร์",
     "html.help_etc_attr_cache":
       "ในหน้าข้อมูลแผนที่ ยังดาวน์โหลดไทล์ของแผนที่ที่แสดงอยู่ลงในอุปกรณ์นี้พร้อมกันทั้งหมด และลบแคชได้ด้วย",
     "control.zoom_in": "ซูมเข้า",
@@ -1749,14 +1989,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "Ghi chú bản đồ",
     "memo.title": "Ghi chú bản đồ",
     "memo.layer_name": "Ghi chú bản đồ",
-    "annotation.layer_name": "Nhãn",
-    "annotation.badge": "Nhãn",
+    "annotation.layer_name": "Chữ trên bản đồ",
+    "annotation.badge": "Chữ trên bản đồ",
     "memo.untitled": "(Không có tiêu đề)",
     "memo.show_on_map": "Hiển thị trên bản đồ",
     "memo.add_center": "Thêm ghi chú ở giữa bản đồ",
     "memo.empty":
       "Chưa có ghi chú nào. Nhấn giữ trên bản đồ (dùng chuột thì nhấp chuột phải) rồi chọn “Thêm ghi chú tại đây”, hoặc dùng nút phía trên để thêm ghi chú ở giữa bản đồ.",
-    "memo.more": "Xuất, nhập và xóa",
+    "memo.more": "Xuất, nhập và xóa tất cả",
     "memo.save_file": "Xuất ghi chú (JSON)",
     "memo.load_file": "Nhập ghi chú (JSON)",
     "memo.clear": "Xóa tất cả ghi chú",
@@ -1803,7 +2043,7 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.sources_more": "và {{count}} mục khác",
     "memo.from_search_exists":
       "Ghi chú “{{name}}” đã có ở nơi này (không thêm lại)",
-    "memo.source": "Nguồn:",
+    "memo.source": "Ghi công:",
     "memo.show_place_named": "Xem trên bản đồ vị trí của ghi chú “{{name}}”",
     "memo.edit_named": "Sửa ghi chú “{{name}}”",
     "memo.not_saved":
@@ -1819,6 +2059,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "Tệp quá lớn. Chưa nhập gì cả",
     "memo.err_unknown": "Không thể lưu",
     "memo.err_export": "Không thể xuất",
+    "memo.edit": "Sửa",
+    "memo.discard_confirm": "Bỏ ghi chú đang viết dở?",
+    "memo.discard_yes": "Bỏ",
+    "memo.keep_writing": "Viết tiếp",
+    "memo.move_to_center": "Chuyển đến giữa bản đồ",
+    "memo.filter": "Lọc ghi chú",
+    "memo.filter_none": "Không có ghi chú phù hợp",
+    "memo.undo": "Hoàn tác",
+    "memo.restored": "Đã khôi phục ghi chú “{{name}}”",
     "control.search_markers": "Tìm điểm đánh dấu",
     "search.placeholder_markers": "Tìm điểm đánh dấu trên bản đồ này",
     "search.submit": "Tìm kiếm",
@@ -1916,10 +2165,31 @@ const OVERRIDES: Record<string, Dict> = {
       "Nút ${search.png}: Tìm các điểm đánh dấu trên bản đồ này theo tên, địa chỉ và mô tả.",
     "html.help_etc_memo":
       "Nút ${memo.png}: Mở danh sách ghi chú bản đồ. Nhấn giữ trên bản đồ (với chuột thì nhấp phải) rồi chọn “Thêm ghi chú tại đây” để để lại ghi chú bản đồ ở vị trí đó. Ghi chú chỉ được lưu trong trình duyệt này trên thiết bị này.",
+    "html.help_find_title": "Tìm địa điểm và chỉ đường",
+    "html.help_find_places":
+      "Nhấn nút ${search.png} rồi nhập tên địa điểm hoặc địa chỉ. Mở một dòng kết quả để xem địa điểm đó trên bản đồ.",
+    "html.help_find_route":
+      "Nhấn nút ${search.png} rồi nhập tên địa điểm hoặc địa chỉ. Mở một dòng kết quả để xem địa điểm đó trên bản đồ hoặc chỉ đường đến đó.",
+    "html.help_find_markers":
+      "Nhấn nút ${search.png} rồi nhập tên một điểm đánh dấu trên bản đồ. Mở một dòng kết quả để xem điểm đó trên bản đồ.",
+    "html.help_note_title": "Để lại ghi chú",
+    "html.help_note_content":
+      "Nhấn giữ bản đồ (chuột phải nếu dùng chuột) rồi chọn “Thêm ghi chú tại đây” để để lại ghi chú bản đồ tại vị trí đó. Nút ${memo.png} giúp xem và sửa ghi chú. Ghi chú chỉ được lưu trong trình duyệt này trên thiết bị này.",
+    "html.help_more": "Xem thêm",
+    "html.help_less": "Thu gọn",
+    "html.share_note":
+      "Chỉ chia sẻ loại bản đồ và vị trí đang xem. Không bao gồm: {{items}}.",
+    "html.share_note_search": "Kết quả tìm kiếm",
+    "html.share_note_route": "Tuyến đường",
+    "html.share_note_memo": "Ghi chú bản đồ",
+    "html.share_note_sep": ", ",
+    "control.marker_list_text": "Điểm đánh dấu và chữ trên bản đồ",
+    "html.marker_list_title_text": "Điểm đánh dấu và chữ trên bản đồ",
+    "marker_list.layer_unnamed": "Điểm đánh dấu",
     "html.help_poi_annotation":
-      "Trên bản đồ có thể có các dòng chữ như bản dịch tên địa danh hoặc lời giải thích ngắn (nhãn). Nhấn vào nhãn có phần mô tả để mở bong bóng thông tin.",
+      "Trên bản đồ có thể có các dòng chữ như bản dịch tên địa danh hoặc lời giải thích ngắn (chữ trên bản đồ). Nhấn vào chữ có phần mô tả để mở bong bóng thông tin.",
     "html.help_poi_annotation_list":
-      "Các nhãn được liệt kê là “Nhãn” trong danh sách của nút ${marker_list.png}, và có thể bật/tắt hiển thị cho từng lớp.",
+      "Chữ trên bản đồ được liệt kê là “Chữ trên bản đồ” trong danh sách của nút ${marker_list.png}, và có thể bật/tắt hiển thị cho từng lớp.",
     "html.help_etc_attr_cache":
       "Trong màn hình thông tin bản đồ, bạn cũng có thể tải hàng loạt các ô của bản đồ đang hiển thị về thiết bị này và xóa bộ nhớ đệm.",
     "control.zoom_in": "Phóng to",
@@ -1937,14 +2207,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "地图备忘",
     "memo.title": "地图备忘",
     "memo.layer_name": "地图备忘",
-    "annotation.layer_name": "标注",
-    "annotation.badge": "标注",
+    "annotation.layer_name": "地图文字",
+    "annotation.badge": "地图文字",
     "memo.untitled": "（无标题）",
     "memo.show_on_map": "在地图上显示",
     "memo.add_center": "在地图中心添加备忘",
     "memo.empty":
       "还没有备忘。长按地图（鼠标请右键单击），选择“在此添加备忘”，或使用上方按钮在地图中心添加。",
-    "memo.more": "导出、导入和删除",
+    "memo.more": "导出、导入和全部删除",
     "memo.save_file": "导出备忘（JSON）",
     "memo.load_file": "导入备忘（JSON）",
     "memo.clear": "删除所有备忘",
@@ -1988,7 +2258,7 @@ const OVERRIDES: Record<string, Dict> = {
       "备忘最多 {{count}} 条。删除不需要的备忘后即可继续添加",
     "memo.sources_more": "另有 {{count}} 条",
     "memo.from_search_exists": "备忘“{{name}}”在此处已存在（未重复添加）",
-    "memo.source": "出处：",
+    "memo.source": "署名：",
     "memo.show_place_named": "在地图上查看备忘“{{name}}”的位置",
     "memo.edit_named": "编辑备忘“{{name}}”",
     "memo.not_saved": "备忘“{{name}}”无法保存到此设备。关闭此页面后将丢失",
@@ -2001,6 +2271,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "文件过大。未导入任何内容",
     "memo.err_unknown": "无法保存",
     "memo.err_export": "无法导出",
+    "memo.edit": "编辑",
+    "memo.discard_confirm": "要放弃未写完的备忘吗？",
+    "memo.discard_yes": "放弃",
+    "memo.keep_writing": "继续编辑",
+    "memo.move_to_center": "移到地图中心",
+    "memo.filter": "筛选备忘",
+    "memo.filter_none": "没有符合的备忘",
+    "memo.undo": "撤销",
+    "memo.restored": "已恢复备忘“{{name}}”",
     "control.search_markers": "搜索标记",
     "search.placeholder_markers": "搜索此地图上的标记",
     "search.submit": "搜索",
@@ -2090,10 +2369,31 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}按钮：按名称、地址和说明搜索此地图上的标记。",
     "html.help_etc_memo":
       "${memo.png}按钮：打开地图备忘的列表。长按地图（用鼠标则右键单击）并选择“在此添加备忘”，即可在该位置留下地图备忘。备忘只保存在这台设备的这个浏览器中。",
+    "html.help_find_title": "查找地点・查询路线",
+    "html.help_find_places":
+      "点击${search.png}按钮，输入地点名称或地址。展开结果行，即可在地图上查看该地点。",
+    "html.help_find_route":
+      "点击${search.png}按钮，输入地点名称或地址。展开结果行，即可在地图上查看该地点，或查询前往的路线。",
+    "html.help_find_markers":
+      "点击${search.png}按钮，输入地图上标记的名称。展开结果行，即可在地图上查看该标记。",
+    "html.help_note_title": "留下备忘",
+    "html.help_note_content":
+      "长按地图（鼠标为右键单击），选择“在此添加备忘”，即可在该位置留下地图备忘。通过${memo.png}按钮可以查看和修改备忘。备忘只保存在此设备的此浏览器中。",
+    "html.help_more": "展开",
+    "html.help_less": "收起",
+    "html.share_note":
+      "分享的只有地图类型和当前查看的位置。不包括：{{items}}。",
+    "html.share_note_search": "搜索结果",
+    "html.share_note_route": "路线",
+    "html.share_note_memo": "地图备忘",
+    "html.share_note_sep": "、",
+    "control.marker_list_text": "标记和地图文字",
+    "html.marker_list_title_text": "标记和地图文字",
+    "marker_list.layer_unnamed": "标记",
     "html.help_poi_annotation":
-      "地图上可能放有地名译文或简短说明等文字（标注）。点击带有说明的标注，会打开气泡。",
+      "地图上可能放有地名译文或简短说明等文字（地图文字）。点击带有说明的文字，会打开气泡。",
     "html.help_poi_annotation_list":
-      "标注会以“标注”之名列在${marker_list.png}按钮的列表中，可按图层切换显示/隐藏。",
+      "地图文字会以“地图文字”之名列在${marker_list.png}按钮的列表中，可按图层切换显示/隐藏。",
     "html.help_etc_attr_cache":
       "在地图信息界面中，还可以把显示中地图的瓦片批量下载到本设备，也可以删除缓存。",
     "control.zoom_in": "放大",
@@ -2111,14 +2411,14 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.control": "地圖備忘",
     "memo.title": "地圖備忘",
     "memo.layer_name": "地圖備忘",
-    "annotation.layer_name": "標註",
-    "annotation.badge": "標註",
+    "annotation.layer_name": "地圖文字",
+    "annotation.badge": "地圖文字",
     "memo.untitled": "（無標題）",
     "memo.show_on_map": "在地圖上顯示",
     "memo.add_center": "在地圖中心新增備忘",
     "memo.empty":
       "還沒有備忘。長按地圖（滑鼠請按右鍵），選擇「在此新增備忘」，或使用上方按鈕在地圖中心新增。",
-    "memo.more": "匯出、匯入與刪除",
+    "memo.more": "匯出、匯入與全部刪除",
     "memo.save_file": "匯出備忘（JSON）",
     "memo.load_file": "匯入備忘（JSON）",
     "memo.clear": "刪除所有備忘",
@@ -2162,7 +2462,7 @@ const OVERRIDES: Record<string, Dict> = {
       "備忘最多 {{count}} 則。刪除不需要的備忘後即可繼續加入",
     "memo.sources_more": "另有 {{count}} 則",
     "memo.from_search_exists": "備忘「{{name}}」在此處已存在（未重複加入）",
-    "memo.source": "出處：",
+    "memo.source": "署名：",
     "memo.show_place_named": "在地圖上查看備忘「{{name}}」的位置",
     "memo.edit_named": "編輯備忘「{{name}}」",
     "memo.not_saved": "備忘「{{name}}」無法儲存到此裝置。關閉此頁面後將消失",
@@ -2175,6 +2475,15 @@ const OVERRIDES: Record<string, Dict> = {
     "memo.err_too_large": "檔案過大。未匯入任何內容",
     "memo.err_unknown": "無法儲存",
     "memo.err_export": "無法匯出",
+    "memo.edit": "編輯",
+    "memo.discard_confirm": "要捨棄未寫完的備忘嗎？",
+    "memo.discard_yes": "捨棄",
+    "memo.keep_writing": "繼續編輯",
+    "memo.move_to_center": "移到地圖中心",
+    "memo.filter": "篩選備忘",
+    "memo.filter_none": "沒有符合的備忘",
+    "memo.undo": "復原",
+    "memo.restored": "已還原備忘「{{name}}」",
     "control.search_markers": "搜尋標記",
     "search.placeholder_markers": "搜尋此地圖上的標記",
     "search.submit": "搜尋",
@@ -2264,10 +2573,31 @@ const OVERRIDES: Record<string, Dict> = {
       "${search.png}按鈕：依名稱、地址和說明搜尋此地圖上的標記。",
     "html.help_etc_memo":
       "${memo.png}按鈕：開啟地圖備忘的清單。長按地圖（使用滑鼠則按右鍵），選擇「在此新增備忘」，即可在該位置留下地圖備忘。備忘只會儲存在這台裝置的這個瀏覽器中。",
+    "html.help_find_title": "尋找地點・查詢路線",
+    "html.help_find_places":
+      "點按${search.png}按鈕，輸入地點名稱或地址。展開結果列，即可在地圖上查看該地點。",
+    "html.help_find_route":
+      "點按${search.png}按鈕，輸入地點名稱或地址。展開結果列，即可在地圖上查看該地點，或查詢前往的路線。",
+    "html.help_find_markers":
+      "點按${search.png}按鈕，輸入地圖上標記的名稱。展開結果列，即可在地圖上查看該標記。",
+    "html.help_note_title": "留下備忘",
+    "html.help_note_content":
+      "長按地圖（滑鼠為按右鍵），選擇「在此新增備忘」，即可在該位置留下地圖備忘。透過${memo.png}按鈕可以查看和修改備忘。備忘只儲存在此裝置的此瀏覽器中。",
+    "html.help_more": "展開",
+    "html.help_less": "收合",
+    "html.share_note":
+      "分享的只有地圖種類和目前檢視的位置。不包括：{{items}}。",
+    "html.share_note_search": "搜尋結果",
+    "html.share_note_route": "路線",
+    "html.share_note_memo": "地圖備忘",
+    "html.share_note_sep": "、",
+    "control.marker_list_text": "標記和地圖文字",
+    "html.marker_list_title_text": "標記和地圖文字",
+    "marker_list.layer_unnamed": "標記",
     "html.help_poi_annotation":
-      "地圖上可能放有地名譯文或簡短說明等文字（標註）。點按附有說明的標註，會開啟氣泡視窗。",
+      "地圖上可能放有地名譯文或簡短說明等文字（地圖文字）。點按附有說明的文字，會開啟氣泡視窗。",
     "html.help_poi_annotation_list":
-      "標註會以「標註」之名列在${marker_list.png}按鈕的清單中，可依圖層切換顯示／隱藏。",
+      "地圖文字會以「地圖文字」之名列在${marker_list.png}按鈕的清單中，可按圖層切換顯示/隱藏。",
     "html.help_etc_attr_cache":
       "在地圖資訊畫面中，也可以將顯示中地圖的圖磚批次下載到本裝置，並可刪除快取。",
     "control.zoom_in": "放大",

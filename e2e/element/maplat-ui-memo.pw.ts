@@ -785,4 +785,50 @@ test.describe("地図メモ（狭い画面・タッチ）", () => {
     await expect(editor(page)).toBeHidden();
     await expect(list(page)).toBeVisible();
   });
+  test("指の端末: 一覧と編集のボタン・スイッチ・閉じるは 44px 以上。横向き（低い画面）でも保存のボタンが見え、書きかけは背景を押しても消えない", async ({
+    page
+  }) => {
+    await guardNetwork(page);
+    await openPage(page);
+    await touchHold(page, 150, 500);
+    await menuItem(page).tap();
+    await titleInput(page).fill("大きさの確認");
+    await save(page).tap();
+    await waitMemoStored(page, 1);
+    await memoButton(page).tap();
+    await expect(list(page)).toBeVisible();
+    for (const selector of [
+      '[part="memo-modal"] .close',
+      '[part="memo-add-center"]',
+      '[part="memo-item-edit"]',
+      '[part="memo-item-show"]',
+      '[part="memo-visible"] .switch',
+      ".memo-more-summary"
+    ]) {
+      const box = (await page.locator(selector).first().boundingBox())!;
+      expect(box.height, `${selector} height`).toBeGreaterThanOrEqual(43.5);
+      expect(box.width, `${selector} width`).toBeGreaterThanOrEqual(43.5);
+    }
+
+    // 横向き（高さ 390）の編集: 本文は 3 行、保存のボタンが画面の中にある
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator('[part="memo-item-edit"]').first().tap();
+    await expect(editor(page)).toBeVisible();
+    const body = (await bodyInput(page).boundingBox())!;
+    expect(body.height).toBeLessThan(110);
+    const saveBox = (await save(page).boundingBox())!;
+    expect(saveBox.y).toBeGreaterThanOrEqual(0);
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(390);
+    await shot(page, "memo-land-editor");
+
+    // 書きかけは、暗い所を押しても閉じない。キャンセルでは確かめる
+    await titleInput(page).fill("書きかけに変えた");
+    await page.mouse.click(5, 5);
+    await expect(editor(page)).toBeVisible();
+    await page.locator('[part="memo-cancel"]').tap();
+    await expect(page.locator('[part="memo-discard"]')).toBeVisible();
+    await page.locator('[part="memo-discard-no"]').tap();
+    await expect(editor(page)).toBeVisible();
+    await expect(titleInput(page)).toHaveValue("書きかけに変えた");
+  });
 });

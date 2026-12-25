@@ -140,7 +140,7 @@ Map authors can also put labels of their own on the map — translations of plac
 names, short explanations — as **annotation layers**. They are written in the app's
 setting file under `annotations`, separate from the POI layers, and shown as text on
 the map. They follow the app's language, can be limited to a zoom range, and appear
-in the marker list (with a "Labels" tag) with a switch of their own, so they can be
+in the marker list (with a "Map text" tag) with a switch of their own, so they can be
 shown and hidden apart from your POI layers. (The notes above belong to the user and
 stay on the device; annotations belong to the map author and are delivered with the
 app.) The text on the map is plain text; the explanation (`desc`) is the same

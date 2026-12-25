@@ -127,7 +127,7 @@ for (const [label, viewport] of [
       const [memo] = await storedMemos(page);
       expect(memo.title).toBe("見本城跡");
       expect(memo.body).toContain("見本市城町");
-      expect(memo.body).toContain("出典: © 見本の地図データ");
+      expect(memo.body).toContain("帰属表記: © 見本の地図データ");
       expect(memo.lnglat[0]).toBeCloseTo(139.5352, 4);
       expect(memo.lnglat[1]).toBeCloseTo(36.2462, 4);
       await shot(page, `search-memo-${label}-2-added`);
