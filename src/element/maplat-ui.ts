@@ -503,6 +503,9 @@ const REVEAL_POLL_MS = 60;
 const REVEAL_QUIET_MS = 240;
 const REVEAL_MIN_MS = 420;
 const REVEAL_WAIT_MAX_MS = 2500;
+/** 選んだ場所が目標の中央から、これ以内（px）なら寄せ直さない・寄せ直しの測り直しの最大の回数。 */
+const REVEAL_TOLERANCE_PX = 8;
+const REVEAL_MAX_ROUNDS = 4;
 /**
  * 検索の印（提供元の結果のマーカー・当たったマーカーを囲む輪）を描く、予約の POI のレイヤーの id。
  * マーカー一覧・マーカーの検索の対象からは除く。
@@ -1085,7 +1088,7 @@ export class MaplatUiElement extends BaseElement {
         setHideMarker: flag => this.setHideMarker(flag),
         selectMarker: id => {
           this.#selectMarker(id);
-          this.#revealSearchSelection();
+          this.#revealSearchSelection(id);
         },
         unselectMarker: () => this.#unselect(),
         openMarker: id => this.openMarker(id),
@@ -1109,6 +1112,12 @@ export class MaplatUiElement extends BaseElement {
         hasMemo: seed => this.#memo.hasFromPlace(seed)
       }
     );
+    // 板の高さは、行を開く・経路の中身が替わる・詳しい道順を開くなどで変わる。下から出る板の上へ上げた
+    // 帰属表記の箱と、まわりの部品の配置を、板の大きさに合わせ直す
+    if (typeof ResizeObserver !== "undefined")
+      new ResizeObserver(() => {
+        if (this.#search.isOpen) this.#syncSearchLayout();
+      }).observe(this.#search.element);
     this.#memo = new MemoController(this.#root, {
       get currentLang() {
         return self.currentLang;
@@ -3099,6 +3108,16 @@ export class MaplatUiElement extends BaseElement {
         return app.handleGPS(!app.gpsEnabled);
       })
     );
+    // 検索の板の外での操作（地図の移動・拡大・キー）を数える（選んだ場所の寄せ直しの途中で動かされたら、やめる）
+    const noteUserMove = (evt: Event) => {
+      if (!evt.composedPath().includes(this.#search.element))
+        this.#userMoveCount++;
+    };
+    for (const type of ["pointerdown", "wheel", "keydown"])
+      el.frame.addEventListener(type, noteUserMove, {
+        capture: true,
+        passive: true
+      });
     el.slider.addEventListener("pointerdown", () => {
       this.#sliderDragging = true;
     });
@@ -4186,71 +4205,128 @@ export class MaplatUiElement extends BaseElement {
     } else app.style.removeProperty("--maplat-attribution-bottom");
   }
 
+  /** 板に隠れていない範囲（画面上の座標）。板が閉じていれば地図の全体。 */
+  #visibleRect(map: DOMRect): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  } {
+    const { top, right } = map;
+    let { left, bottom } = map;
+    if (this.#search.isOpen) {
+      const panel = this.#search.element.getBoundingClientRect();
+      if (panel.width > 0) {
+        if (this.#searchIsSheet()) bottom = Math.min(bottom, panel.top);
+        else left = Math.max(left, panel.right);
+      }
+    }
+    return { left, top, right, bottom };
+  }
+
+  /** 視点が一定の間（QUIET）動かなくなり、動き始める時間（MIN）が過ぎるのを待つ（上限あり）。 */
+  #untilViewSettled(
+    app: MaplatAppElement,
+    isStale: () => boolean,
+    minMs = REVEAL_MIN_MS
+  ) {
+    return new Promise<boolean>(resolve => {
+      let last = "";
+      const startedAt = performance.now();
+      let changedAt = startedAt;
+      const tick = () => {
+        if (isStale()) return resolve(false);
+        const at = performance.now();
+        const now = JSON.stringify(app.getViewpoint?.() ?? null);
+        if (now !== last) changedAt = at;
+        last = now;
+        const settled =
+          at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= minMs;
+        if (settled || at - startedAt >= REVEAL_WAIT_MAX_MS)
+          return resolve(true);
+        setTimeout(tick, REVEAL_POLL_MS);
+      };
+      setTimeout(tick, REVEAL_POLL_MS);
+    });
+  }
+
   /** 選んだ場所を寄せる要求の通し番号（新しい要求が来たら、古い答えは捨てる）。 */
   #revealSeq = 0;
+  /** 利用者が板の外で地図を動かした回数（寄せ直しの途中で動かされたら、そこでやめる）。 */
+  #userMoveCount = 0;
 
   /**
    * 検索で場所を選んだとき、地図が寄せた中央（枠の中央）が板の下に入るので、板に隠れていない範囲の中央へ
-   * 寄せ直す。板の大きさは実寸で測る（幅・高さを決め打ちしない）。層 A が選んだ後の中央は、枠の中央にある
-   * ので、その点を「隠れていない範囲の中央」へ動かすには、枠の中央を挟んで反対側の点を新しい中心にする。
+   * 寄せ直す。板の大きさは実寸で測る（幅・高さを決め打ちしない）。層 A の動きの長さは分からないので、
+   * 動きが止まるのを待って選んだ場所の画面上の位置を測り、中央から離れていれば動かして、もう一度測る
+   * （層 A の動きに上書きされても、次の測り直しで直る。数回まで。途中で利用者が地図を動かしたら、やめる）。
+   * 場所の位置が分からない印（x・y だけ）は、層 A が枠の中央へ寄せた、として 1 回だけ動かす。
    */
-  #revealSearchSelection() {
+  #revealSearchSelection(id: string) {
     const app = this.#app;
     if (!app || !this.#appReady || !this.#search.isOpen) return;
     if (typeof app.clientPointToLngLat !== "function") return;
     const seq = ++this.#revealSeq;
-    // 層 A は選んだマーカーへ、少し遅れて動き始め、動きながら寄せる。視点が一定の間（QUIET）動かなくなり、
-    // かつ動き始める時間（MIN）が過ぎるのを待ってから測る
-    let last = "";
-    const startedAt = performance.now();
-    let changedAt = startedAt;
-    const tick = () => {
-      if (seq !== this.#revealSeq || !this.#search.isOpen) return;
-      const at = performance.now();
-      const now = JSON.stringify(app.getViewpoint?.() ?? null);
-      if (now !== last) changedAt = at;
-      last = now;
-      const settled =
-        at - changedAt >= REVEAL_QUIET_MS && at - startedAt >= REVEAL_MIN_MS;
-      if (!settled && at - startedAt < REVEAL_WAIT_MAX_MS) {
-        setTimeout(tick, REVEAL_POLL_MS);
+    const moved0 = this.#userMoveCount;
+    const stale = () =>
+      seq !== this.#revealSeq || moved0 !== this.#userMoveCount;
+    let known: [number, number] | undefined;
+    try {
+      const lnglat = app.getMarker(id)?.lnglat;
+      if (Array.isArray(lnglat) && Number.isFinite(lnglat[0]))
+        known = [lnglat[0], lnglat[1]];
+    } catch {
+      known = undefined;
+    }
+    const step = async (round: number): Promise<void> => {
+      if (
+        !(await this.#untilViewSettled(
+          app,
+          stale,
+          round === 0 ? REVEAL_MIN_MS : 0
+        ))
+      )
         return;
+      if (!this.#search.isOpen) return;
+      const map = app.getBoundingClientRect();
+      if (
+        map.width === 0 ||
+        this.#search.element.getBoundingClientRect().width === 0
+      )
+        return;
+      const { left, top, right, bottom } = this.#visibleRect(map);
+      // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
+      if (right - left < 120 || bottom - top < 120) return;
+      const tx = (left + right) / 2;
+      const ty = (top + bottom) / 2;
+      const cx = (map.left + map.right) / 2;
+      const cy = (map.top + map.bottom) / 2;
+      let px = cx;
+      let py = cy;
+      if (known) {
+        const at = await app.lngLatToClientPoint(known[0], known[1]);
+        if (at) {
+          px = at.x;
+          py = at.y;
+        }
       }
-      this.#moveSelectionToVisibleCenter(app, seq);
+      if (stale()) return;
+      if (Math.hypot(tx - px, ty - py) < REVEAL_TOLERANCE_PX) return;
+      // いまの中心を、選んだ場所が目標へ動くだけずらす（選んだ場所が px から tx へ動く中心は、c + (p - t)）
+      const center = await app.clientPointToLngLat(cx + px - tx, cy + py - ty);
+      if (!center || stale()) return;
+      this.#call("setViewpoint", a =>
+        a.setViewpoint({
+          longitude: center.longitude,
+          latitude: center.latitude
+        })
+      );
+      // 位置の分かる印だけ、測り直す（分からない印は 1 回で終える）
+      if (known && round + 1 < REVEAL_MAX_ROUNDS) await step(round + 1);
     };
-    setTimeout(tick, REVEAL_POLL_MS);
-  }
-
-  /** 枠の中央にある選んだ場所を、板に隠れていない範囲の中央へ動かす（#revealSearchSelection の後半）。 */
-  #moveSelectionToVisibleCenter(app: MaplatAppElement, seq: number) {
-    const map = app.getBoundingClientRect();
-    const panel = this.#search.element.getBoundingClientRect();
-    if (map.width === 0 || panel.width === 0) return;
-    const { top, right } = map;
-    let { left, bottom } = map;
-    if (this.#searchIsSheet()) bottom = Math.min(bottom, panel.top);
-    else left = Math.max(left, panel.right);
-    // 隠れていない範囲が狭すぎるなら、寄せない（かえって中央から離れる）
-    if (right - left < 120 || bottom - top < 120) return;
-    const tx = (left + right) / 2;
-    const ty = (top + bottom) / 2;
-    const cx = (map.left + map.right) / 2;
-    const cy = (map.top + map.bottom) / 2;
-    if (Math.hypot(tx - cx, ty - cy) < 8) return;
-    app.clientPointToLngLat(2 * cx - tx, 2 * cy - ty).then(
-      lnglat => {
-        if (seq !== this.#revealSeq || !lnglat) return;
-        this.#call("setViewpoint", a =>
-          a.setViewpoint({
-            longitude: lnglat.longitude,
-            latitude: lnglat.latitude
-          })
-        );
-      },
-      () => {
-        // 寄せられなければ、層 A が寄せた位置のまま
-      }
-    );
+    void step(0).catch(() => {
+      // 寄せられなければ、層 A が寄せた位置のまま
+    });
   }
 
   // ---- 共有（旧 maplat_control.ts の Share・ui_init.ts の共有モーダルと共有ボタンの処理・ui_marker.ts の吹き出しの共有）----
