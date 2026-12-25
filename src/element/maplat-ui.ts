@@ -1139,6 +1139,12 @@ export class MaplatUiElement extends BaseElement {
         fitRoute: (points, reset) => this.#fitRoute(points, reset)
       }
     );
+    // 板の高さは、行を開く・経路の中身が替わる・詳しい道順を開くなどで変わる。下から出る板の上へ上げた
+    // 帰属表記の箱と、まわりの部品の配置を、板の大きさに合わせ直す
+    if (typeof ResizeObserver !== "undefined")
+      new ResizeObserver(() => {
+        if (this.#search.isOpen) this.#syncSearchLayout();
+      }).observe(this.#search.element);
     this.#memo = new MemoController(this.#root, {
       get currentLang() {
         return self.currentLang;
