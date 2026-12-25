@@ -510,17 +510,16 @@ const UI_ONLY_PROPS = [
 ] as const;
 /** showToast() のトーストの長さ（短い文の最低の長さ）。 */
 const TOAST_MS = 1500;
-/** 長い文は、文字数に合わせて伸ばす（1 文字あたり。上限あり。ボタンのある知らせは最低でも長めに）。 */
+/** 短い文（この文字数まで）は最低の長さのまま。超えた分は、1 文字あたりこの長さを足す（上限あり）。 */
+const TOAST_SHORT_CHARS = 20;
 const TOAST_MS_PER_CHAR = 80;
 const TOAST_MS_MAX = 8000;
 const TOAST_MS_WITH_ACTION = 8000;
 
 /** 知らせを出す長さ（文字数に合わせる）。 */
 function toastDuration(message: string, withAction: boolean): number {
-  const byText = Math.min(
-    TOAST_MS_MAX,
-    Math.max(TOAST_MS, 1000 + Array.from(message).length * TOAST_MS_PER_CHAR)
-  );
+  const over = Math.max(0, Array.from(message).length - TOAST_SHORT_CHARS);
+  const byText = Math.min(TOAST_MS_MAX, TOAST_MS + over * TOAST_MS_PER_CHAR);
   return withAction ? Math.max(byText, TOAST_MS_WITH_ACTION) : byText;
 }
 /**
@@ -1508,9 +1507,6 @@ export class MaplatUiElement extends BaseElement {
           style.top = "auto";
           style.bottom = "30px";
           style.transform = "translateX(-50%)";
-          // 枠が狭くても、はみ出さず、半分の幅に潰れない
-          style.width = "max-content";
-          style.maxWidth = "calc(100% - 16px)";
         }
       }
     );

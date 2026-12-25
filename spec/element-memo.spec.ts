@@ -241,6 +241,9 @@ describe("長押しで追加する", () => {
     await openNewByLongPress(ui);
     fill(ui, "途中");
     q(ui, ".memo-cancel").click();
+    // 書きかけがあるので、捨てるかを確かめる
+    expect(editor(ui).hidden).toBe(false);
+    q(ui, ".memo-discard-yes").click();
     expect(editor(ui).hidden).toBe(true);
     expect(stored()).toBeNull();
     expect(memoLayer(ui)).toBeUndefined();

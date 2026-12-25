@@ -163,6 +163,7 @@ export function memoTemplate(closeButton: (part: string) => string): string {
         <p class="memo-position" part="memo-position" aria-live="polite"></p>
         <button type="button" class="memo-btn memo-move-center" part="memo-move-center" hidden></button>
         <p class="memo-error" part="memo-error" role="alert" hidden></p>
+        <div class="memo-bottom">
         <div class="memo-discard" part="memo-discard" role="group" aria-labelledby="memo-discard-text" hidden>
           <span class="memo-discard-text" id="memo-discard-text"></span>
           <button type="button" class="memo-btn danger memo-discard-yes" part="memo-discard-yes"></button>
@@ -179,6 +180,7 @@ export function memoTemplate(closeButton: (part: string) => string): string {
               <button type="button" class="memo-btn memo-delete-no"></button>
             </span>
           </span>
+        </div>
         </div>
       </form>
     </div>
@@ -550,7 +552,8 @@ export class MemoController {
     status.hidden = this.#statusText === "";
     this.#q(".memo-status-text").textContent = this.#statusText;
     undo.hidden = this.#undo === null;
-    undo.textContent = this.#host.t("memo.undo");
+    // 隠している間は文字も持たない（状態の行の文を読むとき、ボタンの名前が混ざらないように）
+    undo.textContent = this.#undo === null ? "" : this.#host.t("memo.undo");
   }
 
   #renderRow(memo: MapMemo): HTMLLIElement {

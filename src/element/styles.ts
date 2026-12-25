@@ -583,12 +583,13 @@ export const MAPLAT_UI_CSS = `
 .memo-error,
 .memo-notice { margin: 0; padding: 6px 8px; border-left: 4px solid #a11; background: #fbeaea; color: #7a1010; overflow-wrap: anywhere; }
 .memo-notice { margin-bottom: 8px; }
+.memo-bottom { display: flex; flex-direction: column; gap: 8px; }
 .memo-discard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-left: 4px solid #a11; background: #fbeaea; }
 .memo-discard-text { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
 /* 高さの低い画面（横向きの端末など）では、本文の欄を 3 行にして、保存のボタンが見えるようにする */
 @media (max-height: 520px) {
   .memo-body-input { min-height: 0; height: calc(3 * 1.4em + 18px); }
-  .memo-actions { position: sticky; bottom: 0; padding: 6px 0; background: #fff; }
+  .memo-bottom { position: sticky; bottom: 0; padding: 6px 0; background: #fff; }
 }
 .memo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .memo-delete-area { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -1020,6 +1021,9 @@ export const MAPLAT_UI_CSS = `
   z-index: 30;
   visibility: hidden;
   min-width: 250px;
+  /* 枠が狭くても、はみ出さず、枠の半分の幅に潰れない（位置の指定は left: 50% なので、幅は中身に合わせる） */
+  width: max-content;
+  max-width: calc(100% - 16px);
   box-sizing: border-box;
   padding: 16px;
   border-radius: 2px;
