@@ -474,6 +474,7 @@ describe("徒歩の経路", () => {
     await openRoute(ui);
     expect(lines(ui).map(l => l.id)).toEqual([
       "page-line",
+      "maplat-ui-routecase-0",
       "maplat-ui-route-0"
     ]);
     part(ui, "route-clear").click();
@@ -693,8 +694,11 @@ describe("出発地（現在地・地図の中心）", () => {
     expect(fake.routes).toHaveLength(1);
     expect(checked(ui, "route-origin")).toBe("Map center when searched");
 
-    // 位置が分かったら、現在地から調べ直す
-    fixGps(ui, [139.69, 35.69]);
+    // 位置が分かったら、現在地から調べ直す（押したときに始めた取得の答えが届く）
+    getMockLayerAController(ui.app as HTMLElement)!.fire("gps_result", {
+      lnglat: [139.69, 35.69],
+      acc: 5
+    });
     await settle();
     expect(fake.routes).toHaveLength(2);
     expect(fake.routes[1].query.from).toEqual([139.69, 35.69]);
@@ -986,9 +990,17 @@ describe("一覧との行き来・片付け", () => {
     expect(routeLines(ui)).toHaveLength(1);
     expect(part(ui, "route-bar").hidden).toBe(false);
     const layer = (ui.app as any).getPoiLayer("maplat-ui-search");
-    expect(layer.pois.map((p: any) => [p.id, p.name, p.lnglat])).toEqual([
+    expect(
+      layer.pois
+        .filter((p: any) => p.id.endsWith("route-destination"))
+        .map((p: any) => [p.id, p.name, p.lnglat])
+    ).toEqual([
       ["maplat-ui-search-route-destination", "Sample Station Bakery", BAKERY]
     ]);
+    // 出発地の印も残る
+    expect(layer.pois.map((p: any) => p.id)).toContain(
+      "maplat-ui-search-route-origin"
+    );
     // 地図でその印を押すと、パネルで経路の表示が開く（吹き出しは開かない）
     part(ui, "search-close").click();
     getMockLayerAController(ui.app as HTMLElement)!.fire(

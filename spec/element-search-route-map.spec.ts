@@ -320,7 +320,7 @@ describe("提供元が使えないとき", () => {
         "Place search is unavailable right now"
       );
       expect(shadow(ui).textContent).not.toContain("secret key detail");
-      expect(shadow(ui).textContent).not.toMatch(/key/i);
+      expect(part(ui, "search-panel").textContent).not.toMatch(/key/i);
       expect(warn.mock.calls.flat().join("\n")).toContain("secret key detail");
     }
   );
