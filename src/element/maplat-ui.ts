@@ -4974,7 +4974,7 @@ export class MaplatUiElement extends BaseElement {
   #renderAboutButton() {
     const about = this.#appReady ? this.#resolveAbout() : null;
     this.#el.aboutButton.hidden = !about;
-    if (about) this.#keepAboutImages(about);
+    if (about) this.#keepAboutImages();
     else if (!this.#el.about.hidden) this.#closeAbout();
   }
 
@@ -4982,22 +4982,34 @@ export class MaplatUiElement extends BaseElement {
    * PWA のアプリでは、本文の画像を先に読んで Service Worker に残す（src/service-worker の img/・imgs/）。
    * 画像は開くまで読まれないので、こうしないと、圏外になってから初めて開いたときに画像が欠ける。
    * 初めて開いたページでは、Service Worker が受け持ち始めてから読む（その前に読むと残らない）。
+   * 圏外で言語を替えても出るように、本文のすべての言語の画像を読む。読めなかった物は、次の機会に読み直す。
    */
-  #keepAboutImages(about: NonNullable<ReturnType<typeof resolveAbout>>) {
+  #keepAboutImages() {
     if (!this.#pwaStarted || this.#pwaNoWorker) return;
     const sw =
       typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
-    if (!sw) return;
-    const wanted = about.body
-      .flatMap(block =>
-        block.type === "list" ? block.items.flat() : block.children
-      )
-      .flatMap(part => (part.type === "image" ? [part.src] : []))
-      .filter(src => !this.#aboutImagesKept.has(src));
-    if (wanted.length === 0) return;
+    const data = this.#readAppData();
+    if (!sw || !data) return;
+    const body = (data.about as { body?: unknown } | undefined)?.body;
+    const langs =
+      body && typeof body === "object" ? Object.keys(body) : [this.currentLang];
+    const wanted = new Set(
+      langs
+        .flatMap(lang => resolveAbout(data, { lang })?.body ?? [])
+        .flatMap(block =>
+          block.type === "list" ? block.items.flat() : block.children
+        )
+        .flatMap(part => (part.type === "image" ? [part.src] : []))
+        .filter(src => !this.#aboutImagesKept.has(src))
+    );
+    if (wanted.size === 0) return;
     for (const src of wanted) this.#aboutImagesKept.add(src);
     const load = () => {
-      for (const src of wanted) new Image().src = src;
+      for (const src of wanted) {
+        const img = new Image();
+        img.onerror = () => this.#aboutImagesKept.delete(src);
+        img.src = src;
+      }
     };
     if (sw.controller) load();
     else sw.addEventListener("controllerchange", load, { once: true });
@@ -5005,6 +5017,7 @@ export class MaplatUiElement extends BaseElement {
 
   #openAbout() {
     if (!this.#appReady || !this.#resolveAbout()) return;
+    this.#keepAboutImages();
     this.#closeMenu();
     this.#closeMarkerList();
     this.#closeMapInfo();
