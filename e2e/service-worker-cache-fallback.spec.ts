@@ -44,15 +44,25 @@ async function activateWorker(page: Page, scriptURL = WORKER, scope = SCOPE) {
   } else {
     await page.reload();
   }
+  // ファイル名だけでは、外側の範囲（SCOPE）の同じ Service Worker に受け持たれていても見分けられない。
+  // この範囲の登録に受け持たれるまで、読み直しながら待つ（混んだ機械では、最初の読み込みが外側に付くことがある）
   await expect
-    .poll(() =>
-      page.evaluate(() =>
-        navigator.serviceWorker.controller
-          ? new URL(navigator.serviceWorker.controller.scriptURL).pathname
-          : null
-      )
-    )
-    .toBe(scriptURL);
+    .poll(async () => {
+      const controller = await page.evaluate(async () => {
+        const worker = navigator.serviceWorker.controller;
+        const registration = await navigator.serviceWorker.getRegistration();
+        return worker && registration && registration.active === worker
+          ? {
+              script: new URL(worker.scriptURL).pathname,
+              scope: new URL(registration.scope).pathname
+            }
+          : null;
+      });
+      if (controller?.script !== scriptURL || controller.scope !== scope)
+        await page.reload();
+      return controller;
+    })
+    .toEqual({ script: scriptURL, scope });
 }
 
 async function readJson(page: Page, path = RESOURCE) {
