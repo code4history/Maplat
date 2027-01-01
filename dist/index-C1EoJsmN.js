@@ -4600,7 +4600,7 @@ function Kh(r) {
 function gr(r, i) {
   r.innerHTML = i, Kh(r);
 }
-const qh = "1.4.0-rc.1", si = [
+const qh = "1.4.0-rc.2", si = [
   ...Vr,
   ...ga
 ], js = [

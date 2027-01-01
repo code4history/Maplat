@@ -1,7 +1,7 @@
 import { View as vd, Map as um, Feature as wd } from "ol";
-import { c as kh, T as Oh, i as $r, B as hs, m as _d, b as Am, e as uo, a as Qi, d as Ph, V as xd, f as fm, r as dm, g as Cm, l as Lh, D as Im, h as pm } from "./index-D7v-H8_6.js";
-import { W as mm, Q as ym, e as vm, p as wm, A as _m, j as xm } from "./index-D-3y8eUP.js";
-import { C as NR, c as jR, n as GR, x as zR, k as XR } from "./index-D-3y8eUP.js";
+import { c as kh, T as Oh, i as $r, B as hs, m as _d, b as Am, e as uo, a as Qi, d as Ph, V as xd, f as fm, r as dm, g as Cm, l as Lh, D as Im, h as pm } from "./index-CIV9KBUJ.js";
+import { W as mm, Q as ym, e as vm, p as wm, A as _m, j as xm } from "./index-C1EoJsmN.js";
+import { C as NR, c as jR, n as GR, x as zR, k as XR } from "./index-C1EoJsmN.js";
 function Rt() {
   throw new Error("Unimplemented abstract method.");
 }
@@ -28798,6 +28798,17 @@ class pi extends um {
       this.getSource();
     });
   }
+  // 当たり判定の既定を、層の描き方に合わせる。OpenLayers は、層の wrapX とは別に、既定で世界 1 周ぶん
+  // 左右も調べる（checkWrapped）。この地図のピン・線・面の層はどれも wrapX: false で隣の世界には描かないので、既定のままだと、
+  // 何も描いていない所でピンに当たる（古地図の座標も同じ投影に載るので、紙のすぐ右や左で起きる）。
+  // 呼び手が checkWrapped を書いたときは、それに従う（wrapX: true の層を自分で足したときは true を渡す）。
+  // getFeaturesAtPixel は forEachFeatureAtPixel を通る。
+  forEachFeatureAtPixel(t, e, i) {
+    return super.forEachFeatureAtPixel(t, e, { ...i, checkWrapped: i?.checkWrapped ?? !1 });
+  }
+  hasFeatureAtPixel(...[t, e]) {
+    return super.hasFeatureAtPixel(t, { ...e, checkWrapped: e?.checkWrapped ?? !1 });
+  }
   // WMTS-like tile sources start their tile grid at source.minZoom. Rendering
   // them at view zooms far below that makes OpenLayers enumerate the whole
   // viewport in z=minZoom tiles (4^minZoom times the viewport), freezing the
@@ -39612,7 +39623,7 @@ function md(n, t) {
   if (!(n === null || typeof n != "object") && typeof t == "string")
     return Object.hasOwn(n, t) ? n[t] : void 0;
 }
-const SR = "1.4.0-rc.1", MR = Object.freeze(mm("core")), Gc = (n) => Array.isArray(n) && Number.isFinite(n[0]) && Number.isFinite(n[1]);
+const SR = "1.4.0-rc.2", MR = Object.freeze(mm("core")), Gc = (n) => Array.isArray(n) && Number.isFinite(n[0]) && Number.isFinite(n[1]);
 function RR() {
   return typeof matchMedia != "function" ? !1 : matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

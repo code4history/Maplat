@@ -1,4 +1,4 @@
-import { p as D, m as L, G as v, a as A, b as C, r as U, x as R, C as N } from "./index-D-3y8eUP.js";
+import { p as D, m as L, G as v, a as A, b as C, r as U, x as R, C as N } from "./index-C1EoJsmN.js";
 class T {
   constructor() {
     this.disposed = !1;
@@ -238,7 +238,7 @@ class H extends T {
 }
 let b = null;
 function $() {
-  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-Iwu0PW5j.js").then(
+  return typeof customElements > "u" || customElements.get(D) ? Promise.resolve() : b || (b = import("./maplat_core_element-C-T_1IxF.js").then(
     () => {
     },
     (i) => {

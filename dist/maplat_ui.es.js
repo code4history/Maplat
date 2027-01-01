@@ -1,4 +1,4 @@
-import { M as p } from "./index-D7v-H8_6.js";
+import { M as p } from "./index-CIV9KBUJ.js";
 export {
   p as MaplatUi
 };

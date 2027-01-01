@@ -2,6 +2,12 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
+## [1.4.0-rc.2] - 2027-01-01
+
+### Fixed
+- 何も描いていない所でピンに当たることがある誤りを直した。ピンから世界 1 周ぶん左右に離れた所（古地図では紙の右や左）でも押せていた（`@maplat/core` 1.4.0-rc.2）
+- Fixed pins reacting to the pointer where nothing is drawn. A pin could be pressed one world width to its left or right, beside the paper on an old map (`@maplat/core` 1.4.0-rc.2)
+
 ## [1.4.0-rc.1] - 2026-12-24
 
 ### Added
