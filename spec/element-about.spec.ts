@@ -118,4 +118,16 @@ describe("この地図について", () => {
     expect(modal.hidden).toBe(true);
     expect(part(ui, "about").hidden).toBe(true);
   });
+
+  it("言語を替えると、その言語の中身の有無にボタンが従い、空になれば開いた画面も閉じる", async () => {
+    const ui = await mountUi({ body: { ja: "##", en: "Hello" } });
+    expect(part(ui, "about").hidden).toBe(true);
+    ui.setAttribute("lang", "en");
+    await expect.poll(() => part(ui, "about").hidden).toBe(false);
+    button(ui).click();
+    expect(part(ui, "about-modal").hidden).toBe(false);
+    ui.setAttribute("lang", "ja");
+    await expect.poll(() => part(ui, "about").hidden).toBe(true);
+    expect(part(ui, "about-modal").hidden).toBe(true);
+  });
 });

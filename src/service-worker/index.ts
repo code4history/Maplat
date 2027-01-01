@@ -172,7 +172,7 @@ const legacyCacheFallbackPlugin: WorkboxPlugin = {
 };
 
 registerRoute(
-  /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg))$/,
+  /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg)|imgs?\/.+\.(?:png|jpe?g|gif|webp|svg))$/,
 
   new StaleWhileRevalidate({
     cacheName: RESOURCES_CACHE,

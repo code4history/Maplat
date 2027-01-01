@@ -778,7 +778,7 @@ ${memoTemplate(CLOSE_BUTTON)}
         <h4 class="title" id="about-dialog-title" part="about-dialog-title"></h4>
         ${CLOSE_BUTTON("about-close")}
       </div>
-      <div class="body about-body" part="about-body"></div>
+      <div class="body about-body" part="about-body" role="region" aria-labelledby="about-dialog-title" tabindex="0"></div>
     </div>
   </div>
   <div class="splash" part="splash" hidden>
@@ -1034,6 +1034,8 @@ export class MaplatUiElement extends BaseElement {
   // 起動時の拡張キー（restore・状態 URL・restoreSession の showBorder・openedMarker）を当てたか
   #startupStateApplied = false;
   #pwaStarted = false;
+  /** 「この地図について」の画像のうち、Service Worker に残すよう頼んだ物 */
+  readonly #aboutImagesKept = new Set<string>();
   // Service Worker の登録の待ち（決着するか上限の時間が過ぎるまで。その後は undefined）
   #pwaPending: Promise<unknown> | undefined;
   // #setup の印（登録の待ちの間に繋ぎ直されたら、古い待ちの続きを捨てる）
@@ -3535,6 +3537,8 @@ export class MaplatUiElement extends BaseElement {
   #applyLang() {
     this.#renderTexts();
     this.#renderTitle();
+    // 中身の有無は言語で変わる（ヘルプの行もボタンに従うので、先に決める）
+    this.#renderAboutButton();
     // 表記の文字は言語ごと。今の言語で層 A に渡し直す
     if (this.#appReady) this.#syncAnnotations();
     if (!this.#el.markerList.hidden) this.#renderMarkerList();
@@ -4968,7 +4972,35 @@ export class MaplatUiElement extends BaseElement {
 
   /** 中身のあるアプリでだけ、地図の準備ができたらボタンを出す。 */
   #renderAboutButton() {
-    this.#el.aboutButton.hidden = !this.#appReady || !this.#resolveAbout();
+    const about = this.#appReady ? this.#resolveAbout() : null;
+    this.#el.aboutButton.hidden = !about;
+    if (about) this.#keepAboutImages(about);
+    else if (!this.#el.about.hidden) this.#closeAbout();
+  }
+
+  /**
+   * PWA のアプリでは、本文の画像を先に読んで Service Worker に残す（src/service-worker の img/・imgs/）。
+   * 画像は開くまで読まれないので、こうしないと、圏外になってから初めて開いたときに画像が欠ける。
+   * 初めて開いたページでは、Service Worker が受け持ち始めてから読む（その前に読むと残らない）。
+   */
+  #keepAboutImages(about: NonNullable<ReturnType<typeof resolveAbout>>) {
+    if (!this.#pwaStarted || this.#pwaNoWorker) return;
+    const sw =
+      typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
+    if (!sw) return;
+    const wanted = about.body
+      .flatMap(block =>
+        block.type === "list" ? block.items.flat() : block.children
+      )
+      .flatMap(part => (part.type === "image" ? [part.src] : []))
+      .filter(src => !this.#aboutImagesKept.has(src));
+    if (wanted.length === 0) return;
+    for (const src of wanted) this.#aboutImagesKept.add(src);
+    const load = () => {
+      for (const src of wanted) new Image().src = src;
+    };
+    if (sw.controller) load();
+    else sw.addEventListener("controllerchange", load, { once: true });
   }
 
   #openAbout() {

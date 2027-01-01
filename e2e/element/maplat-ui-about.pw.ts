@@ -68,6 +68,18 @@ for (const [name, width, height] of [
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     if (SHOTS)
       await page.screenshot({ path: `${SHOTS}/about-${name}-end.png` });
+    // 本文の枠はキーボードで選べて、PageDown で先頭から読み進められる
+    const body = dialog.getByRole("region", { name: "この地図について" });
+    await body.evaluate(el => (el.scrollTop = 0));
+    await dialog.getByRole("button").first().focus();
+    await page.keyboard.press("Tab");
+    await expect(body).toBeFocused();
+    if (await body.evaluate(el => el.scrollHeight > el.clientHeight + 40)) {
+      await page.keyboard.press("PageDown");
+      await expect
+        .poll(() => body.evaluate(el => el.scrollTop))
+        .toBeGreaterThan(0);
+    }
     const popup = page.waitForEvent("popup");
     await dialog.getByRole("link", { name: "この見本を作った人" }).click();
     expect((await popup).url()).toBe("https://example.com/");

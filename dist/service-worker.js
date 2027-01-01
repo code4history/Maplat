@@ -7883,7 +7883,7 @@ This is generally NOT safe. Learn more at https://bit.ly/wb-precache`;
     }
   };
   registerRoute(
-    /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg))$/,
+    /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg)|imgs?\/.+\.(?:png|jpe?g|gif|webp|svg))$/,
     new StaleWhileRevalidate({
       cacheName: RESOURCES_CACHE,
       plugins: [

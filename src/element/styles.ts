@@ -1173,6 +1173,7 @@ export const MAPLAT_UI_CSS = `
 
 /* ---- この地図について（設定の about。中身の HTML は @maplat/core の renderAboutHtml が作る） ---- */
 .about-modal .about-body { max-height: 70vh; overflow-y: auto; padding: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.about-modal .about-body:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: -2px; }
 .about-modal .about-body > :first-child { margin-top: 0; }
 .about-modal .about-title { margin: 0 0 .4em; font-size: 1.3em; line-height: 1.35; color: #222; }
 .about-modal .about-description { margin: 0 0 1.2em; }
