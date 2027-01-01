@@ -1,0 +1,25 @@
+{
+ "appName": { "ja": "「この地図について」の見本", "en": "About this map sample" },
+ "description": {
+  "ja": "城下の古地図を、いまの地図と重ねて歩ける見本です。",
+  "en": "A sample: walk the castle town with an old map laid over today's map."
+ },
+ "lang": "ja",
+ "about": {
+  "body": {
+   "ja": "## 収めた地図\n\n- 綱吉時代の城下絵図\n- いまの地図\n\n![社の写真](img/atago_shrine.jpg)\n\n## 使い方\n\n地図の下の絵を選ぶと、同じ場所のまま古い地図といまの地図が入れ替わります。\n詳しくは[Maplat の見本の一覧](./)へ。",
+   "en": "## Maps in this app\n\n- Castle town map, around 1690\n- Today's map\n\n![A shrine](img/atago_shrine.jpg)\n\n## How to use\n\nChoose a picture under the map to switch between the old map and today's map at the same place.\nSee also [the list of samples](./)."
+  },
+  "links": [
+   { "label": { "ja": "この見本を作った人", "en": "Who made this sample" }, "url": "https://example.com/" },
+   { "label": { "ja": "問い合わせ", "en": "Contact" }, "url": "mailto:info@example.com" }
+  ]
+ },
+ "homePosition": [139.5321, 36.249302],
+ "defaultZoom": 17,
+ "startFrom": "tatebayashi_ojozu",
+ "sources": [
+  { "mapID": "tatebayashi_ojozu", "label": { "ja": "綱吉時代", "en": "Tsunayoshi Era" } },
+  "gsi"
+ ]
+}

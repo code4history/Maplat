@@ -128,7 +128,8 @@ const CONTROL_HELP: Record<string, { icon?: string; none?: string }> = {
   "ctl-marker-list": { icon: ".ctl-marker-list .icon" },
   "ctl-memo": { icon: ".ctl-memo .icon" },
   "ctl-help": { icon: ".ctl-help .icon" },
-  "ctl-share": { icon: ".ctl-share .icon" }
+  "ctl-share": { icon: ".ctl-share .icon" },
+  "ctl-about": { icon: ".ctl-about .icon" }
 };
 
 describe("画面の操作とヘルプの対応", () => {
@@ -153,7 +154,10 @@ describe("画面の操作とヘルプの対応", () => {
   });
 
   it("すべての操作を有効にすると、出ている操作の印がヘルプの本文に全部ある", async () => {
-    const ui = await mountUi(ALL_ON);
+    const ui = await mountUi(ALL_ON, {
+      ...SETTING,
+      about: { body: "架空の紹介" }
+    });
     // 表示されている操作（hidden でないもの）だけが対象
     const visible = [...shadow(ui).querySelectorAll(".ctl")].filter(
       el => !(el as HTMLElement).hidden
@@ -173,7 +177,8 @@ describe("画面の操作とヘルプの対応", () => {
       "ctl-marker-list",
       "ctl-memo",
       "ctl-help",
-      "ctl-share"
+      "ctl-share",
+      "ctl-about"
     ])
       expect(names, `${required} が実物に出ている`).toContain(required);
 
@@ -203,7 +208,8 @@ describe("画面の操作とヘルプの対応", () => {
       "ctl-hide-marker",
       "ctl-marker-list",
       "ctl-memo",
-      "ctl-share"
+      "ctl-share",
+      "ctl-about"
     ]) {
       const button = shadow(ui).querySelector(`.${name}`) as HTMLElement;
       expect(button.hidden, `${name} は出ていない`).toBe(true);

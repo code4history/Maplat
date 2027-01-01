@@ -1171,6 +1171,26 @@ export const MAPLAT_UI_CSS = `
 .map-info-modal .cache-buttons button.btn-danger:hover:not([disabled]) { background-color: #c9302c; border-color: #ac2925; }
 .map-info-modal .cache-buttons button[disabled] { opacity: .5; cursor: default; }
 
+/* ---- この地図について（設定の about。中身の HTML は @maplat/core の renderAboutHtml が作る） ---- */
+.about-modal .about-body { max-height: 70vh; overflow-y: auto; padding: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.about-modal .about-body:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: -2px; }
+.about-modal .about-body > :first-child { margin-top: 0; }
+.about-modal .about-title { margin: 0 0 .4em; font-size: 1.3em; line-height: 1.35; color: #222; }
+.about-modal .about-description { margin: 0 0 1.2em; }
+.about-modal h6 { margin: 1.3em 0 .4em; font-size: 1.08em; line-height: 1.35; color: #333; }
+.about-modal p { margin: 0 0 .9em; }
+.about-modal ul { margin: 0 0 .9em; padding-inline-start: 1.4em; }
+.about-modal li { margin: 0 0 .3em; }
+.about-modal img { display: block; max-width: 100%; max-height: 45vh; height: auto; margin: .3em auto; }
+.about-modal a { color: #0b4fa8; }
+.about-modal a:focus-visible { outline: 2px solid rgba(120, 5, 8, .9); outline-offset: 1px; }
+.about-modal .about-links { list-style: none; margin: 1.2em 0 0; padding: 0; border-top: 1px solid #e5e5e5; }
+.about-modal .about-links li { margin: 0; border-bottom: 1px solid #e5e5e5; }
+.about-modal .about-links a { display: block; padding: 10px 2px; }
+@media (pointer: coarse) {
+  .about-modal .about-links a { box-sizing: border-box; min-height: 44px; }
+}
+
 /* ---- ヘルプ（旧 .modal_help_content・.help_content・.help_img） ---- */
 .help-modal .help-body { max-height: 70vh; overflow-y: auto; }
 .help-modal .help-text { margin: 0 0 .6em; }

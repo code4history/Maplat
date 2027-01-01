@@ -21,6 +21,8 @@
 // 公開の仕様: docs/api/maplat-ui-element.md（属性・プロパティ・メソッド・イベントの一覧）。
 //   移行の手引き: docs/api/migration-ui-shadow-dom.ja.md
 import {
+  renderAboutHtml,
+  resolveAbout,
   ELEMENT_ATTRIBUTES,
   ELEMENT_PROPERTIES,
   LAYER_A_PRO_ATTRIBUTES,
@@ -501,7 +503,8 @@ const HELP_ICONS: Record<string, string> = {
   hide_marker: "map-pin",
   marker_list: "list",
   memo: "note-sticky",
-  search: "magnifying-glass"
+  search: "magnifying-glass",
+  about: "book-open"
 };
 
 /** 検索のボタンと、その右隣に開くパネルの間（px）。 */
@@ -683,6 +686,7 @@ const TEMPLATE = `
   <div class="ctl-column ctl-column-bottom-left">
     <div class="ctl ctl-help" part="help"><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("circle-question")}</span></button></div>
     <div class="ctl ctl-share" part="share" hidden><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("share-from-square")}</span></button></div>
+    <div class="ctl ctl-about" part="about" hidden><button type="button" aria-haspopup="dialog"><span class="icon">${getIcon("book-open")}</span></button></div>
   </div>
   <input class="slider" part="slider" type="range" min="0" max="100" step="1" value="100" hidden>
 ${searchPanelTemplate(CLOSE_BUTTON("search-close"))}
@@ -768,6 +772,15 @@ ${memoTemplate(CLOSE_BUTTON)}
       <div class="body help-body" part="help-body"></div>
     </div>
   </div>
+  <div class="modal about-modal" part="about-modal" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="about-dialog-title">
+      <div class="header">
+        <h4 class="title" id="about-dialog-title" part="about-dialog-title"></h4>
+        ${CLOSE_BUTTON("about-close")}
+      </div>
+      <div class="body about-body" part="about-body" role="region" aria-labelledby="about-dialog-title" tabindex="0"></div>
+    </div>
+  </div>
   <div class="splash" part="splash" hidden>
     <div class="splash-inner">
       <p class="splash-title" part="splash-title"></p>
@@ -833,6 +846,11 @@ interface Parts {
   gpsTitle: HTMLElement;
   gpsMessage: HTMLElement;
   gpsClose: HTMLButtonElement;
+  aboutButton: HTMLElement;
+  about: HTMLElement;
+  aboutTitle: HTMLElement;
+  aboutClose: HTMLButtonElement;
+  aboutBody: HTMLElement;
   helpButton: HTMLElement;
   help: HTMLElement;
   helpTitle: HTMLElement;
@@ -1016,6 +1034,8 @@ export class MaplatUiElement extends BaseElement {
   // 起動時の拡張キー（restore・状態 URL・restoreSession の showBorder・openedMarker）を当てたか
   #startupStateApplied = false;
   #pwaStarted = false;
+  /** 「この地図について」の画像のうち、Service Worker に残すよう頼んだ物 */
+  readonly #aboutImagesKept = new Set<string>();
   // Service Worker の登録の待ち（決着するか上限の時間が過ぎるまで。その後は undefined）
   #pwaPending: Promise<unknown> | undefined;
   // #setup の印（登録の待ちの間に繋ぎ直されたら、古い待ちの続きを捨てる）
@@ -1118,6 +1138,11 @@ export class MaplatUiElement extends BaseElement {
       gpsTitle: q(".gps-modal .title"),
       gpsMessage: q(".gps-modal .gps-message"),
       gpsClose: q<HTMLButtonElement>(".gps-modal .close"),
+      aboutButton: q(".ctl-about"),
+      about: q(".about-modal"),
+      aboutTitle: q(".about-modal .title"),
+      aboutClose: q<HTMLButtonElement>(".about-modal .close"),
+      aboutBody: q(".about-modal .body"),
       helpButton: q(".ctl-help"),
       help: q(".help-modal"),
       helpTitle: q(".help-modal .title"),
@@ -2510,6 +2535,8 @@ export class MaplatUiElement extends BaseElement {
     this.#closePoi();
     this.#closeShare();
     this.#closeHelp();
+    this.#closeAbout();
+    this.#renderAboutButton();
     this.#closeGpsModal();
     // 検索のパネルは閉じて結果も消す（付け直したら最初から）
     this.#renderSearchButton();
@@ -2879,6 +2906,7 @@ export class MaplatUiElement extends BaseElement {
     this.#renderCompass();
     this.#countPois();
     this.#renderShareButton();
+    this.#renderAboutButton();
     this.#renderInfoButton();
     this.#renderBorderButton();
     this.#renderHideMarkerButton();
@@ -3318,6 +3346,14 @@ export class MaplatUiElement extends BaseElement {
     el.help.addEventListener("click", evt => {
       if (evt.target === el.help) this.#closeHelp();
     });
+    // ---- この地図について（設定の about）----
+    el.aboutButton
+      .querySelector("button")!
+      .addEventListener("click", () => this.#openAbout());
+    el.aboutClose.addEventListener("click", () => this.#closeAbout());
+    el.about.addEventListener("click", evt => {
+      if (evt.target === el.about) this.#closeAbout();
+    });
     // ---- 範囲外・GPS のエラー（旧 initGpsHandlers の modal_gpsD）----
     el.gpsClose.addEventListener("click", () => this.#closeGpsModal());
     el.gpsModal.addEventListener("click", evt => {
@@ -3361,6 +3397,7 @@ export class MaplatUiElement extends BaseElement {
       if ((evt as KeyboardEvent).key !== "Escape") return;
       if (!el.share.hidden) this.#closeShare();
       else if (!el.help.hidden) this.#closeHelp();
+      else if (!el.about.hidden) this.#closeAbout();
       else if (!el.gpsModal.hidden) this.#closeGpsModal();
       else if (!el.info.hidden) this.#closeMapInfo();
       else if (!el.modal.hidden) this.#closePoi();
@@ -3445,6 +3482,10 @@ export class MaplatUiElement extends BaseElement {
     this.#syncSearchLayout();
     label(el.memoButton, "memo.control");
     this.#memo.renderTexts();
+    label(el.aboutButton, "control.about");
+    el.aboutTitle.textContent = this.t("control.about");
+    el.aboutClose.querySelector(".sr-only")!.textContent = this.t("html.close");
+    el.aboutClose.title = this.t("html.close");
     label(el.helpButton, "control.help");
     el.helpTitle.textContent = this.t("html.help_title");
     el.helpClose.querySelector(".sr-only")!.textContent = this.t("html.close");
@@ -3496,6 +3537,8 @@ export class MaplatUiElement extends BaseElement {
   #applyLang() {
     this.#renderTexts();
     this.#renderTitle();
+    // 中身の有無は言語で変わる（ヘルプの行もボタンに従うので、先に決める）
+    this.#renderAboutButton();
     // 表記の文字は言語ごと。今の言語で層 A に渡し直す
     if (this.#appReady) this.#syncAnnotations();
     if (!this.#el.markerList.hidden) this.#renderMarkerList();
@@ -3505,6 +3548,7 @@ export class MaplatUiElement extends BaseElement {
     }
     if (!this.#el.info.hidden) this.#renderMapInfo();
     if (!this.#el.help.hidden) this.#renderHelp();
+    if (!this.#el.about.hidden) this.#renderAbout();
     if (!this.#el.gpsModal.hidden) this.#renderGpsModal();
     if (this.#poi) this.#renderPoi(this.#poi);
   }
@@ -4919,6 +4963,87 @@ export class MaplatUiElement extends BaseElement {
     this.#closeModal(this.#el.gpsModal);
   }
 
+  // ---- この地図について（設定ファイルの about。アプリを作った人が書く紹介の文章と案内のリンク）----
+
+  /** 今の言語の中身。本文も使えるリンクも無ければ null（description だけのアプリも null）。 */
+  #resolveAbout() {
+    return resolveAbout(this.#readAppData(), { lang: this.currentLang });
+  }
+
+  /** 中身のあるアプリでだけ、地図の準備ができたらボタンを出す。 */
+  #renderAboutButton() {
+    const about = this.#appReady ? this.#resolveAbout() : null;
+    this.#el.aboutButton.hidden = !about;
+    if (about) this.#keepAboutImages();
+    else if (!this.#el.about.hidden) this.#closeAbout();
+  }
+
+  /**
+   * PWA のアプリでは、本文の画像を先に読んで Service Worker に残す（src/service-worker の img/・imgs/）。
+   * 画像は開くまで読まれないので、こうしないと、圏外になってから初めて開いたときに画像が欠ける。
+   * 初めて開いたページでは、Service Worker が受け持ち始めてから読む（その前に読むと残らない）。
+   * 圏外で言語を替えても出るように、本文のすべての言語の画像を読む。読めなかった物は、次の機会に読み直す。
+   */
+  #keepAboutImages() {
+    if (!this.#pwaStarted || this.#pwaNoWorker) return;
+    const sw =
+      typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
+    const data = this.#readAppData();
+    if (!sw || !data) return;
+    const body = (data.about as { body?: unknown } | undefined)?.body;
+    const langs =
+      body && typeof body === "object" ? Object.keys(body) : [this.currentLang];
+    const wanted = new Set(
+      langs
+        .flatMap(lang => resolveAbout(data, { lang })?.body ?? [])
+        .flatMap(block =>
+          block.type === "list" ? block.items.flat() : block.children
+        )
+        .flatMap(part => (part.type === "image" ? [part.src] : []))
+        .filter(src => !this.#aboutImagesKept.has(src))
+    );
+    if (wanted.size === 0) return;
+    for (const src of wanted) this.#aboutImagesKept.add(src);
+    const load = () => {
+      for (const src of wanted) {
+        const img = new Image();
+        img.onerror = () => this.#aboutImagesKept.delete(src);
+        img.src = src;
+      }
+    };
+    if (sw.controller) load();
+    else sw.addEventListener("controllerchange", load, { once: true });
+  }
+
+  #openAbout() {
+    if (!this.#appReady || !this.#resolveAbout()) return;
+    this.#keepAboutImages();
+    this.#closeMenu();
+    this.#closeMarkerList();
+    this.#closeMapInfo();
+    this.#closeShare();
+    this.#closePoi();
+    this.#renderAbout();
+    this.#openModal(this.#el.about);
+    this.#focusDialogClose(this.#el.aboutClose);
+  }
+
+  #closeAbout() {
+    this.#closeModal(this.#el.about);
+  }
+
+  /**
+   * 本文を今の言語で描く。読み方と HTML への直し方は @maplat/core の 1 つの実装（書き出しの静的な HTML と同じ）で、
+   * 出てくる HTML は値をすべてエスケープしてある（書いた人の HTML は文字のまま・行き先は決まった形だけ）。
+   */
+  #renderAbout() {
+    const about = this.#resolveAbout();
+    const body = this.#el.aboutBody;
+    body.scrollTop = 0;
+    // ダイアログの見出し（h4）の下に、アプリの題を h5 で置く
+    body.innerHTML = about ? renderAboutHtml(about, { titleLevel: 5 }) : "";
+  }
+
   // ---- ヘルプ（旧 maplat_control.ts の Maplat ボタン・ui_init.ts の modal_help・html.help_*）----
 
   /** ヘルプを開く（旧: 地図の click_control の "help"。地図の準備後だけ）。 */
@@ -5016,6 +5141,7 @@ export class MaplatUiElement extends BaseElement {
     item("html.help_etc_help");
     if (this.#parseOwnAttribute(ATTR_ENABLE_SHARE) === true)
       item("html.help_share_help");
+    if (!this.#el.aboutButton.hidden) item("html.help_etc_about");
     if (this.#parseOwnAttribute(ATTR_ENABLE_BORDER) === true)
       item("html.help_etc_border");
     if (this.#parseOwnAttribute(ATTR_ENABLE_HIDE_MARKER) === true)
@@ -5212,7 +5338,7 @@ export class MaplatUiElement extends BaseElement {
     );
     ui.appendChild(bottomRight);
 
-    // 左下は実物と同じく下から ヘルプ・共有
+    // 左下は実物と同じく下から ヘルプ・共有・この地図について
     const bottomLeft = this.#helpFigureStack("help-phone-stack-bottom-left");
     bottomLeft.appendChild(this.#helpFigureButton("help", "circle-question"));
     this.#helpFigureVisible(
@@ -5220,6 +5346,12 @@ export class MaplatUiElement extends BaseElement {
       "share",
       "share-from-square",
       !this.#el.shareButton.hidden
+    );
+    this.#helpFigureVisible(
+      bottomLeft,
+      "about",
+      "book-open",
+      !this.#el.aboutButton.hidden
     );
     ui.appendChild(bottomLeft);
 

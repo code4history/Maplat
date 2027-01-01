@@ -7882,18 +7882,24 @@ This is generally NOT safe. Learn more at https://bit.ly/wb-precache`;
       }
     }
   };
+  var resources = new StaleWhileRevalidate({
+    cacheName: RESOURCES_CACHE,
+    plugins: [
+      legacyCacheFallbackPlugin,
+      new ExpirationPlugin({
+        maxAgeSeconds: RESOURCE_MAX_AGE_SECONDS,
+        purgeOnQuotaError: false
+      })
+    ]
+  });
   registerRoute(
     /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg))$/,
-    new StaleWhileRevalidate({
-      cacheName: RESOURCES_CACHE,
-      plugins: [
-        legacyCacheFallbackPlugin,
-        new ExpirationPlugin({
-          maxAgeSeconds: RESOURCE_MAX_AGE_SECONDS,
-          purgeOnQuotaError: false
-        })
-      ]
-    }),
+    resources,
+    "GET"
+  );
+  registerRoute(
+    ({ sameOrigin, url }) => sameOrigin && /\/imgs?\/.+\.(?:png|jpe?g|gif|webp|svg|bmp|tiff?)$/i.test(url.pathname),
+    resources,
     "GET"
   );
 })();

@@ -23,6 +23,10 @@ type Dict = Record<string, string>;
 
 const STRINGS: Record<string, Dict> = {
   ja: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "この地図について",
+    "html.help_etc_about":
+      "${about.png}ボタン: この地図の紹介と、案内のリンクが表示されます。",
     // 地図メモ（地図の長押し・右クリックで置く、利用者のメモ）
     "memo.control": "地図メモ",
     "memo.title": "地図メモ",
@@ -325,6 +329,10 @@ const STRINGS: Record<string, Dict> = {
       "${slider.png}スライダ: 表示中の地図の透明度を変更して、ベースマップが透けて見えるようにします。<br>絵地図、古地図の表示中にのみ動作し、ベースマップ表示時は動作しません。"
   },
   en: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "About this map",
+    "html.help_etc_about":
+      "${about.png} Button: Shows an introduction to this map and related links.",
     // 地図メモ（地図の長押し・右クリックで置く、利用者のメモ）
     "memo.control": "Map notes",
     "memo.title": "Map notes",
@@ -647,6 +655,10 @@ const STRINGS: Record<string, Dict> = {
  */
 const OVERRIDES: Record<string, Dict> = {
   de: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "Über diese Karte",
+    "html.help_etc_about":
+      "${about.png}-Taste: Zeigt eine Vorstellung dieser Karte und weiterführende Links.",
     // 地図メモ
     "memo.control": "Kartennotizen",
     "memo.title": "Kartennotizen",
@@ -875,6 +887,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "QR-Code"
   },
   es: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "Acerca de este mapa",
+    "html.help_etc_about":
+      "Botón ${about.png}: muestra una presentación de este mapa y enlaces relacionados.",
     // 地図メモ
     "memo.control": "Notas del mapa",
     "memo.title": "Notas del mapa",
@@ -1102,6 +1118,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "Código QR"
   },
   fr: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "À propos de cette carte",
+    "html.help_etc_about":
+      "Bouton ${about.png} : affiche une présentation de cette carte et des liens utiles.",
     // 地図メモ
     "memo.control": "Notes de la carte",
     "memo.title": "Notes de la carte",
@@ -1337,6 +1357,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "Code QR"
   },
   id: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "Tentang peta ini",
+    "html.help_etc_about":
+      "Tombol ${about.png}: menampilkan perkenalan peta ini dan tautan terkait.",
     // 地図メモ
     "memo.control": "Catatan peta",
     "memo.title": "Catatan peta",
@@ -1556,6 +1580,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "Kode QR"
   },
   ko: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "이 지도에 대하여",
+    "html.help_etc_about":
+      "${about.png}버튼: 이 지도의 소개와 안내 링크가 표시됩니다.",
     // 地図メモ
     "memo.control": "지도 메모",
     "memo.title": "지도 메모",
@@ -1772,6 +1800,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "QR 코드"
   },
   th: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "เกี่ยวกับแผนที่นี้",
+    "html.help_etc_about":
+      "ปุ่ม ${about.png}: แสดงคำแนะนำของแผนที่นี้ และลิงก์ที่เกี่ยวข้อง",
     // 地図メモ
     "memo.control": "บันทึกบนแผนที่",
     "memo.title": "บันทึกบนแผนที่",
@@ -1985,6 +2017,10 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "คิวอาร์โค้ด"
   },
   vi: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "Giới thiệu bản đồ này",
+    "html.help_etc_about":
+      "Nút ${about.png}: Hiển thị phần giới thiệu bản đồ này và các liên kết liên quan.",
     // 地図メモ
     "memo.control": "Ghi chú bản đồ",
     "memo.title": "Ghi chú bản đồ",
@@ -2203,6 +2239,9 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "Mã QR"
   },
   zh: {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "关于此地图",
+    "html.help_etc_about": "${about.png}按钮: 显示此地图的介绍和相关链接。",
     // 地図メモ
     "memo.control": "地图备忘",
     "memo.title": "地图备忘",
@@ -2407,6 +2446,9 @@ const OVERRIDES: Record<string, Dict> = {
     "html.share_qr": "二维码"
   },
   "zh-TW": {
+    // この地図について（設定の about があるときだけ出る）
+    "control.about": "關於此地圖",
+    "html.help_etc_about": "${about.png}按鈕：顯示此地圖的介紹與相關連結。",
     // 地図メモ
     "memo.control": "地圖備忘",
     "memo.title": "地圖備忘",

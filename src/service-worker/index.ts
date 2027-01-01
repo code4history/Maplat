@@ -171,18 +171,28 @@ const legacyCacheFallbackPlugin: WorkboxPlugin = {
   }
 };
 
+const resources = new StaleWhileRevalidate({
+  cacheName: RESOURCES_CACHE,
+  plugins: [
+    legacyCacheFallbackPlugin,
+    new ExpirationPlugin({
+      maxAgeSeconds: RESOURCE_MAX_AGE_SECONDS,
+      purgeOnQuotaError: false
+    })
+  ]
+});
+
 registerRoute(
   /(?:maps\/.+\.json|pwa\/.+|pois\/.+\.json|apps\/.+\.json|tmbs\/.+\.jpg|images\/.+\.(?:png|jpg))$/,
+  resources,
+  "GET"
+);
 
-  new StaleWhileRevalidate({
-    cacheName: RESOURCES_CACHE,
-    plugins: [
-      legacyCacheFallbackPlugin,
-      new ExpirationPlugin({
-        maxAgeSeconds: RESOURCE_MAX_AGE_SECONDS,
-        purgeOnQuotaError: false
-      })
-    ]
-  }),
+// アプリと一緒に配る画像（img/・imgs/）。圏外でも「この地図について」の画像などを出せるように残す
+registerRoute(
+  ({ sameOrigin, url }) =>
+    sameOrigin &&
+    /\/imgs?\/.+\.(?:png|jpe?g|gif|webp|svg|bmp|tiff?)$/i.test(url.pathname),
+  resources,
   "GET"
 );

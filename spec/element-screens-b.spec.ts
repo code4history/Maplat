@@ -150,7 +150,9 @@ describe("ヘルプ（旧 maplat_control.ts の Maplat・ui_init.ts の modal_he
     ui.enableMarkerList = true;
     expect(items().length).toBe(7);
     expect(items().some(t => t.includes("social networks"))).toBe(true);
-    expect(items().some(t => t.includes("Shows the extent of each map"))).toBe(true);
+    expect(items().some(t => t.includes("Shows the extent of each map"))).toBe(
+      true
+    );
     expect(items().some(t => t.includes("Toggles marker visibility"))).toBe(
       true
     );
@@ -874,14 +876,18 @@ describe("タッチ端末でズームのボタンを隠す（旧 ol-touch・.ol-
       expect(topLeft.classList.contains("ctl-column-top-left")).toBe(true);
       // 列の始まりの位置（左上は top: .5em）は変えない
       expect(parseFloat(getComputedStyle(topLeft).top)).toBeCloseTo(base * 0.5);
-      // 左下は ヘルプ・共有を、右下と同じ flex の列に積む（下から ヘルプ・共有）
+      // 左下は ヘルプ・共有・この地図についてを、右下と同じ flex の列に積む（下から この順）
       const bottomLeft = help.parentElement!;
       expect(bottomLeft).toBe(share.parentElement);
       expect(bottomLeft.classList.contains("ctl-column")).toBe(true);
       expect(bottomLeft.classList.contains("ctl-column-bottom-left")).toBe(
         true
       );
-      expect([...bottomLeft.children]).toEqual([help, share]);
+      expect([...bottomLeft.children]).toEqual([
+        help,
+        share,
+        part(touch, "about")
+      ]);
       // 旧 ol.css: .ol-touch .ol-control button { font-size: 1.5em }
       expect(parseFloat(getComputedStyle(button).fontSize)).toBeCloseTo(
         base * 1.5
