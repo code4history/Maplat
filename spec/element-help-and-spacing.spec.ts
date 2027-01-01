@@ -98,7 +98,7 @@ describe("操作ボタンの列の間隔", () => {
     for (const column of [topLeft, bottomLeft, bottomRight])
       expect(column.classList.contains("ctl-column")).toBe(true);
     expect(root.querySelectorAll(".ctl-column").length).toBe(3);
-    // 左上は上から ズーム・GPS・ホーム・検索。左下は下から ヘルプ・共有。
+    // 左上は上から ズーム・GPS・ホーム・検索。左下は下から ヘルプ・共有・この地図について。
     expect([...topLeft.children]).toEqual([
       part(ui, "zoom"),
       part(ui, "gps"),
@@ -107,7 +107,8 @@ describe("操作ボタンの列の間隔", () => {
     ]);
     expect([...bottomLeft.children]).toEqual([
       part(ui, "help"),
-      part(ui, "share")
+      part(ui, "share"),
+      part(ui, "about")
     ]);
     // 右下は下から 地図情報・枠線・マーカーの非表示・マーカー一覧・地図メモ（DOM はこの順）
     expect([...bottomRight.children]).toEqual([
